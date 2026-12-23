@@ -1,0 +1,49 @@
+/* Help overlay */
+.help-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(31, 36, 43, 0.28);
+  z-index: 3200;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: 90px;
+}
+
+.help-overlay.open { display: flex; }
+
+.help-win {
+  width: min(520px, 94vw);
+  background: var(--win-bg);
+  border: 2px solid var(--border);
+  box-shadow: 6px 6px 0 rgba(31, 36, 43, 0.4);
+}
+
+.help-body { padding: 8px 12px 12px; }
+.help-body table { border-collapse: collapse; width: 100%; font-size: 11.5px; }
+.help-body td { padding: 4px 6px; vertical-align: top; }
+.help-body td:first-child { white-space: nowrap; font-weight: 700; color: var(--muted); width: 1%; }
+.help-body tr.sep td { border-top: 1px dashed #c8cdc4; padding-top: 8px; }
+.help-about {
+  margin: 10px 6px 0;
+  padding-top: 8px;
+  border-top: 1px dashed #c8cdc4;
+  font-size: 10.5px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+.brand-name { cursor: help; }
+
+kbd {
+  display: inline-block;
+  margin: 0 3px 0 0;
+  min-width: 18px;
+  padding: 1px 5px;
+  border: 1.5px solid #1f242b;
+  box-shadow: 1.5px 1.5px 0 #1f242b;
+  background: #fff;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  text-align: center;
+  color: var(--text);
+}

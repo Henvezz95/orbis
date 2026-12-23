@@ -1,0 +1,40 @@
+/* Window resize handles (all four corners) */
+.rz {
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  z-index: 35;
+  touch-action: none;
+}
+
+.rz-nw { left: -6px; top: -6px; cursor: nwse-resize; }
+.rz-ne { right: -6px; top: -6px; cursor: nesw-resize; }
+.rz-sw { left: -6px; bottom: -6px; cursor: nesw-resize; }
+.rz-se { right: -6px; bottom: -6px; cursor: nwse-resize; }
+
+/* Visible grip on the bottom-right corner */
+.rz-se::after {
+  content: "";
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  width: 9px;
+  height: 9px;
+  background: linear-gradient(135deg,
+    transparent 0 42%, #1f242b 42% 52%, transparent 52% 66%, #1f242b 66% 76%, transparent 76%);
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+.popup-win.resizing { box-shadow: 5px 5px 0 rgba(31, 36, 43, 0.5); }
+.popup-win.resizing .chart-hover-tag { display: none !important; }
+
+/* Bigger corner targets for fingers */
+@media (pointer: coarse) {
+  .rz { width: 28px; height: 28px; }
+  .rz-nw { left: -12px; top: -12px; }
+  .rz-ne { right: -12px; top: -12px; }
+  .rz-sw { left: -12px; bottom: -12px; }
+  .rz-se { right: -12px; bottom: -12px; }
+  .rz-se::after { right: 14px; bottom: 14px; }
+}

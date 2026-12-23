@@ -1,0 +1,290 @@
+// =====================  BUBBLE CHART  =====================
+function openBubbleChart(opts = {}) {
+  const width = Math.min(560, (stageEl.clientWidth || 600) - 16);
+  const chartH = Math.min(360, Math.max(220, (stageEl.clientHeight || 700) - 260));
+  const st = createToolWindow("bubble", {
+    badge: "BUB",
+    width,
+    chartH,
+    pos: opts.pos || centredPos(width, chartH + 140),
+    controlsHTML: `
+      <label class="tc-label">Y <select class="tc-select bx-y"></select></label>
+      <button class="tool-toggle bx-ylog" title="Logarithmic Y axis">log</button>
+      <label class="tc-label">X <select class="tc-select bx-x"></select></label>
+      <button class="tool-toggle bx-xlog" title="Logarithmic X axis">log</button>
+      <span class="bx-measure"><span class="measure-label">GDP</span><span class="measure-group"></span></span>
+      <button class="tool-play" title="Play the timeline">&#9654; Play</button>`,
+    legendHTML: `<div class="region-key"></div>`,
+    footerHTML: `<span class="foot-left">Bubble size = population · click a bubble to open its chart</span><span class="delta-pill bx-year"></span>`
+  });
+  Object.assign(st, {
+    yKey: opts.yKey || "fertility",
+    xKey: opts.xKey || "gdppc",
+    xLog: opts.xLog !== undefined ? opts.xLog : true,
+    yLog: opts.yLog !== undefined ? opts.yLog : false,
+    regionFocus: null,
+    render: () => renderBubble(st),
+    onYear: () => updateBubbles(st, playTimer ? 300 : 450),
+    onMetric: () => renderBubble(st),
+    onSelection: () => updateBubbles(st, 0),
+    csv: () => bubbleCsv(st),
+    pngTitle: () => st.nameEl.textContent,
+    pngSubtitle: () => `${bubbleYear(st)} · bubble size = population · colors = World Bank regions`,
+    pngSource: () => {
+      const mX = METRIC_BY_KEY.get(st.xKey);
+      const mY = METRIC_BY_KEY.get(st.yKey);
+      return `Sources: ${mY.sourceText || BUNDLE.meta.sources[mY.dataKey]}; ${mX.sourceText || BUNDLE.meta.sources[mX.dataKey]}`;
+    },
+    pngLegend: () => REGIONS.map((r, i) => ({ color: REGION_COLORS[i], text: r }))
+  });
+
+  st.measureBtns = buildMeasureGroup(st.el.querySelector(".bx-measure .measure-group"));
+  const ySel = st.el.querySelector(".bx-y");
+  const xSel = st.el.querySelector(".bx-x");
+  ySel.addEventListener("change", () => { st.yKey = ySel.value; st.yLog = METRIC_BY_KEY.get(st.yKey).color.type === "log"; renderBubble(st); });
+  xSel.addEventListener("change", () => { st.xKey = xSel.value; st.xLog = METRIC_BY_KEY.get(st.xKey).color.type === "log"; renderBubble(st); });
+  st.el.querySelector(".bx-xlog").addEventListener("click", () => { st.xLog = !st.xLog; renderBubble(st); });
+  st.el.querySelector(".bx-ylog").addEventListener("click", () => { st.yLog = !st.yLog; renderBubble(st); });
+  st.el.querySelector(".tool-play").addEventListener("click", togglePlay);
+
+  const key = st.el.querySelector(".region-key");
+  REGIONS.forEach((r, i) => {
+    const b = document.createElement("button");
+    b.className = "rk-item";
+    b.innerHTML = `<i style="background:${REGION_COLORS[i]}"></i>${r}`;
+    b.title = "Click to highlight this region (click again to show all)";
+    b.addEventListener("click", () => {
+      st.regionFocus = st.regionFocus === i ? null : i;
+      key.querySelectorAll(".rk-item").forEach((el, j) => el.classList.toggle("dim", st.regionFocus !== null && st.regionFocus !== j));
+      updateBubbles(st, 0);
+    });
+    key.appendChild(b);
+  });
+
+  requestAnimationFrame(() => renderBubble(st));
+  syncPlayButtons();
+  return st;
+}
+
+function bubbleYear(st) {
+  if (viewYear !== null) return viewYear;
+  const mX = METRIC_BY_KEY.get(st.xKey);
+  const mY = METRIC_BY_KEY.get(st.yKey);
+  return Math.min(yearRange.get(mX.dataKey)[1], yearRange.get(mY.dataKey)[1]);
+}
+
+function renderBubble(st) {
+  if (!st.el.isConnected) return;
+  const box = st.chartBox;
+  box.querySelectorAll("svg").forEach(n => n.remove());
+  toolHover(st, null);
+  const mX = METRIC_BY_KEY.get(st.xKey);
+  const mY = METRIC_BY_KEY.get(st.yKey);
+  st.nameEl.textContent = `${mY.tab} vs ${mX.tab}`;
+  st.nameEl.title = `${mY.label} (${mY.unit}) vs ${mX.label} (${mX.unit})`;
+  st.el.querySelector(".bx-y").innerHTML = metricOptionsHTML(st.yKey);
+  st.el.querySelector(".bx-x").innerHTML = metricOptionsHTML(st.xKey);
+  st.el.querySelector(".bx-measure").style.display = (mX.variants || mY.variants) ? "inline-flex" : "none";
+
+  const exX = seriesExtent(mX.dataKey);
+  const exY = seriesExtent(mY.dataKey);
+  const xLog = st.xLog && exX.loPos !== null;
+  const yLog = st.yLog && exY.loPos !== null;
+  const xBtn = st.el.querySelector(".bx-xlog");
+  const yBtn = st.el.querySelector(".bx-ylog");
+  xBtn.classList.toggle("active", xLog);
+  yBtn.classList.toggle("active", yLog);
+  xBtn.disabled = exX.loPos === null;
+  yBtn.disabled = exY.loPos === null;
+
+  const boxW = box.clientWidth || 520;
+  const boxH = box.clientHeight || 340;
+  const margin = { top: 12, right: 16, bottom: 36, left: 52 };
+  const innerW = Math.max(160, boxW - margin.left - margin.right);
+  const innerH = Math.max(120, boxH - margin.top - margin.bottom);
+
+  const mkScale = (ex, log, range) => (log
+    ? d3.scaleLog().domain([ex.loPos / 1.15, Math.max(ex.hi * 1.15, ex.loPos * 4)]).range(range).clamp(true)
+    : d3.scaleLinear().domain(ex.lo === ex.hi ? [ex.lo - 1, ex.hi + 1] : [ex.lo, ex.hi]).range(range).nice().clamp(true));
+  const xScale = mkScale(exX, xLog, [0, innerW]);
+  const yScale = mkScale(exY, yLog, [innerH, 0]);
+  const rMax = Math.max(14, Math.min(innerW, innerH) * 0.085);
+  const rScale = d3.scaleSqrt().domain([0, 1.45e9]).range([0, rMax]);
+
+  const svgSel = d3.select(box).append("svg")
+    .attr("viewBox", `0 0 ${boxW} ${boxH}`)
+    .attr("width", boxW)
+    .attr("height", boxH);
+  const uid = `bub${++chartUid}`;
+  svgSel.append("defs").append("clipPath").attr("id", `${uid}-plot`)
+    .append("rect").attr("x", -2).attr("y", -2).attr("width", innerW + 4).attr("height", innerH + 4);
+  const g = svgSel.append("g").attr("transform", `translate(${margin.left},${margin.top})`);
+  g.append("rect").attr("width", innerW).attr("height", innerH)
+    .attr("fill", "#ffffff").attr("stroke", "#c9cec4");
+
+  const watermark = g.append("text")
+    .attr("x", innerW / 2).attr("y", innerH / 2)
+    .attr("text-anchor", "middle").attr("dominant-baseline", "central")
+    .attr("font-size", `${Math.round(Math.min(innerH * 0.42, innerW * 0.26))}px`)
+    .attr("font-weight", "800")
+    .attr("fill", "#1f242b").attr("opacity", 0.07)
+    .attr("pointer-events", "none");
+
+  const xTicks = yTicksFor(xScale, xLog);
+  const yTicks = yTicksFor(yScale, yLog);
+  g.selectAll(null).data(xTicks).enter().append("line")
+    .attr("x1", d => xScale(d)).attr("x2", d => xScale(d)).attr("y1", 0).attr("y2", innerH)
+    .attr("stroke", "#e4e7e0").attr("stroke-dasharray", "3,2");
+  g.selectAll(null).data(yTicks).enter().append("line")
+    .attr("x1", 0).attr("x2", innerW).attr("y1", d => yScale(d)).attr("y2", d => yScale(d))
+    .attr("stroke", "#e4e7e0").attr("stroke-dasharray", "3,2");
+  g.selectAll(null).data(xTicks).enter().append("text")
+    .attr("x", d => xScale(d)).attr("y", innerH + 13).attr("text-anchor", "middle")
+    .attr("font-size", "9.5px").attr("fill", "#5b636e").text(d => mX.fmtAxis(d));
+  g.selectAll(null).data(yTicks).enter().append("text")
+    .attr("x", -6).attr("y", d => yScale(d) + 3).attr("text-anchor", "end")
+    .attr("font-size", "9.5px").attr("fill", "#5b636e").text(d => mY.fmtAxis(d));
+  g.append("text")
+    .attr("x", innerW).attr("y", innerH + 29).attr("text-anchor", "end")
+    .attr("font-size", "10px").attr("font-weight", "700").attr("fill", "#1f242b")
+    .text(`${mX.label} (${mX.unitShort})${xLog ? " · log" : ""} →`);
+  g.append("text")
+    .attr("transform", `translate(${-40},0) rotate(-90)`)
+    .attr("text-anchor", "end")
+    .attr("font-size", "10px").attr("font-weight", "700").attr("fill", "#1f242b")
+    .text(`↑ ${mY.label} (${mY.unitShort})${yLog ? " · log" : ""}`);
+  (mY.refLines || []).forEach(ref => {
+    const d = yScale.domain();
+    if (ref.value < Math.min(...d) || ref.value > Math.max(...d)) return;
+    g.append("line").attr("x1", 0).attr("x2", innerW).attr("y1", yScale(ref.value)).attr("y2", yScale(ref.value))
+      .attr("stroke", "#1f242b").attr("stroke-dasharray", "4,3").attr("opacity", 0.55);
+    g.append("text").attr("x", 4).attr("y", yScale(ref.value) - 3)
+      .attr("font-size", "9px").attr("font-weight", "700").attr("fill", "#1f242b").attr("opacity", 0.7).text(ref.label);
+  });
+  g.append("line").attr("x1", 0).attr("x2", 0).attr("y1", 0).attr("y2", innerH).attr("stroke", "#1f242b").attr("stroke-width", 1.3);
+  g.append("line").attr("x1", 0).attr("x2", innerW).attr("y1", innerH).attr("y2", innerH).attr("stroke", "#1f242b").attr("stroke-width", 1.3);
+
+  const plot = g.append("g").attr("clip-path", `url(#${uid}-plot)`);
+  st.view = {
+    mX, mY, xLog, yLog, xScale, yScale, rScale, innerW, innerH, margin, watermark,
+    trailsG: plot.append("g"),
+    bubblesG: plot.append("g"),
+    labelsG: plot.append("g").attr("pointer-events", "none")
+  };
+  updateBubbles(st, 0);
+}
+
+function updateBubbles(st, duration) {
+  const v = st.view;
+  if (!v || !st.el.isConnected) return;
+  const year = bubbleYear(st);
+  v.watermark.text(year);
+  st.el.querySelector(".bx-year").textContent = viewYear === null ? `${year} (latest)` : String(year);
+
+  const rows = [];
+  store.get(v.mX.dataKey).forEach((_, iso3) => {
+    if (!REGION_OF.has(iso3)) return;
+    const px = pointAtKey(v.mX.dataKey, iso3, year);
+    const py = pointAtKey(v.mY.dataKey, iso3, year);
+    if (!px || !py) return;
+    if ((v.xLog && px.value <= 0) || (v.yLog && py.value <= 0)) return;
+    const pop = pointAtKey("population", iso3, year);
+    rows.push({ iso3, x: px.value, y: py.value, pop: pop ? pop.value : 2e5, region: REGION_OF.get(iso3) });
+  });
+  rows.sort((a, b) => b.pop - a.pop); // big bubbles first, small ones on top
+  st.lastRows = rows;
+  const selected = windowCountryColors();
+  const focusOpacity = d => (st.regionFocus === null || st.regionFocus === d.region ? 0.86 : 0.1);
+
+  const sel = v.bubblesG.selectAll("circle").data(rows, d => d.iso3);
+  sel.exit().transition().duration(duration).attr("r", 0).remove();
+  const enter = sel.enter().append("circle")
+    .attr("cx", d => v.xScale(d.x))
+    .attr("cy", d => v.yScale(d.y))
+    .attr("r", 0)
+    .attr("fill", d => REGION_COLORS[d.region])
+    .style("cursor", "pointer")
+    .on("pointerenter", function (event, d) {
+      d3.select(this).attr("stroke-width", 2.2);
+      const [px, py] = d3.pointer(event, st.chartBox);
+      const cur = st.lastRows.find(r => r.iso3 === d.iso3) || d;
+      toolHover(st,
+        `<div><b>${countryNames.get(d.iso3) || d.iso3}</b> · ${bubbleYear(st)}</div>` +
+        `<div class="ht-row">${v.mY.tab}<b>${v.mY.fmt(cur.y)}</b></div>` +
+        `<div class="ht-row">${v.mX.tab}<b>${v.mX.fmt(cur.x)}</b></div>` +
+        `<div class="ht-row">Population<b>${fmtCompact(cur.pop)}</b></div>` +
+        `<div class="ht-event glob">${REGIONS[d.region]} · click: chart · shift: compare</div>`, px, py);
+    })
+    .on("pointerleave", function (event, d) {
+      d3.select(this).attr("stroke-width", windowCountryColors().has(d.iso3) ? 2.2 : 0.7);
+      toolHover(st, null);
+    })
+    .on("click", (event, d) => {
+      focusCountry(d.iso3);
+      if (event.shiftKey) addToFrontWindow(d.iso3);
+      else openCountryWindow(d.iso3);
+    });
+  const all = enter.merge(sel).order();
+  all.attr("stroke", d => (selected.has(d.iso3) ? "#1f242b" : "#2a2f36"))
+    .attr("stroke-width", d => (selected.has(d.iso3) ? 2.2 : 0.7))
+    .attr("opacity", focusOpacity);
+  all.transition().duration(duration).ease(playTimer ? d3.easeLinear : d3.easeCubicOut)
+    .attr("cx", d => v.xScale(d.x))
+    .attr("cy", d => v.yScale(d.y))
+    .attr("r", d => Math.max(2, v.rScale(d.pop)));
+
+  // Labels for countries open in windows (in their series color)
+  const labelRows = rows.filter(d => selected.has(d.iso3));
+  const lab = v.labelsG.selectAll("text").data(labelRows, d => d.iso3);
+  lab.exit().remove();
+  lab.enter().append("text")
+    .attr("font-size", "10px").attr("font-weight", "800")
+    .attr("stroke", "#ffffff").attr("stroke-width", 3).attr("paint-order", "stroke")
+    .attr("x", d => v.xScale(d.x)).attr("y", d => v.yScale(d.y))
+    .merge(lab)
+    .attr("fill", d => selected.get(d.iso3))
+    .text(d => shortName(d.iso3, 16))
+    .transition().duration(duration).ease(playTimer ? d3.easeLinear : d3.easeCubicOut)
+    .attr("x", d => v.xScale(d.x) + Math.max(2, v.rScale(d.pop)) + 3)
+    .attr("y", d => v.yScale(d.y) + 3.5);
+
+  // Trails (Gapminder style) for countries open in windows: path up to the shown year
+  const trails = labelRows.map(d => {
+    const ex = store.get(v.mX.dataKey).get(d.iso3);
+    const ey = store.get(v.mY.dataKey).get(d.iso3);
+    const pts = [];
+    if (ex && ey) {
+      ex.points.forEach(p => {
+        if (p.year > year) return;
+        const yv = ey.byYear.get(p.year);
+        if (yv === undefined) return;
+        if ((v.xLog && p.value <= 0) || (v.yLog && yv <= 0)) return;
+        pts.push([v.xScale(p.value), v.yScale(yv), p.year]);
+      });
+    }
+    return { iso3: d.iso3, color: selected.get(d.iso3), pts };
+  });
+  const tr = v.trailsG.selectAll("g.trail").data(trails, d => d.iso3);
+  tr.exit().remove();
+  const trEnter = tr.enter().append("g").attr("class", "trail");
+  trEnter.append("path").attr("fill", "none").attr("stroke-width", 1.4).attr("opacity", 0.55);
+  const trAll = trEnter.merge(tr);
+  trAll.select("path")
+    .attr("stroke", d => d.color)
+    .attr("d", d => (d.pts.length > 1 ? `M${d.pts.map(p => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join("L")}` : null));
+  trAll.each(function (d) {
+    const dots = d3.select(this).selectAll("circle").data(d.pts.filter(p => p[2] % 5 === 0));
+    dots.exit().remove();
+    dots.enter().append("circle").attr("r", 1.7).merge(dots)
+      .attr("cx", p => p[0]).attr("cy", p => p[1]).attr("fill", d.color).attr("opacity", 0.6);
+  });
+}
+
+function bubbleCsv(st) {
+  const v = st.view;
+  if (!v) return null;
+  const year = bubbleYear(st);
+  const header = ["iso3", "country", "region", "year", `${v.mY.label} (${v.mY.unit})`, `${v.mX.label} (${v.mX.unit})`, "population"];
+  const lines = (st.lastRows || []).map(r => [r.iso3, countryNames.get(r.iso3) || r.iso3, REGIONS[r.region], year, r.y, r.x, Math.round(r.pop)]);
+  return { header, lines, name: `bubbles-${v.mY.key}-vs-${v.mX.key}-${year}` };
+}

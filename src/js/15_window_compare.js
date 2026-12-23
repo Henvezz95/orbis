@@ -1,0 +1,136 @@
+function setPopupMetric(state, m, animate) {
+  state.metric = m;
+  renderPopup(state, animate);
+}
+
+function flashFooter(state, msg) {
+  state.footLeftEl.textContent = msg;
+  state.footLeftEl.classList.add("flash");
+  clearTimeout(state.flashTimer);
+  state.flashTimer = setTimeout(() => {
+    state.footLeftEl.classList.remove("flash");
+    updatePopupValues(state);
+  }, 1800);
+}
+
+function addCountryToWindow(state, iso3, render = true) {
+  if (!hasAnyData(iso3) || state.countries.includes(iso3)) return false;
+  if (state.countries.length >= MAX_COMPARE) {
+    flashFooter(state, `Max ${MAX_COMPARE} countries per window`);
+    return false;
+  }
+  assignColor(state, iso3);
+  state.countries.push(iso3);
+  if (render) {
+    renderPopup(state, true);
+    updateCountryFills();
+  }
+  return true;
+}
+
+function removeCountryFromWindow(state, iso3) {
+  state.countries = state.countries.filter(c => c !== iso3);
+  state.colorOf.delete(iso3);
+  if (!state.countries.length) {
+    closeWindow(state);
+    return;
+  }
+  renderPopup(state, false);
+  updateCountryFills();
+}
+
+function closeWindow(state) {
+  const gi = measureGroups.indexOf(state.measureBtns);
+  if (gi >= 0) measureGroups.splice(gi, 1);
+  state.el.remove();
+  openWindows.delete(state.id);
+  updateCountryFills();
+  scheduleArcs();
+}
+
+// Drop one window onto another: all its countries join the target
+function mergeWindows(source, target) {
+  let added = 0;
+  source.countries.forEach(iso3 => {
+    if (addCountryToWindow(target, iso3, false)) added++;
+  });
+  const skipped = source.countries.filter(c => !target.countries.includes(c)).length;
+  closeWindow(source);
+  bringToFront(target.el);
+  if (added) renderPopup(target, true);
+  updateCountryFills();
+  if (skipped) flashFooter(target, `Max ${MAX_COMPARE} countries — ${skipped} not added`);
+}
+
+// Shift+click on the globe / pills / search: add to the front-most window
+function addToFrontWindow(iso3) {
+  const st = frontWindow();
+  if (!st) {
+    openCountryWindow(iso3);
+    return;
+  }
+  bringToFront(st.el);
+  addCountryToWindow(st, iso3);
+}
+
+function setupAddBar(state) {
+  const input = state.el.querySelector(".add-input");
+  const results = state.el.querySelector(".add-results");
+  const addBtn = state.el.querySelector(".popup-add");
+
+  function close() {
+    state.el.classList.remove("adding");
+    input.value = "";
+    results.classList.remove("open");
+    results.innerHTML = "";
+    scheduleArcs();
+  }
+
+  function render() {
+    const q = input.value;
+    if (!q.trim()) {
+      results.classList.remove("open");
+      results.innerHTML = "";
+      return;
+    }
+    const matches = searchCountries(q, 10).filter(c => !state.countries.includes(c.iso3));
+    results.innerHTML = "";
+    if (!matches.length) {
+      results.innerHTML = `<div class="search-item" style="cursor:default;opacity:0.6;">No matching country</div>`;
+    }
+    matches.forEach(c => {
+      const pt = pointAt(state.metric, c.iso3, viewYear);
+      const row = document.createElement("div");
+      row.className = "search-item";
+      row.innerHTML = `<span>${c.name}</span><span class="val">${pt ? state.metric.fmtShort(pt.value) : "—"}</span>`;
+      row.addEventListener("click", () => {
+        addCountryToWindow(state, c.iso3);
+        input.value = "";
+        results.classList.remove("open");
+        input.focus();
+      });
+      results.appendChild(row);
+    });
+    results.classList.add("open");
+  }
+
+  addBtn.addEventListener("click", () => {
+    if (state.el.classList.contains("adding")) {
+      close();
+    } else {
+      state.el.classList.add("adding");
+      input.focus();
+      scheduleArcs();
+    }
+  });
+  input.addEventListener("input", render);
+  input.addEventListener("keydown", e => {
+    if (e.key === "Enter") {
+      const first = results.querySelector(".search-item");
+      if (first) first.click();
+    } else if (e.key === "Escape") {
+      close();
+    }
+  });
+  state.closeAddBar = close;
+}

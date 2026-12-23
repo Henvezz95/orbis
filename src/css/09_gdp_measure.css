@@ -1,0 +1,50 @@
+/* GDP measure switch (Nominal / Real / PPP) — legend + windows */
+.measure-group {
+  display: inline-flex;
+  border: 1.5px solid var(--border);
+  background: #fff;
+  flex-shrink: 0;
+}
+
+.measure-btn {
+  border: none;
+  background: transparent;
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 8px;
+  cursor: pointer;
+}
+
+.measure-btn + .measure-btn { border-left: 1.5px solid var(--border); }
+.measure-btn:hover { background: #e9ece5; }
+.measure-btn.active { background: var(--win-bar); color: var(--win-bar-text); }
+
+.legend-measure {
+  display: none;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 6px;
+}
+
+.legend-measure.show { display: flex; }
+
+.measure-label {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+}
+
+.measure-bar {
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 10px;
+  background: #f9faf6;
+  border-bottom: 1px solid #e1e4dc;
+}
+
+.popup-win.has-measure .measure-bar { display: flex; }

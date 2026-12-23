@@ -1,0 +1,166 @@
+// =====================  RANKINGS / BAR CHART RACE  =====================
+function openRankings(opts = {}) {
+  const width = Math.min(400, (stageEl.clientWidth || 420) - 16);
+  const chartH = Math.min(400, Math.max(220, (stageEl.clientHeight || 700) - 230));
+  const stageW = stageEl.clientWidth || window.innerWidth;
+  const st = createToolWindow("rank", {
+    badge: "RNK",
+    width,
+    chartH,
+    pos: opts.pos || {
+      x: Math.max(8, stageW - width - 24),
+      y: Math.max(14, (stageEl.clientHeight || 700) - chartH - 130)
+    },
+    controlsHTML: `
+      <div class="scale-group rk-mode">
+        <button class="scale-btn active" data-mode="top" title="Highest values first">Top</button>
+        <button class="scale-btn" data-mode="bottom" title="Lowest values first">Bottom</button>
+      </div>
+      <span class="tc-note rk-metric"></span>
+      <button class="tool-play" title="Play the timeline (bar chart race)">&#9654; Play</button>`,
+    footerHTML: `<span class="foot-left rk-foot">Follows the globe's metric and year · click a bar to open its chart</span><span class="delta-pill rk-count"></span>`
+  });
+  Object.assign(st, {
+    mode: opts.mode || "top",
+    render: () => renderRank(st),
+    onYear: () => updateRank(st, playTimer ? 300 : 450),
+    onMetric: () => renderRank(st),
+    onSelection: () => updateRank(st, 0),
+    csv: () => rankCsv(st),
+    pngTitle: () => `${st.mode === "top" ? "Highest" : "Lowest"} ${activeMetric.label}`,
+    pngSubtitle: () => `${rankYear()} · ${activeMetric.unit}`,
+    pngSource: () => `Source: ${activeMetric.sourceText || BUNDLE.meta.sources[activeMetric.dataKey]}`,
+    pngLegend: () => REGIONS.map((r, i) => ({ color: REGION_COLORS[i], text: r }))
+  });
+  st.el.querySelectorAll(".rk-mode .scale-btn").forEach(b => {
+    b.classList.toggle("active", b.dataset.mode === st.mode);
+    b.addEventListener("click", () => {
+      st.mode = b.dataset.mode;
+      st.el.querySelectorAll(".rk-mode .scale-btn").forEach(x => x.classList.toggle("active", x === b));
+      updateRank(st, 500);
+    });
+  });
+  st.el.querySelector(".tool-play").addEventListener("click", togglePlay);
+  requestAnimationFrame(() => renderRank(st));
+  syncPlayButtons();
+  return st;
+}
+
+function rankYear() {
+  return viewYear !== null ? viewYear : yearRange.get(activeMetric.dataKey)[1];
+}
+
+function renderRank(st) {
+  if (!st.el.isConnected) return;
+  const box = st.chartBox;
+  box.querySelectorAll("svg").forEach(n => n.remove());
+  const m = activeMetric;
+  st.nameEl.textContent = `Rankings · ${m.tab}`;
+  st.el.querySelector(".rk-metric").textContent = m.unitShort;
+  const boxW = box.clientWidth || 380;
+  const boxH = box.clientHeight || 360;
+  const margin = { top: 4, right: 58, bottom: 4, left: 138 };
+  const innerW = Math.max(80, boxW - margin.left - margin.right);
+  const innerH = Math.max(80, boxH - margin.top - margin.bottom);
+  const rowH = 19;
+  const svgSel = d3.select(box).append("svg").attr("viewBox", `0 0 ${boxW} ${boxH}`).attr("width", boxW).attr("height", boxH);
+  const g = svgSel.append("g").attr("transform", `translate(${margin.left},${margin.top})`);
+  const watermark = g.append("text")
+    .attr("x", innerW + margin.right - 6).attr("y", innerH - 6).attr("text-anchor", "end")
+    .attr("font-size", `${Math.round(Math.min(72, innerH * 0.22))}px`).attr("font-weight", "800")
+    .attr("fill", "#1f242b").attr("opacity", 0.08).attr("pointer-events", "none");
+  st.view = {
+    m, innerW, innerH, rowH, watermark,
+    n: Math.max(5, Math.floor(innerH / rowH)),
+    refG: g.append("g"),
+    barsG: g.append("g")
+  };
+  updateRank(st, 0);
+}
+
+function updateRank(st, duration) {
+  const v = st.view;
+  if (!v || !st.el.isConnected) return;
+  const m = v.m;
+  const year = rankYear();
+  v.watermark.text(year);
+  const all = [];
+  store.get(m.dataKey).forEach((_, iso3) => {
+    if (!REGION_OF.has(iso3)) return;
+    const pt = pointAtKey(m.dataKey, iso3, viewYear === null ? null : year);
+    if (pt) all.push({ iso3, value: pt.value, year: pt.year });
+  });
+  all.sort((a, b) => (st.mode === "top" ? b.value - a.value : a.value - b.value));
+  all.forEach((d, i) => { d.rank = i + 1; });
+  st.allRows = all;
+  const rows = all.slice(0, v.n);
+  st.el.querySelector(".rk-count").textContent = `${all.length} countries`;
+  const selected = windowCountryColors();
+
+  const lo = Math.min(0, d3.min(rows, d => d.value) ?? 0);
+  const hi = Math.max(0, d3.max(rows, d => d.value) ?? 1);
+  const x = d3.scaleLinear().domain([lo, hi === lo ? lo + 1 : hi]).range([0, v.innerW]);
+  const ease = playTimer ? d3.easeLinear : d3.easeCubicOut;
+
+  // World reference line (for averages / rates)
+  const world = m.worldLine ? pointAtKey(m.dataKey, WORLD, viewYear === null ? null : year) : null;
+  const ref = v.refG.selectAll("g.wref").data(world && world.value >= lo && world.value <= hi ? [world.value] : []);
+  ref.exit().remove();
+  const refEnter = ref.enter().append("g").attr("class", "wref");
+  refEnter.append("line").attr("y1", 0).attr("stroke", "#6b7380").attr("stroke-dasharray", "4,3");
+  refEnter.append("text").attr("font-size", "8.5px").attr("fill", "#5b636e").attr("text-anchor", "middle");
+  const refAll = refEnter.merge(ref);
+  refAll.select("line").attr("y2", rows.length * v.rowH)
+    .transition().duration(duration).ease(ease).attr("x1", d => x(d)).attr("x2", d => x(d));
+  refAll.select("text").attr("y", rows.length * v.rowH + 10).text(d => `World ${m.fmtShort(d)}`)
+    .transition().duration(duration).ease(ease).attr("x", d => x(d));
+
+  const bars = v.barsG.selectAll("g.rk").data(rows, d => d.iso3);
+  bars.exit().transition().duration(duration).ease(ease)
+    .attr("transform", `translate(0,${v.n * v.rowH + 10})`).style("opacity", 0).remove();
+  const enter = bars.enter().append("g").attr("class", "rk")
+    .attr("transform", `translate(0,${v.n * v.rowH + 10})`).style("opacity", 0)
+    .style("cursor", "pointer")
+    .on("click", (event, d) => {
+      focusCountry(d.iso3);
+      if (event.shiftKey) addToFrontWindow(d.iso3);
+      else openCountryWindow(d.iso3);
+    });
+  enter.append("rect").attr("class", "rk-bar").attr("y", 2).attr("height", v.rowH - 4).attr("x", x(0)).attr("width", 0);
+  enter.append("text").attr("class", "rk-rank").attr("x", -132).attr("y", v.rowH / 2 + 3.5)
+    .attr("font-size", "9.5px").attr("fill", "#7b838d");
+  enter.append("text").attr("class", "rk-name").attr("x", -6).attr("y", v.rowH / 2 + 3.5)
+    .attr("text-anchor", "end").attr("font-size", "10.5px");
+  enter.append("text").attr("class", "rk-val").attr("y", v.rowH / 2 + 3.5).attr("font-size", "10px").attr("font-weight", "700");
+
+  const merged = enter.merge(bars);
+  merged.transition().duration(duration).ease(ease)
+    .attr("transform", (d, i) => `translate(0,${i * v.rowH})`).style("opacity", 1);
+  merged.select(".rk-bar")
+    .attr("fill", d => regionColor(d.iso3))
+    .attr("stroke", d => (selected.has(d.iso3) ? "#1f242b" : "none"))
+    .attr("stroke-width", 1.6)
+    .transition().duration(duration).ease(ease)
+    .attr("x", d => x(Math.min(0, d.value)))
+    .attr("width", d => Math.max(1, Math.abs(x(d.value) - x(0))));
+  merged.select(".rk-rank").text(d => `#${d.rank}`);
+  merged.select(".rk-name")
+    .text(d => shortName(d.iso3, 17))
+    .attr("font-weight", d => (selected.has(d.iso3) ? 800 : 400))
+    .attr("fill", d => selected.get(d.iso3) || "#1c2026");
+  merged.select(".rk-val")
+    .text(d => `${m.fmtShort(d.value)}${viewYear !== null && d.year !== year ? "*" : ""}`)
+    .transition().duration(duration).ease(ease)
+    .attr("x", d => x(Math.max(0, d.value)) + 4);
+  st.el.querySelector(".rk-foot").textContent = viewYear === null
+    ? "Latest value per country · click a bar to open its chart"
+    : `${year} · * = carried from an earlier year · click a bar to open its chart`;
+}
+
+function rankCsv(st) {
+  const m = activeMetric;
+  const year = rankYear();
+  const header = ["rank", "iso3", "country", "region", "year", `${m.label} (${m.unit})`];
+  const lines = (st.allRows || []).map(r => [r.rank, r.iso3, countryNames.get(r.iso3) || r.iso3, REGIONS[REGION_OF.get(r.iso3)], r.year, r.value]);
+  return { header, lines, name: `ranking-${st.mode}-${m.key}-${year}` };
+}

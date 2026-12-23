@@ -1,0 +1,96 @@
+"""Browser smoke tests on the built page. The World Bank API is blocked, so they use the
+embedded snapshot; d3 and the map geometry still come from the CDN."""
+import os
+import sys
+from pathlib import Path
+
+import pytest
+from playwright.sync_api import sync_playwright
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scripts"))
+from build import build  # noqa: E402
+
+WINDOWS = ".popup-win:not(.tool-win)"
+
+
+@pytest.fixture(scope="session")
+def page_url():
+    return build().as_uri()
+
+
+@pytest.fixture(scope="session")
+def browser():
+    options = {}
+    if os.environ.get("HTTPS_PROXY"):
+        options["proxy"] = {"server": os.environ["HTTPS_PROXY"]}
+    if os.environ.get("BROWSER_CHANNEL"):
+        options["channel"] = os.environ["BROWSER_CHANNEL"]
+    with sync_playwright() as p:
+        instance = p.chromium.launch(**options)
+        yield instance
+        instance.close()
+
+
+@pytest.fixture
+def open_app(browser, page_url):
+    errors, contexts = [], []
+
+    def _open(view="", **context_options):
+        context = browser.new_context(**{"viewport": {"width": 1440, "height": 900}, **context_options})
+        contexts.append(context)
+        page = context.new_page()
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.route("**/api.worldbank.org/**", lambda route: route.abort())
+        page.goto(page_url + view)
+        page.wait_for_selector("path.country-path", state="attached")
+        page.wait_for_selector(f"{WINDOWS} svg")
+        return page
+
+    yield _open
+    for context in contexts:
+        context.close()
+    assert not errors
+
+
+def test_default_view(open_app):
+    page = open_app()
+    assert page.locator(f"{WINDOWS} .popup-name").all_inner_texts() == ["Italy", "South Korea"]
+    assert page.locator("g.arc").count() == 2
+
+
+def test_every_metric_and_gdp_measure_renders(open_app):
+    page = open_app()
+    for key in "12345678":
+        page.keyboard.press(key)
+        assert page.locator(f"{WINDOWS} .series-line").count() >= 2
+    page.keyboard.press("3")
+    values = set()
+    for measure in ("Nominal", "Real", "PPP"):
+        page.click(f"#legend-measure-group >> text={measure}")
+        values.add(page.locator(".stat-big").first.inner_text())
+    assert len(values) == 3
+
+
+def test_view_is_restored_from_link(open_app):
+    page = open_app("#m=hdi&y=2005&w=ITA,KOR,JPN&b=fertility,gdppc,1,0&k=bottom")
+    assert page.inner_text("#legend-title") == "Human Development Index"
+    assert page.inner_text("#legend-year") == "2005"
+    assert page.locator(".cmp-row:not(.cmp-head)").count() == 3
+    page.wait_for_selector(".tool-bubble circle")
+    page.wait_for_selector(".tool-rank g.rk")
+
+
+def test_events_can_be_toggled(open_app):
+    page = open_app("#m=u5mr&w=SSD")
+    page.wait_for_selector(".series-flag", state="attached")
+    page.click("#btn-events")
+    page.uncheck("#ev-local")
+    assert page.locator(".series-flag").count() == 0
+
+
+def test_phone_layout(open_app):
+    page = open_app(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
+    assert page.locator(f"{WINDOWS} .popup-name").all_inner_texts() == ["Italy · South Korea"]
+    for box in (b.bounding_box() for b in page.locator(".top-bar .btn").all()):
+        assert box["x"] >= 0 and box["x"] + box["width"] <= 390

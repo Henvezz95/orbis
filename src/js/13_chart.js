@@ -1,0 +1,483 @@
+function buildYScale(m, mode, entry, innerH) {
+  const modeDef = m.chartModes.find(d => d.id === mode) || m.chartModes[0];
+  if (modeDef.domain) {
+    return d3.scaleLinear().domain(modeDef.domain).range([innerH, 0]);
+  }
+  if (modeDef.id === "log") {
+    const hi = entry.peak.value;
+    const lo = entry.min.value > 0 ? entry.min.value : hi / 1000;
+    const pad = Math.max(1.15, Math.pow(hi / lo, 0.08));
+    return d3.scaleLog().domain([lo / pad, hi * pad]).range([innerH, 0]);
+  }
+  if (modeDef.id === "lin") {
+    return d3.scaleLinear()
+      .domain([Math.min(0, entry.min.value * 1.06), Math.max(0, entry.peak.value * 1.06)])
+      .range([innerH, 0]).nice(5);
+  }
+  // "auto": fit the series (+ forced reference lines) with padding
+  let lo = entry.min.value;
+  let hi = entry.peak.value;
+  (m.refLines || []).filter(r => r.forceVisible).forEach(r => {
+    lo = Math.min(lo, r.value);
+    hi = Math.max(hi, r.value);
+  });
+  const minSpan = m.minSpan || 0;
+  if (hi - lo < minSpan) {
+    const mid = (hi + lo) / 2;
+    lo = mid - minSpan / 2;
+    hi = mid + minSpan / 2;
+  }
+  const pad = (hi - lo) * 0.12;
+  const floor = m.allowNegative ? -Infinity : 0;
+  return d3.scaleLinear().domain([Math.max(floor, lo - pad), hi + pad]).range([innerH, 0]).nice(5);
+}
+
+function yTicksFor(yScale, isLog) {
+  let ticks = yScale.ticks(5);
+  if (isLog) {
+    if (ticks.length > 6) ticks = ticks.filter(v => "125".includes(v.toExponential().charAt(0)));
+    if (ticks.length > 6) ticks = ticks.filter(v => v.toExponential().charAt(0) === "1");
+  }
+  return ticks;
+}
+
+// Insert null points across missing years so d3.line() shows real gaps
+function withGaps(points) {
+  const out = [];
+  points.forEach((p, i) => {
+    out.push(p);
+    const next = points[i + 1];
+    if (next && next.year - p.year > 1) out.push({ year: p.year + 1, value: null });
+  });
+  return out;
+}
+
+function renderChart(state, animate) {
+  const box = state.chartBox;
+  const m = state.metric;
+  const mode = state.modes[m.key] || m.chartModes[0].id;
+  box.querySelectorAll("svg, .chart-empty").forEach(n => n.remove());
+  const hoverTag = box.querySelector(".chart-hover-tag");
+  hoverTag.style.display = "none";
+  state.chart = null;
+
+  const multi = state.countries.length > 1;
+  const seriesList = state.countries
+    .map(iso3 => ({ iso3, color: seriesColor(state, iso3), entry: store.get(m.dataKey).get(iso3) }))
+    .filter(s => s.entry);
+
+  if (!seriesList.length) {
+    const empty = document.createElement("div");
+    empty.className = "chart-empty";
+    empty.textContent = multi
+      ? `No data for ${m.label} in these countries.`
+      : `${countryNames.get(state.countries[0]) || state.countries[0]}: no data for ${m.label}.`;
+    box.appendChild(empty);
+    return;
+  }
+
+  // Combined extent of all series drives the Y scale
+  const extent = {
+    min: { value: d3.min(seriesList, s => s.entry.min.value) },
+    peak: { value: d3.max(seriesList, s => s.entry.peak.value) }
+  };
+  const world = m.worldLine && !state.countries.includes(WORLD) ? store.get(m.dataKey).get(WORLD) : null;
+  const boxW = box.clientWidth || 332;
+  const boxH = box.clientHeight || 182;
+  const margin = { top: 14, right: 16, bottom: 24, left: 42 };
+  const innerW = Math.max(120, boxW - margin.left - margin.right);
+  const innerH = Math.max(80, boxH - margin.top - margin.bottom);
+
+  const [xMin, xMax] = yearRange.get(m.dataKey);
+  const xScale = d3.scaleLinear().domain([xMin, xMax]).range([0, innerW]);
+  const yScale = buildYScale(m, mode, extent, innerH);
+  const isLog = mode === "log";
+  const [yLo, yHi] = yScale.domain();
+
+  const uid = `chart${++chartUid}`;
+  const chartSvg = d3.select(box)
+    .append("svg")
+    .attr("viewBox", `0 0 ${boxW} ${boxH}`)
+    .attr("width", boxW)
+    .attr("height", boxH);
+
+  const cdefs = chartSvg.append("defs");
+  cdefs.append("clipPath").attr("id", `${uid}-plot`)
+    .append("rect").attr("width", innerW).attr("height", innerH);
+  const revealRect = cdefs.append("clipPath").attr("id", `${uid}-reveal`)
+    .append("rect")
+    .attr("x", -6).attr("y", -8)
+    .attr("height", innerH + 16)
+    .attr("width", animate ? 0 : innerW + 12);
+
+  const g = chartSvg.append("g")
+    .attr("transform", `translate(${margin.left},${margin.top})`);
+
+  // Chart frame background
+  g.append("rect")
+    .attr("width", innerW)
+    .attr("height", innerH)
+    .attr("fill", "#ffffff")
+    .attr("stroke", "#c9cec4")
+    .attr("stroke-width", 1);
+
+  // Event bands, centred on whole years: country events (single view) + global events
+  const bandsG = g.append("g").attr("clip-path", `url(#${uid}-plot)`).attr("pointer-events", "none");
+  const bandX = (start, end) => [xScale(Math.max(start - 0.5, xMin)), xScale(Math.min(end + 0.5, xMax))];
+  if (eventsLocal && !multi) {
+    const iso3 = state.countries[0];
+    (localEventsByCountry.get(iso3) || []).forEach(ev => {
+      if (ev.endYear < xMin || ev.start > xMax) return;
+      const [x0, x1] = bandX(ev.start, ev.endYear);
+      bandsG.append("rect")
+        .attr("x", x0).attr("y", 0)
+        .attr("width", Math.max(2, x1 - x0)).attr("height", innerH)
+        .attr("fill", seriesColor(state, iso3)).attr("opacity", 0.08);
+    });
+  }
+  if (eventsGlobal) {
+    GLOBAL_EVENTS.forEach(ev => {
+      if (ev.end < xMin || ev.start > xMax) return;
+      const [x0, x1] = bandX(ev.start, ev.end);
+      bandsG.append("rect")
+        .attr("x", x0).attr("y", 0)
+        .attr("width", Math.max(2, x1 - x0)).attr("height", innerH)
+        .attr("fill", "#1f242b").attr("opacity", 0.075);
+      const labelW = ev.short.length * 4.7; // ~7.5px monospace
+      const nearEdge = x0 + 1.5 + labelW > innerW;
+      bandsG.append("text")
+        .attr("x", nearEdge ? x1 - 1.5 : x0 + 1.5).attr("y", innerH - 3)
+        .attr("text-anchor", nearEdge ? "end" : "start")
+        .attr("font-size", "7.5px").attr("font-weight", "700")
+        .attr("fill", "#7b838d")
+        .text(ev.short);
+    });
+  }
+
+  // Vertical gridlines: every 5 years (subtle) + every 10 years (stronger + label)
+  const minorX = [];
+  const majorX = [];
+  for (let y = Math.ceil(xMin / 5) * 5; y <= xMax; y += 5) {
+    (y % 10 === 0 ? majorX : minorX).push(y);
+  }
+
+  g.selectAll(null).data(minorX).enter().append("line")
+    .attr("x1", d => xScale(d)).attr("x2", d => xScale(d))
+    .attr("y1", 0).attr("y2", innerH)
+    .attr("stroke", "#ecefe9").attr("stroke-width", 1);
+
+  g.selectAll(null).data(majorX).enter().append("line")
+    .attr("x1", d => xScale(d)).attr("x2", d => xScale(d))
+    .attr("y1", 0).attr("y2", innerH)
+    .attr("stroke", "#d7dcd3").attr("stroke-width", 1).attr("stroke-dasharray", "3,2");
+
+  // Horizontal gridlines + labels
+  const yTicks = yTicksFor(yScale, isLog);
+  g.selectAll(null).data(yTicks).enter().append("line")
+    .attr("x1", 0).attr("x2", innerW)
+    .attr("y1", d => yScale(d)).attr("y2", d => yScale(d))
+    .attr("stroke", "#dde1d9").attr("stroke-width", 1).attr("stroke-dasharray", "3,2");
+
+  g.selectAll(null).data(yTicks).enter().append("text")
+    .attr("x", -6)
+    .attr("y", d => yScale(d) + 3)
+    .attr("text-anchor", "end")
+    .attr("font-size", "9.5px")
+    .attr("fill", "#5b636e")
+    .text(d => m.fmtAxis(d));
+
+  g.selectAll(null).data(majorX).enter().append("text")
+    .attr("x", d => xScale(d))
+    .attr("y", innerH + 14)
+    .attr("text-anchor", "middle")
+    .attr("font-size", "9.5px")
+    .attr("fill", "#5b636e")
+    .text(d => `'${String(d).slice(-2)}`);
+
+  // Reference lines (replacement level, SDG target, HDI tiers...)
+  (m.refLines || []).forEach(ref => {
+    if (ref.value < yLo || ref.value > yHi) return;
+    const yRef = yScale(ref.value);
+    if (yRef < 10 || yRef > innerH - 3) return; // would collide with frame/axis
+    g.append("line")
+      .attr("x1", 0).attr("x2", innerW)
+      .attr("y1", yRef).attr("y2", yRef)
+      .attr("stroke", "#1f242b").attr("stroke-width", 1.2)
+      .attr("stroke-dasharray", "4,3").attr("opacity", 0.72);
+    g.append("text")
+      .attr("x", innerW - 3).attr("y", yRef - 3)
+      .attr("text-anchor", "end")
+      .attr("font-size", "9px").attr("font-weight", "700")
+      .attr("fill", "#1f242b").attr("opacity", 0.78)
+      .text(ref.label);
+  });
+
+  const lineGen = d3.line()
+    .defined(d => d.value !== null)
+    .x(d => xScale(d.year))
+    .y(d => yScale(d.value));
+
+  // World reference line (dashed grey), clipped to the plot area
+  if (world) {
+    g.append("g").attr("clip-path", `url(#${uid}-plot)`)
+      .append("path")
+      .datum(withGaps(world.points))
+      .attr("fill", "none")
+      .attr("stroke", "#6b7380")
+      .attr("stroke-width", 1.3)
+      .attr("stroke-dasharray", "5,3")
+      .attr("opacity", 0.75)
+      .attr("d", lineGen);
+  }
+
+  // Key for the World line, in the top margin (hidden when the year marker needs the space)
+  const keyG = g.append("g").attr("pointer-events", "none");
+  if (world) {
+    keyG.append("line")
+      .attr("x1", innerW - 70).attr("x2", innerW - 54)
+      .attr("y1", -6).attr("y2", -6)
+      .attr("stroke", "#6b7380").attr("stroke-width", 1.3).attr("stroke-dasharray", "4,2");
+    keyG.append("text")
+      .attr("x", innerW).attr("y", -3)
+      .attr("text-anchor", "end")
+      .attr("font-size", "8.5px")
+      .attr("fill", "#5b636e")
+      .text(m.worldLabel);
+  }
+
+  // Country series, revealed left-to-right when animated
+  const seriesG = g.append("g").attr("clip-path", `url(#${uid}-reveal)`);
+  const plotG = seriesG.append("g").attr("clip-path", `url(#${uid}-plot)`);
+
+  if (!multi) {
+    const s = seriesList[0];
+    const baseY = isLog ? innerH : yScale(Math.max(yLo, 0));
+    plotG.append("path")
+      .datum(withGaps(s.entry.points))
+      .attr("fill", s.color)
+      .attr("fill-opacity", 0.08)
+      .attr("d", d3.area().defined(d => d.value !== null)
+        .x(d => xScale(d.year)).y0(baseY).y1(d => yScale(d.value)));
+  }
+
+  seriesList.forEach(s => {
+    plotG.append("path")
+      .datum(withGaps(s.entry.points))
+      .attr("class", "series-line")
+      .attr("data-iso", s.iso3)
+      .attr("fill", "none")
+      .attr("stroke", s.color)
+      .attr("stroke-width", multi ? 2 : 2.3)
+      .attr("stroke-linejoin", "round")
+      .attr("stroke-linecap", "round")
+      .attr("d", lineGen);
+
+    seriesG.append("circle")
+      .attr("class", "series-end")
+      .attr("data-iso", s.iso3)
+      .attr("cx", xScale(s.entry.latest.year))
+      .attr("cy", yScale(s.entry.latest.value))
+      .attr("r", 3.5)
+      .attr("fill", s.color)
+      .attr("stroke", "#fff")
+      .attr("stroke-width", 1.2);
+  });
+
+  // Crisis markers: filled = matched to a listed event, hollow = unexplained anomaly
+  if (eventsLocal) {
+    const diamond = d3.symbol(d3.symbolDiamond, multi ? 30 : 42)();
+    seriesList.forEach(s => {
+      flagsFor(s.iso3, m.key).forEach(f => {
+        const v = s.entry.byYear.get(f.year);
+        if (v === undefined || (isLog && v <= 0)) return;
+        if (v < yLo || v > yHi || f.year < xMin || f.year > xMax) return;
+        seriesG.append("path")
+          .attr("class", "series-flag")
+          .attr("data-iso", s.iso3)
+          .attr("transform", `translate(${xScale(f.year)},${yScale(v)})`)
+          .attr("d", diamond)
+          .attr("fill", f.explained ? s.color : "#ffffff")
+          .attr("stroke", f.explained ? "#1f242b" : s.color)
+          .attr("stroke-width", 1.3);
+      });
+    });
+  }
+
+  if (animate) {
+    revealRect.transition().duration(850).ease(d3.easeCubicOut).attr("width", innerW + 12);
+  }
+
+  // Axis borders (left + bottom crisp black)
+  g.append("line")
+    .attr("x1", 0).attr("x2", 0).attr("y1", 0).attr("y2", innerH)
+    .attr("stroke", "#1f242b").attr("stroke-width", 1.3);
+  g.append("line")
+    .attr("x1", 0).attr("x2", innerW).attr("y1", innerH).attr("y2", innerH)
+    .attr("stroke", "#1f242b").attr("stroke-width", 1.3);
+
+  // Selected-year marker (driven by the timeline)
+  const markerG = g.append("g").style("display", "none").attr("pointer-events", "none");
+  const markerLine = markerG.append("line")
+    .attr("y1", 0).attr("y2", innerH)
+    .attr("stroke", "var(--marker)").attr("stroke-width", 1.5).attr("opacity", 0.8);
+  const markerText = markerG.append("text")
+    .attr("y", -3)
+    .attr("text-anchor", "middle")
+    .attr("font-size", "9px").attr("font-weight", "700")
+    .attr("fill", "var(--marker)");
+
+  function setMarker(year) {
+    if (year === null || year < xMin || year > xMax) {
+      markerG.style("display", "none");
+      keyG.style("display", null);
+      return;
+    }
+    const x = xScale(year);
+    markerG.style("display", null);
+    markerLine.attr("x1", x).attr("x2", x);
+    markerText.attr("x", Math.max(12, Math.min(innerW - 12, x))).text(year);
+    keyG.style("display", x > innerW - 80 ? "none" : null);
+  }
+  setMarker(viewYear);
+
+  // Echo of a year hovered in another window (synced crosshair)
+  const syncG = g.append("g").style("display", "none").attr("pointer-events", "none");
+  const syncLine = syncG.append("line").attr("y1", 0).attr("y2", innerH)
+    .attr("stroke", "#2f80d1").attr("stroke-width", 1.2).attr("stroke-dasharray", "3,2");
+  const syncText = syncG.append("text").attr("y", -3).attr("text-anchor", "middle")
+    .attr("font-size", "9px").attr("font-weight", "700").attr("fill", "#2f80d1");
+  const syncDots = seriesList.map(s => syncG.append("circle").attr("r", 3)
+    .attr("fill", s.color).attr("stroke", "#fff").attr("stroke-width", 1.2));
+  function showSync(year) {
+    if (year === null || year < xMin || year > xMax) {
+      syncG.style("display", "none");
+      return;
+    }
+    const x = xScale(year);
+    syncG.style("display", null);
+    syncLine.attr("x1", x).attr("x2", x);
+    syncText.attr("x", Math.max(12, Math.min(innerW - 12, x))).text(year);
+    seriesList.forEach((s, i) => {
+      const v = s.entry.byYear.get(year);
+      const ok = v !== undefined && (!isLog || v > 0);
+      syncDots[i].style("display", ok ? null : "none");
+      if (ok) syncDots[i].attr("cx", x).attr("cy", yScale(v));
+    });
+  }
+
+  // Interactive hover crosshair layer
+  const hoverG = g.append("g").style("display", "none").attr("pointer-events", "none");
+  const vLine = hoverG.append("line")
+    .attr("y1", 0).attr("y2", innerH)
+    .attr("stroke", "#1f242b").attr("stroke-width", 1).attr("stroke-dasharray", "2,2");
+  const hLine = hoverG.append("line")
+    .attr("x1", 0).attr("x2", innerW)
+    .attr("stroke", "#1f242b").attr("stroke-width", 0.9)
+    .attr("stroke-dasharray", "2,2").attr("opacity", multi ? 0 : 0.55);
+  const dots = seriesList.map(s => hoverG.append("circle")
+    .attr("r", multi ? 3.6 : 4.5)
+    .attr("fill", multi ? s.color : "#1f242b")
+    .attr("stroke", "#fafaf6")
+    .attr("stroke-width", 1.6));
+
+  const bisectYear = d3.bisector(d => d.year).center;
+
+  g.append("rect")
+    .attr("width", innerW)
+    .attr("height", innerH)
+    .attr("fill", "transparent")
+    .style("cursor", "crosshair")
+    .on("pointerenter", () => {
+      hoverG.style("display", null);
+      hoverTag.style.display = "block";
+    })
+    .on("pointerleave", () => {
+      hoverG.style("display", "none");
+      hoverTag.style.display = "none";
+      broadcastHoverYear(state, null);
+    })
+    .on("pointermove", (event) => {
+      const [mx] = d3.pointer(event);
+
+      if (!multi) {
+        const series = seriesList[0].entry.points;
+        const idx = bisectYear(series, xScale.invert(mx));
+        const pt = series[Math.max(0, Math.min(series.length - 1, idx))];
+        const cx = xScale(pt.year);
+        const cy = yScale(pt.value);
+        vLine.attr("x1", cx).attr("x2", cx);
+        hLine.attr("y1", cy).attr("y2", cy);
+        dots[0].attr("cx", cx).attr("cy", cy);
+
+        let extra = "";
+        if (m.hoverExtra) {
+          extra = m.hoverExtra(pt.value);
+        } else if (world && world.byYear.has(pt.year)) {
+          extra = ` · World ${m.fmtShort(world.byYear.get(pt.year))}`;
+        }
+        const evLines = eventLinesAt(seriesList[0].iso3, m.key, pt.year);
+        const globLines = eventsGlobal ? globalEventsAt(pt.year).map(ev => ev.name) : [];
+        if (!evLines.length && !globLines.length) {
+          hoverTag.classList.remove("multi");
+          hoverTag.textContent = `${pt.year}: ${m.fmt(pt.value)}${extra}`;
+          broadcastHoverYear(state, pt.year);
+        } else {
+          broadcastHoverYear(state, pt.year);
+          hoverTag.classList.add("multi");
+          hoverTag.innerHTML = `<div>${pt.year}: ${m.fmt(pt.value)}${extra}</div>` +
+            globLines.map(t => `<div class="ht-event glob">&#9632; ${t}</div>`).join("") +
+            evLines.map(t => `<div class="ht-event">&#9873; ${t}</div>`).join("");
+        }
+        const tagW = hoverTag.offsetWidth || 140;
+        const desiredLeft = margin.left + cx - tagW / 2;
+        hoverTag.style.left = `${Math.max(margin.left + 2, Math.min(boxW - tagW - 8, desiredLeft))}px`;
+        return;
+      }
+
+      // Comparison: all countries at the hovered year, sorted high -> low
+      const year = Math.max(xMin, Math.min(xMax, Math.round(xScale.invert(mx))));
+      broadcastHoverYear(state, year);
+      const cx = xScale(year);
+      vLine.attr("x1", cx).attr("x2", cx);
+      const rows = [];
+      seriesList.forEach((s, i) => {
+        const v = s.entry.byYear.get(year);
+        if (v === undefined) {
+          dots[i].style("display", "none");
+          return;
+        }
+        dots[i].style("display", null).attr("cx", cx).attr("cy", yScale(v));
+        rows.push([s, v]);
+      });
+      rows.sort((a, b) => b[1] - a[1]);
+      let html = `<div class="ht-year">${year}</div>`;
+      html += rows.length
+        ? rows.map(([s, v]) => `<div class="ht-row"><i style="background:${s.color}"></i>${s.iso3}<b>${m.fmtShort(v)}</b></div>`).join("")
+        : `<div class="ht-row">no data</div>`;
+      if (world && world.byYear.has(year)) {
+        html += `<div class="ht-row ht-world"><i></i>World<b>${m.fmtShort(world.byYear.get(year))}</b></div>`;
+      }
+      if (eventsGlobal) {
+        globalEventsAt(year).forEach(ev => { html += `<div class="ht-event glob">&#9632; ${ev.name}</div>`; });
+      }
+      const cmpEvents = [];
+      seriesList.forEach(s => eventLinesAt(s.iso3, m.key, year).forEach(t => cmpEvents.push(`${s.iso3}: ${t}`)));
+      cmpEvents.slice(0, 6).forEach(t => { html += `<div class="ht-event">&#9873; ${t}</div>`; });
+      if (cmpEvents.length > 6) html += `<div class="ht-event">+${cmpEvents.length - 6} more</div>`;
+      hoverTag.classList.add("multi");
+      hoverTag.innerHTML = html;
+      const tagW = hoverTag.offsetWidth || 110;
+      const left = cx < innerW / 2 ? margin.left + cx + 12 : margin.left + cx - tagW - 12;
+      hoverTag.style.left = `${Math.max(2, Math.min(boxW - tagW - 2, left))}px`;
+    });
+
+  state.chart = { setMarker, showSync };
+  applyHighlight(state, false);
+}
+
+// Show the year hovered in one chart window in every other chart window
+function broadcastHoverYear(source, year) {
+  openWindows.forEach(st => {
+    if (st !== source && st.chart && st.chart.showSync) st.chart.showSync(year);
+  });
+}

@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>orbis.exe — Orbis Terrarum · World Indicators Atlas (1960–2025)</title>
+  <meta name="description" content="Interactive 3D globe of world indicators since 1960: fertility, GDP, child mortality, life expectancy, HDI and any World Bank indicator." />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="orbis.exe — World Indicators Atlas" />
+  <meta property="og:description" content="Explore, compare and animate world indicators since 1960 on an interactive globe." />
+  <meta property="og:url" content="{{SITE_URL}}" />
+  <meta property="og:image" content="{{SITE_URL}}og-image.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%231f242b'/%3E%3Cg fill='none' stroke='%23fafaf6' stroke-width='2'%3E%3Ccircle cx='16' cy='16' r='10' fill='%23e03c28'/%3E%3Cellipse cx='16' cy='16' rx='4.5' ry='10'/%3E%3Cpath d='M6 16h20'/%3E%3C/g%3E%3C/svg%3E" />
+  <script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/topojson-client@3/dist/topojson-client.min.js"></script>
+  <style>
+{{CSS}}
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="top-bar">
+      <div class="brand">
+        <span class="brand-dot"></span>
+        <span class="brand-name" title="Orbis terrarum: &ldquo;the circle of the lands&rdquo;, after Abraham Ortelius&rsquo;s Theatrum Orbis Terrarum (1570), considered the first modern atlas">orbis.exe</span>
+        <span class="brand-sub" id="brand-sub"></span>
+      </div>
+
+      <div class="controls-row">
+        <div class="search-wrap">
+          <input id="country-search" class="search-input" type="text" placeholder="Search country..." autocomplete="off" />
+          <div id="search-results" class="search-results"></div>
+        </div>
+        <button id="btn-reset" class="btn" title="Reset globe zoom and rotation">Reset View</button>
+        <button id="btn-close-all" class="btn" title="Close all open chart windows">Close All</button>
+        <button id="btn-arcs" class="btn on" title="Show 3D arcs linking each country to its chart window">Arcs: On</button>
+        <div class="events-wrap tools-wrap">
+          <button id="btn-tools" class="btn" title="Bubble chart, rankings and more">Tools &#9662;</button>
+          <div class="events-panel tools-panel" id="tools-panel">
+            <button class="tool-item" data-tool="bubble"><b>&#9673; Bubble chart</b><span>Gapminder style: any two metrics, bubbles sized by population, animated over time</span></button>
+            <button class="tool-item" data-tool="rank"><b>&#8801; Rankings</b><span>Top or bottom countries for the globe's metric. Press Play for a bar chart race</span></button>
+            <button class="tool-item" data-tool="link"><b>&#10697; Copy link to this view</b><span>The address remembers metric, year, windows and globe position, so reloading keeps your view</span></button>
+            <button class="tool-item" data-tool="help"><b>? Keyboard shortcuts</b><span>Also with the ? key</span></button>
+          </div>
+        </div>
+        <div class="events-wrap">
+          <button id="btn-events" class="btn on" title="Show historical events and crisis years on charts">Events &#9662;</button>
+          <div class="events-panel" id="events-panel">
+            <label><input type="checkbox" id="ev-global" checked />Global events
+              <span class="hint">Shaded bands: 1973 &amp; 1979 oil shocks, 2008–09 financial crisis, COVID-19.</span></label>
+            <label><input type="checkbox" id="ev-local" checked />Country crises &amp; anomalies
+              <span class="hint">Wars, famines, disasters and economic crises, plus unusual one-year jumps detected in the data.</span></label>
+            <div class="events-key">
+              <span class="band-swatch"></span>global event band<br>
+              <span class="dia filled"></span>matched to a listed event<br>
+              <span class="dia hollow"></span>anomaly with no event on file
+            </div>
+          </div>
+        </div>
+        <div id="data-status" class="status-badge">
+          <span id="status-led" class="status-led"></span>
+          <span id="status-text">Snapshot</span>
+        </div>
+      </div>
+    </header>
+
+    <div class="quick-bar" id="quick-bar">
+      <span class="quick-label">METRIC:</span>
+      <div class="metric-tabs" id="metric-tabs"></div>
+      <span class="quick-sep"></span>
+      <span class="quick-label">FEATURED:</span>
+      <div class="featured" id="featured"></div>
+    </div>
+
+    <main class="stage" id="stage">
+      <svg id="globe-svg"></svg>
+      <svg id="arcs-svg"></svg>
+
+      <div id="popups-layer"></div>
+
+      <div class="legend-card">
+        <div class="legend-title">
+          <span id="legend-title"></span>
+          <span id="legend-year" class="legend-year">Latest</span>
+        </div>
+        <div class="legend-unit" id="legend-unit"></div>
+        <div class="legend-measure" id="legend-measure">
+          <span class="measure-label">MEASURE</span>
+          <div class="measure-group" id="legend-measure-group"></div>
+        </div>
+        <div class="legend-custom" id="legend-custom">
+          <span class="measure-label">INDICATOR</span>
+          <span class="cc-code" id="legend-custom-code"></span>
+          <button class="custom-change" id="legend-custom-btn" title="Choose another World Bank indicator">Change&hellip;</button>
+        </div>
+        <div class="legend-bar" id="legend-bar"></div>
+        <div class="legend-ticks" id="legend-ticks"></div>
+        <div class="legend-world" id="legend-world"></div>
+        <div class="legend-event" id="legend-event"></div>
+        <div class="timeline">
+          <button id="tl-play" class="tl-btn" title="Play through the years">&#9654;</button>
+          <input id="tl-range" type="range" min="1960" max="2025" step="1" value="2025" aria-label="Year" />
+          <button id="tl-latest" class="tl-btn active" title="Show each country's most recent value">Latest</button>
+        </div>
+        <div class="legend-note">
+          Drag to rotate · Scroll or pinch to zoom · Click a country for a chart window · <b>Shift+click</b> adds it to the front window · Drag a window onto another to compare · Drag window corners to resize · ◆ crisis markers (see Events) · Keys 1–8 metric (8 = Custom: any World Bank indicator), &larr;/&rarr; year, Space play · press <b>?</b> for all shortcuts.
+        </div>
+        <div class="legend-source" id="legend-source"></div>
+      </div>
+
+      <div id="init-banner">Loading world map geometry...</div>
+    </main>
+  </div>
+
+  <div class="picker" id="picker" role="dialog" aria-label="Choose a World Bank indicator">
+    <div class="picker-head">
+      <span>Custom indicator · World Bank WDI</span>
+      <button class="popup-close" id="picker-close" title="Close">×</button>
+    </div>
+    <div class="picker-controls">
+      <input id="picker-search" class="search-input" type="text" autocomplete="off" placeholder="Search indicators: CO2, internet, unemployment…" />
+      <select id="picker-topic" class="picker-topic" aria-label="Topic"></select>
+    </div>
+    <div class="picker-status" id="picker-status"></div>
+    <div class="picker-list" id="picker-list"></div>
+  </div>
+
+  <div class="help-overlay" id="help" role="dialog" aria-label="Keyboard shortcuts">
+    <div class="help-win">
+      <div class="picker-head">
+        <span>Keyboard &amp; mouse</span>
+        <button class="popup-close" id="help-close" title="Close">×</button>
+      </div>
+      <div class="help-body">
+        <table>
+          <tr><td><kbd>1</kbd>–<kbd>8</kbd></td><td>Switch metric (8 = Custom World Bank indicator)</td></tr>
+          <tr><td><kbd>&larr;</kbd> <kbd>&rarr;</kbd></td><td>Previous / next year</td></tr>
+          <tr><td><kbd>Space</kbd></td><td>Play / pause the timeline</td></tr>
+          <tr><td><kbd>L</kbd></td><td>Back to latest values</td></tr>
+          <tr><td><kbd>B</kbd></td><td>Open a bubble chart</td></tr>
+          <tr><td><kbd>R</kbd></td><td>Open rankings (bar chart race)</td></tr>
+          <tr><td><kbd>Esc</kbd></td><td>Close menus, picker and this help</td></tr>
+          <tr><td><kbd>?</kbd></td><td>Show this help</td></tr>
+          <tr class="sep"><td>Drag</td><td>Rotate the globe · two fingers or scroll to zoom</td></tr>
+          <tr><td>Click</td><td>Open a country's chart window</td></tr>
+          <tr><td><kbd>Shift</kbd>+click</td><td>Add the country to the front window (compare)</td></tr>
+          <tr><td>Header drag</td><td>Move a window · drop it on another to merge</td></tr>
+          <tr><td>Corners</td><td>Resize a window · double-click the grip to reset</td></tr>
+          <tr><td>&#10515;</td><td>Download a window as PNG or CSV</td></tr>
+        </table>
+        <p class="help-about"><b>orbis.exe</b> takes its name from <i>Theatrum Orbis Terrarum</i> (&ldquo;Theatre of the World&rdquo;), Abraham Ortelius&rsquo;s 1570 atlas, considered the first modern atlas. Data: World Bank, UN, UNDP and Our World in Data, snapshot of {{SNAPSHOT_DATE}}, plus live World Bank downloads.</p>
+      </div>
+    </div>
+  </div>
+
+  <div id="globe-tooltip">
+    <div class="tt-name" id="tt-name"></div>
+    <div class="tt-metric">
+      <span class="tt-val" id="tt-val"></span>
+      <span class="tt-year" id="tt-year"></span>
+    </div>
+    <div class="tt-hint" id="tt-hint"></div>
+  </div>
+
+  <!-- Embedded data snapshot (generated by scripts/build.py). Format: metrics[key][iso3] = [startYear, v0, v1, ...] -->
+  <script id="data-bundle" type="application/json">{{DATA}}</script>
+
+  <script>
+    (() => {
+      "use strict";
+
+{{JS}}
+    })();
+  </script>
+</body>
+</html>

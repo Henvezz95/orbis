@@ -1,0 +1,75 @@
+// =========================================================================
+// DATA STORE: metricKey -> Map(iso3 -> entry)
+//    entry = { iso3, points: [{year, value}], byYear, first, latest, peak, min, source }
+// =========================================================================
+const store = new Map();
+const yearRange = new Map(); // metricKey -> [firstYear, lastYear] across countries
+
+function buildEntry(iso3, points, source) {
+  const valid = points
+    .filter(p => p.value !== null && Number.isFinite(p.value))
+    .sort((a, b) => a.year - b.year);
+  if (!valid.length) return null;
+  let peak = valid[0];
+  let min = valid[0];
+  for (const p of valid) {
+    if (p.value > peak.value) peak = p;
+    if (p.value < min.value) min = p;
+  }
+  return {
+    iso3,
+    points: valid,
+    byYear: new Map(valid.map(p => [p.year, p.value])),
+    first: valid[0],
+    latest: valid[valid.length - 1],
+    peak,
+    min,
+    source
+  };
+}
+
+function recomputeYearRange(dataKey) {
+  let lo = Infinity;
+  let hi = -Infinity;
+  store.get(dataKey).forEach((e, iso3) => {
+    if (iso3 === WORLD) return;
+    lo = Math.min(lo, e.first.year);
+    hi = Math.max(hi, e.latest.year);
+  });
+  yearRange.set(dataKey, [lo, hi]);
+}
+
+DATA_SERIES.forEach(({ dataKey, scale }) => {
+  const map = new Map();
+  const raw = BUNDLE.metrics[dataKey] || {};
+  for (const [iso3, arr] of Object.entries(raw)) {
+    const y0 = arr[0];
+    const pts = [];
+    for (let i = 1; i < arr.length; i++) {
+      if (arr[i] !== null) pts.push({ year: y0 + i - 1, value: arr[i] * scale });
+    }
+    const entry = buildEntry(iso3, pts, "snapshot");
+    if (entry) map.set(iso3, entry);
+  }
+  store.set(dataKey, map);
+  recomputeYearRange(dataKey);
+});
+
+function hasAnyData(iso3) {
+  for (const map of store.values()) {
+    if (map.has(iso3)) return true;
+  }
+  return false;
+}
+
+// Value of a metric for a country at a given year (null year = latest available)
+function pointAt(m, iso3, year) {
+  const e = store.get(m.dataKey).get(iso3);
+  if (!e) return null;
+  if (year === null) return e.latest;
+  for (let y = year; y >= year - CARRY_YEARS; y--) {
+    const v = e.byYear.get(y);
+    if (v !== undefined) return { year: y, value: v };
+  }
+  return null;
+}

@@ -1,0 +1,217 @@
+function footerParts(m, entry) {
+  if (m.footer === "peak") {
+    const pct = ((entry.latest.value - entry.peak.value) / entry.peak.value) * 100;
+    return {
+      left: `Peak: <strong>${m.fmt(entry.peak.value)}</strong> (${entry.peak.year})`,
+      right: `${pct >= 0 ? "+" : ""}${pct.toFixed(1)}% from peak`,
+      short: `${pct >= 0 ? "+" : ""}${pct.toFixed(1)}%`,
+      dir: pct > 0 ? 1 : pct < 0 ? -1 : 0
+    };
+  }
+  const f = entry.first;
+  const l = entry.latest;
+  let right;
+  let dir;
+  if (m.color.type === "log") {
+    const ratio = l.value / f.value;
+    right = ratio >= 10
+      ? `×${ratio.toFixed(ratio >= 100 ? 0 : 1)}`
+      : `${ratio >= 1 ? "+" : ""}${((ratio - 1) * 100).toFixed(1)}%`;
+    dir = ratio > 1 ? 1 : ratio < 1 ? -1 : 0;
+  } else {
+    const d = l.value - f.value;
+    right = `${d >= 0 ? "+" : ""}${d.toFixed(m.deltaDigits ?? 2)}${m.deltaUnit || ""}`;
+    dir = d > 0 ? 1 : d < 0 ? -1 : 0;
+  }
+  return {
+    left: `${f.year}: <strong>${m.fmtShort(f.value)}</strong> &rarr; ${l.year}: <strong>${m.fmtShort(l.value)}</strong>`,
+    right,
+    short: right,
+    dir
+  };
+}
+
+function deltaClass(m, dir) {
+  if (!m.goodDir || dir === 0) return "";
+  const good = m.goodDir === "up" ? dir > 0 : dir < 0;
+  return good ? "good" : "bad";
+}
+
+// Text-only refresh (cheap; used while the timeline plays)
+function updatePopupValues(state) {
+  const m = state.metric;
+  const multi = state.countries.length > 1;
+
+  if (multi) {
+    state.cmpTabs.forEach((b, key) => {
+      const mm = METRIC_BY_KEY.get(key);
+      b.textContent = mm.cmpShort || mm.short;
+      b.title = `${mm.label} (${mm.unit})`;
+      b.classList.toggle("active", key === m.key);
+    });
+    if (state.cmpHeadDelta) {
+      state.cmpHeadDelta.textContent = m.footer === "peak" ? "Δ PEAK" : "Δ START";
+    }
+    state.rowEls.forEach((row, iso3) => {
+      const pt = pointAt(m, iso3, viewYear);
+      row.querySelector(".vl").innerHTML = pt
+        ? `${m.fmtShort(pt.value)}<em>'${String(pt.year).slice(-2)}</em>`
+        : `<em>no data</em>`;
+      const entry = store.get(m.dataKey).get(iso3);
+      const dl = row.querySelector(".dl");
+      dl.classList.remove("good", "bad");
+      if (entry) {
+        const f = footerParts(m, entry);
+        dl.textContent = f.short;
+        dl.title = m.footer === "peak"
+          ? `Latest vs peak (${entry.peak.year})`
+          : `Change ${entry.first.year} → ${entry.latest.year}`;
+        const cls = deltaClass(m, f.dir);
+        if (cls) dl.classList.add(cls);
+      } else {
+        dl.textContent = "";
+        dl.title = "";
+      }
+    });
+    state.bigEl.textContent = m.tab;
+    state.bigEl.title = m.label;
+    state.bigEl.classList.add("as-label");
+    state.subEl.textContent = viewYear === null ? m.unitShort : `${m.unitShort} · ${viewYear}`;
+    state.subEl.title = m.unit;
+    state.footLeftEl.textContent = "Drag a header onto this window to merge";
+    state.deltaEl.textContent = `${state.countries.length}/${MAX_COMPARE}`;
+    state.deltaEl.classList.remove("good", "bad");
+    return;
+  }
+
+  const iso3 = state.countries[0];
+  METRICS.forEach(mm => {
+    const cell = state.cells.get(mm.key);
+    const pt = pointAt(mm, iso3, viewYear);
+    cell.querySelector(".k").textContent = mm.variants
+      ? `${mm.short}·${GDP_MEASURES.find(x => x.id === gdpMeasure).short}`
+      : mm.short;
+    cell.querySelector(".v").textContent = pt ? mm.fmtShort(pt.value) : "—";
+    cell.classList.toggle("na", !pt);
+    cell.title = `${mm.label} (${mm.unit})${pt ? ` · ${pt.year}` : " · no data"}`;
+  });
+
+  const pt = pointAt(m, iso3, viewYear);
+  state.bigEl.classList.remove("as-label");
+  state.bigEl.title = "";
+  state.bigEl.textContent = pt ? m.fmt(pt.value) : "N/A";
+  state.subEl.textContent = pt ? `${m.unitShort} · ${pt.year}` : `${m.unitShort} · no data`;
+  state.subEl.title = m.unit;
+
+  const entry = store.get(m.dataKey).get(iso3);
+  state.deltaEl.classList.remove("good", "bad");
+  if (entry) {
+    const f = footerParts(m, entry);
+    state.footLeftEl.innerHTML = f.left;
+    state.deltaEl.textContent = f.right;
+    const cls = deltaClass(m, f.dir);
+    if (cls) state.deltaEl.classList.add(cls);
+  } else {
+    state.footLeftEl.textContent = "No series";
+    state.deltaEl.textContent = "";
+  }
+}
+
+// Hovering a comparison row emphasises that country's line and arc
+function applyHighlight(state, withArcs = true) {
+  const hl = state.highlight;
+  d3.select(state.chartBox).selectAll(".series-line, .series-end, .series-flag")
+    .attr("opacity", function () {
+      return !hl || this.getAttribute("data-iso") === hl ? 1 : 0.18;
+    });
+  if (hl) d3.select(state.chartBox).selectAll(".series-line").filter(function () {
+    return this.getAttribute("data-iso") === hl;
+  }).raise();
+  state.rowEls.forEach((row, iso3) => row.classList.toggle("hl", iso3 === hl));
+  if (withArcs) scheduleArcs();
+}
+
+function buildCompareList(state) {
+  const list = state.cmpListEl;
+  list.innerHTML = `
+    <div class="cmp-row cmp-head">
+      <span></span><span>COUNTRY</span><span class="r">VALUE</span><span class="r dh">Δ</span><span></span>
+    </div>`;
+  state.cmpHeadDelta = list.querySelector(".dh");
+  state.rowEls = new Map();
+  state.countries.forEach(iso3 => {
+    const row = document.createElement("div");
+    row.className = "cmp-row";
+    row.title = "Click to rotate the globe to this country";
+    row.innerHTML = `
+      <span class="sw" style="background:${seriesColor(state, iso3)}"></span>
+      <span class="nm">${countryNames.get(iso3) || iso3}</span>
+      <span class="vl"></span>
+      <span class="dl"></span>
+      <button class="rm" title="Remove from comparison">×</button>`;
+    row.addEventListener("mouseenter", () => {
+      state.highlight = iso3;
+      applyHighlight(state);
+    });
+    row.addEventListener("mouseleave", () => {
+      state.highlight = null;
+      applyHighlight(state);
+    });
+    row.addEventListener("click", e => {
+      if (!e.target.closest(".rm")) focusCountry(iso3);
+    });
+    row.querySelector(".rm").addEventListener("click", e => {
+      e.stopPropagation();
+      removeCountryFromWindow(state, iso3);
+    });
+    list.appendChild(row);
+    state.rowEls.set(iso3, row);
+  });
+}
+
+function renderPopup(state, animate) {
+  const m = state.metric;
+  const multi = state.countries.length > 1;
+  state.el.classList.toggle("compare", multi);
+  state.el.classList.toggle("has-measure", !!m.variants);
+  state.el.classList.toggle("has-custom", !!m.custom);
+  if (m.custom) {
+    const cb = state.el.querySelector(".cb-name");
+    cb.textContent = customDef.label;
+    cb.title = `${customDef.label} · ${customDef.code}`;
+  }
+  if (!state.countries.includes(state.highlight)) state.highlight = null;
+
+  if (multi) {
+    state.isoEl.textContent = "CMP";
+    state.nameEl.textContent = state.countries.map(i => countryNames.get(i) || i).join(" · ");
+    buildCompareList(state);
+  } else {
+    state.isoEl.textContent = state.countries[0];
+    state.nameEl.textContent = countryNames.get(state.countries[0]) || state.countries[0];
+    state.cmpListEl.innerHTML = "";
+    state.rowEls = new Map();
+  }
+  state.nameEl.title = state.nameEl.textContent;
+  state.cells.forEach((cell, key) => cell.classList.toggle("active", key === m.key));
+
+  // Rebuild Y-scale toggle for this metric
+  const current = state.modes[m.key] || m.chartModes[0].id;
+  state.scaleGroupEl.innerHTML = "";
+  m.chartModes.forEach(md => {
+    const b = document.createElement("button");
+    b.className = "scale-btn" + (md.id === current ? " active" : "");
+    b.textContent = md.label;
+    b.title = "Switch Y-axis scale";
+    b.addEventListener("click", () => {
+      if ((state.modes[m.key] || m.chartModes[0].id) === md.id) return;
+      state.modes[m.key] = md.id;
+      renderPopup(state, false);
+    });
+    state.scaleGroupEl.appendChild(b);
+  });
+
+  updatePopupValues(state);
+  renderChart(state, animate);
+  scheduleArcs();
+}
