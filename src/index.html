@@ -34,35 +34,32 @@
 
       <div class="controls-row">
         <div class="search-wrap">
-          <input id="country-search" class="search-input" type="text" placeholder="Search country..." autocomplete="off" />
+          <input id="country-search" class="search-input" type="text" placeholder="Search a place or an indicator&hellip;" aria-label="Search a place or an indicator" autocomplete="off" />
           <div id="search-results" class="search-results"></div>
         </div>
-        <button id="btn-reset" class="btn" title="Reset globe zoom and rotation">Reset View</button>
-        <button id="btn-close-all" class="btn" title="Close all open chart windows">Close All</button>
-        <button id="btn-arcs" class="btn on" title="Show 3D arcs linking each country to its chart window">Arcs: On</button>
-        <div class="events-wrap tools-wrap">
-          <button id="btn-tools" class="btn" title="Bubble chart, rankings and more">Tools &#9662;</button>
-          <div class="events-panel tools-panel" id="tools-panel">
-            <button class="tool-item" data-tool="bubble"><b>&#9673; Bubble chart</b><span>Gapminder style: any two metrics, bubbles sized by population, animated over time</span></button>
-            <button class="tool-item" data-tool="rank"><b>&#8801; Rankings</b><span>Top or bottom countries for the globe's metric. Press Play for a bar chart race</span></button>
-            <button class="tool-item" data-tool="link"><b>&#10697; Copy link to this view</b><span>The address remembers metric, year, windows and globe position, so reloading keeps your view</span></button>
-            <button class="tool-item" data-tool="help"><b>? Keyboard shortcuts</b><span>Also with the ? key</span></button>
+        <div class="menu-wrap">
+          <button id="btn-add" class="btn" aria-haspopup="true" aria-expanded="false" title="Add a chart window">+ Chart &#9662;</button>
+          <div class="menu" id="add-menu">
+            <button class="menu-item" data-action="place"><b>Place chart</b><span>One country or region over time. Search it, or click it on the globe</span></button>
+            <button class="menu-item" data-action="bubble"><b>Bubble chart</b><span>Gapminder style: any two indicators, bubbles sized by population, animated over time</span></button>
+            <button class="menu-item" data-action="rank"><b>Rankings</b><span>Highest or lowest values of the globe&rsquo;s indicator. Press Play for a bar chart race</span></button>
           </div>
         </div>
-        <div class="events-wrap">
-          <button id="btn-events" class="btn on" title="Show historical events and crisis years on charts">Events &#9662;</button>
-          <div class="events-panel" id="events-panel">
+        <div class="menu-wrap">
+          <button id="btn-view" class="btn" aria-haspopup="true" aria-expanded="false" title="What the globe and the charts show">View &#9662;</button>
+          <div class="menu" id="view-menu">
             <label><input type="checkbox" id="ev-global" checked />Global events
               <span class="hint">Shaded bands: 1973 &amp; 1979 oil shocks, 2008–09 financial crisis, COVID-19.</span></label>
-            <label><input type="checkbox" id="ev-local" checked />Country crises &amp; anomalies
-              <span class="hint">Wars, famines, disasters and economic crises, plus unusual one-year jumps detected in the data.</span></label>
-            <div class="events-key">
-              <span class="band-swatch"></span>global event band<br>
-              <span class="dia filled"></span>matched to a listed event<br>
-              <span class="dia hollow"></span>anomaly with no event on file
-            </div>
+            <label><input type="checkbox" id="ev-local" checked />Local crises &amp; anomalies
+              <span class="hint"><i class="dia filled"></i>war, famine, disaster or economic crisis<br><i class="dia hollow"></i>unusual one-year jump, no event on file</span></label>
+            <label><input type="checkbox" id="show-arcs" checked />Arcs
+              <span class="hint">Lines from each place to its chart window.</span></label>
+            <button class="menu-item" data-action="reset"><b>Reset the globe</b></button>
+            <button class="menu-item" data-action="closeAll"><b>Close all charts</b></button>
           </div>
         </div>
+        <button class="btn" data-action="link" title="The link reopens this exact view: indicator, year, charts and globe position">Copy link</button>
+        <button class="btn" data-action="help" title="Data sources, licences and keyboard shortcuts">Help &amp; sources</button>
         <div id="data-status" class="status-badge">
           <span id="status-led" class="status-led"></span>
           <span id="status-text">Snapshot</span>
@@ -71,15 +68,12 @@
     </header>
 
     <div class="quick-bar" id="quick-bar">
-      <div class="metric-tabs level-tabs" id="level-tabs">
-        <button class="metric-tab active" data-level="countries" title="Countries of the world (E switches)">World</button>
-        <button class="metric-tab" data-level="regions" title="European regions, from Eurostat (E switches)">Europe&rsquo;s regions</button>
-      </div>
-      <span class="quick-label">METRIC:</span>
-      <div class="metric-tabs" id="metric-tabs"></div>
+      <span class="place-trail" id="place-trail"><button id="place-back" title="Back to the countries of the world (E)">World</button><i>&rsaquo;</i></span>
+      <button class="list-btn" id="btn-place" aria-haspopup="dialog" aria-expanded="false" title="Choose the places on the map (E switches)"><span></span><i class="caret"></i></button>
+      <button class="list-btn what" id="btn-indicator" aria-haspopup="dialog" aria-expanded="false"><span></span><i class="caret"></i></button>
+      <button class="star" id="btn-star"></button>
       <span class="quick-sep"></span>
-      <span class="quick-label">FEATURED:</span>
-      <div class="featured" id="featured"></div>
+      <div class="metric-tabs" id="metric-tabs" aria-label="Starred indicators"></div>
     </div>
 
     <main class="stage" id="stage">
@@ -88,8 +82,9 @@
 
       <div id="popups-layer"></div>
 
-      <!-- Phone layout: filled in by src/js/32-35, hidden on larger screens -->
+      <!-- Phone layout: filled in by src/js/33-36, hidden on larger screens -->
       <div class="ph-top" id="ph-top">
+        <button class="ph-pill" id="ph-back" aria-label="Back to the world">&lsaquo;</button>
         <button class="ph-pill" id="ph-level" aria-haspopup="dialog"><i class="brand-dot"></i><span id="ph-level-name"></span><i class="ph-caret"></i></button>
         <button class="ph-pill ph-metric" id="ph-metric" aria-haspopup="dialog"><span id="ph-metric-name"></span><i class="ph-caret"></i></button>
         <button class="ph-pill ph-icon" id="ph-search" aria-label="Search"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.500 10.500L14 14"/></svg></button>
@@ -120,11 +115,6 @@
           <span class="measure-label">MEASURE</span>
           <div class="measure-group" id="legend-measure-group"></div>
         </div>
-        <div class="legend-custom" id="legend-custom">
-          <span class="measure-label">INDICATOR</span>
-          <span class="cc-code" id="legend-custom-code"></span>
-          <button class="custom-change" id="legend-custom-btn" title="Choose another indicator">Change&hellip;</button>
-        </div>
         <div class="legend-bar" id="legend-bar"></div>
         <div class="legend-ticks" id="legend-ticks"></div>
         <div class="legend-world" id="legend-world"></div>
@@ -136,7 +126,7 @@
           <button id="tl-latest" class="tl-btn active" title="Show each country's most recent value">Latest</button>
         </div>
         <div class="legend-note">
-          Drag to rotate · Scroll or pinch to zoom · Click a place for a chart window · <b>Shift+click</b> adds it to the front window · Drag a window onto another to compare · Drag window corners to resize · ◆ crisis markers (see Events) · <span class="world-only">Keys 1–8 metric (8 = Custom: pick from ~1,600 indicators), </span><b>E</b> switches between the world and Europe&rsquo;s regions, &larr;/&rarr; year, Space play · press <b>?</b> for all shortcuts.
+          Drag to rotate · Scroll or pinch to zoom · Click a place for its chart · <b>Shift+click</b> adds it to the front chart · Drag one chart onto another to compare · &larr;/&rarr; year, Space play · press <b>?</b> for all shortcuts.
         </div>
         <div class="legend-source" id="legend-source"></div>
       </div>
@@ -145,28 +135,18 @@
     </main>
   </div>
 
-  <div class="picker" id="picker" role="dialog" aria-label="Choose an indicator">
-    <div class="picker-head">
-      <span>Custom indicator</span>
-      <button class="popup-close" id="picker-close" title="Close">×</button>
-    </div>
-    <div class="picker-controls">
-      <input id="picker-search" class="search-input" type="text" autocomplete="off" placeholder="Search: CO2, democracy, unemployment…" />
-      <select id="picker-source" class="picker-topic" aria-label="Source"></select>
-      <select id="picker-topic" class="picker-topic" aria-label="Topic"></select>
-    </div>
-    <div class="picker-status" id="picker-status"></div>
-    <div class="picker-list" id="picker-list"></div>
-  </div>
+  <!-- The lists of places and indicators drop down here (src/js/32) -->
+  <div class="drop" id="drop" role="dialog"></div>
 
-  <div class="help-overlay" id="help" role="dialog" aria-label="Keyboard shortcuts">
+  <div class="help-overlay" id="help" role="dialog" aria-label="Help and sources">
     <div class="help-win">
-      <div class="picker-head">
-        <span>Help</span>
+      <div class="help-head">
+        <span>Help and sources</span>
         <button class="popup-close" id="help-close" title="Close">×</button>
       </div>
       <div class="help-body">
         <table class="help-touch">
+          <tr><td>Top row</td><td>First the places, then the indicator. Star the indicators you use most</td></tr>
           <tr><td>Globe</td><td>Drag to rotate, pinch to zoom, tap a place for its chart</td></tr>
           <tr><td>Handle</td><td>Drag it to resize the charts; pull it all the way down to put them away</td></tr>
           <tr><td>Swipe</td><td>Move between charts from their title area</td></tr>
@@ -175,14 +155,16 @@
           <tr><td>Sideways</td><td>Turn the phone to see one chart on the whole screen</td></tr>
         </table>
         <table class="help-keys">
-          <tr><td><kbd>1</kbd>–<kbd>8</kbd></td><td>Switch metric (8 = Custom indicator)</td></tr>
+          <tr><td><kbd>1</kbd>–<kbd>9</kbd></td><td>Show a starred indicator</td></tr>
+          <tr><td><kbd>I</kbd></td><td>List of all indicators</td></tr>
+          <tr><td><kbd>/</kbd></td><td>Search a place or an indicator</td></tr>
           <tr><td><kbd>&larr;</kbd> <kbd>&rarr;</kbd></td><td>Previous / next year</td></tr>
           <tr><td><kbd>Space</kbd></td><td>Play / pause the timeline</td></tr>
           <tr><td><kbd>L</kbd></td><td>Back to latest values</td></tr>
           <tr><td><kbd>B</kbd></td><td>Open a bubble chart</td></tr>
           <tr><td><kbd>R</kbd></td><td>Open rankings (bar chart race)</td></tr>
           <tr><td><kbd>E</kbd></td><td>Switch between countries and Europe&rsquo;s regions</td></tr>
-          <tr><td><kbd>Esc</kbd></td><td>Close menus, picker and this help</td></tr>
+          <tr><td><kbd>Esc</kbd></td><td>Close menus, lists and this help</td></tr>
           <tr><td><kbd>?</kbd></td><td>Show this help</td></tr>
           <tr class="sep"><td>Drag</td><td>Rotate the globe · two fingers or scroll to zoom</td></tr>
           <tr><td>Click</td><td>Open a country's chart window</td></tr>
@@ -191,7 +173,17 @@
           <tr><td>Corners</td><td>Resize a window · double-click the grip to reset</td></tr>
           <tr><td>&#10515;</td><td>Download a window as PNG or CSV</td></tr>
         </table>
-        <p class="help-about"><b>orbis.exe</b> takes its name from <i>Theatrum Orbis Terrarum</i> (&ldquo;Theatre of the World&rdquo;), Abraham Ortelius&rsquo;s 1570 atlas, considered the first modern atlas. Data: World Bank, UN, UNDP, Eurostat and Our World in Data, snapshot of {{SNAPSHOT_DATE}}, plus live World Bank and Our World in Data downloads. Region boundaries: &copy; EuroGeographics.</p>
+        <h2 class="help-title">Data sources</h2>
+        <table class="help-sources">
+          <tr><td><a href="https://databank.worldbank.org/source/world-development-indicators" target="_blank" rel="noopener">World Bank</a></td><td>World Development Indicators: about 1,500 indicators for countries. CC BY 4.0; built-in figures are rounded</td></tr>
+          <tr><td><a href="https://ourworldindata.org" target="_blank" rel="noopener">Our World in Data</a></td><td>79 selected charts, and the figures of UN IGME, Gapminder, UN and UNDP used here. CC BY 4.0; each chart also names its original source</td></tr>
+          <tr><td><a href="https://hdr.undp.org" target="_blank" rel="noopener">UNDP</a></td><td>Human Development Index. CC BY 3.0 IGO</td></tr>
+          <tr><td><a href="https://population.un.org/wpp/" target="_blank" rel="noopener">United Nations</a></td><td>World Population Prospects: median age, and all figures for Taiwan. CC BY 3.0 IGO</td></tr>
+          <tr><td><a href="https://ec.europa.eu/eurostat" target="_blank" rel="noopener">Eurostat</a></td><td>European regions: 12 indicators. CC BY 4.0; a few implausible zeros are left out</td></tr>
+          <tr><td>Maps</td><td>Countries: <a href="https://www.naturalearthdata.com" target="_blank" rel="noopener">Natural Earth</a>. European regions: &copy; EuroGeographics for the administrative boundaries, via Eurostat GISCO, for non-commercial use</td></tr>
+        </table>
+        <p class="help-about">Every chart, image and CSV file names its source, with a link to the publisher&rsquo;s own page. Snapshot of {{SNAPSHOT_DATE}}, plus live downloads from the World Bank and Our World in Data. These organisations do not endorse this app. The list of wars and crises was compiled by hand and is not complete.</p>
+        <p class="help-about"><b>orbis.exe</b> takes its name from <i>Theatrum Orbis Terrarum</i> (&ldquo;Theatre of the World&rdquo;), Abraham Ortelius&rsquo;s 1570 atlas, considered the first modern atlas. <a href="https://github.com/Henvezz95/orbis" target="_blank" rel="noopener">Source code</a></p>
       </div>
     </div>
   </div>

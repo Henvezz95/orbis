@@ -47,7 +47,7 @@ function deltaClass(m, dir) {
 function updatePopupValues(state) {
   const m = state.metric;
   const multi = state.countries.length > 1;
-  state.metricEl.innerHTML = `${m.tab} <i>${m.unitShort}</i>`;
+  state.metricEl.innerHTML = `${escapeHtml(m.tab)} <i>${escapeHtml(m.unitShort)}</i>`;
 
   if (multi) {
     state.cmpTabs.forEach((b, key) => {
@@ -92,8 +92,8 @@ function updatePopupValues(state) {
   }
 
   const iso3 = state.countries[0];
-  level.metrics.forEach(mm => {
-    const cell = state.cells.get(mm.key);
+  state.cells.forEach((cell, key) => {
+    const mm = METRIC_BY_KEY.get(key);
     const pt = pointAt(mm, iso3, viewYear);
     cell.querySelector(".k").textContent = mm.variants
       ? `${mm.short}·${GDP_MEASURES.find(x => x.id === gdpMeasure).short}`
@@ -176,17 +176,41 @@ function buildCompareList(state) {
   });
 }
 
+// One cell per starred indicator (single place) or one tab (comparison); click to chart it
+function buildIndicatorCells(state) {
+  const metrics = shownMetrics(state.metric);
+  const signature = metrics.map(m => m.key).join(" ");
+  if (state.cellSignature === signature) return;
+  state.cellSignature = signature;
+  const fill = (container, registry, className, content) => {
+    container.innerHTML = "";
+    registry.clear();
+    metrics.forEach(m => {
+      const button = makeEl("button", className);
+      button.innerHTML = content;
+      button.addEventListener("click", () => {
+        if (state.metric !== m) setPopupMetric(state, m, true);
+      });
+      container.append(button);
+      registry.set(m.key, button);
+    });
+  };
+  fill(state.gridEl, state.cells, "stat-cell", `<span class="k"></span><span class="v"></span>`);
+  fill(state.cmpTabsEl, state.cmpTabs, "cmp-tab", "");
+  // Up to 8 tabs fit in one row; more are split evenly over two
+  const perRow = metrics.length <= 8 ? metrics.length : Math.ceil(metrics.length / 2);
+  state.cmpTabsEl.style.gridTemplateColumns = `repeat(${perRow}, 1fr)`;
+}
+
 function renderPopup(state, animate) {
   const m = state.metric;
   const multi = state.countries.length > 1;
   state.el.classList.toggle("compare", multi);
   state.el.classList.toggle("has-measure", !!m.variants);
-  state.el.classList.toggle("has-custom", !!m.custom);
-  if (m.custom) {
-    const cb = state.el.querySelector(".cb-name");
-    cb.textContent = customDef.label;
-    cb.title = `${customDef.label} · ${customDef.code}`;
-  }
+  buildIndicatorCells(state);
+  showSources(state.sourceEl, [m]);
+  const regionCount = multi ? 0 : regionsOf(state.countries[0]);
+  state.regionsBtn.textContent = regionCount > 1 ? `See ${regionCount} regions ›` : "";
   if (!state.countries.includes(state.highlight)) state.highlight = null;
 
   if (multi) {

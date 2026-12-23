@@ -1,11 +1,81 @@
 // =========================================================================
-// INDICATOR CATALOGUE — what the Custom picker offers, and how each source loads
+// INDICATOR CATALOGUE — every indicator that can be shown, by place list and theme
+//    Built-in: METRICS (03) and REGION_METRICS (30); their values come with the app.
 //    World Bank: every World Development Indicator (name and code only).
 //    Our World in Data: charts checked by scripts/prepare_owid.py.
-//    Values are downloaded when an indicator is picked. load() returns
-//    { points: Map(iso3 -> [{ year, value }]), label, unit, format, credit }.
+//    World Bank and Our World in Data values are downloaded when an indicator is chosen.
+//    load() returns { points: Map(iso3 -> [{ year, value }]), label, unit, format, credit, source }.
 //    Missing values are left out, never turned into zeros.
 // =========================================================================
+const THEMES = [
+  { id: "economy", name: "Economy" },
+  { id: "work", name: "Work & income" },
+  { id: "population", name: "Population" },
+  { id: "health", name: "Health" },
+  { id: "education", name: "Education & science" },
+  { id: "environment", name: "Energy & environment" },
+  { id: "society", name: "Society" }
+];
+
+const OWID_THEMES = {
+  "Income & work": "work", "Health": "health", "Education & research": "education",
+  "Emissions & climate": "environment", "Energy & electricity": "environment",
+  "Environment": "environment", "Food & agriculture": "environment",
+  "Democracy & rights": "society", "War & violence": "society", "Wellbeing & society": "society"
+};
+
+const owidGroup = chart => `${chart.topic}, from Our World in Data`;
+
+// Theme and group of World Bank indicators, from the start of their code; the first match counts
+const WB_FAMILIES = [
+  [/^SP\.DYN\.(IMRT|LE00|AMRT|TO65)|^SH\.(DYN|DTH|MMR)|^SH\.STA\.(MMRT|SUIC|TRAF|POIS|AIRP|WASH)/, "health", "Mortality and life expectancy"],
+  [/^SH\.(HIV|TBS|MLR|IMM|VAC)|^SH\.STA\.(DIAB|ARIC|ORCF|ORTH)/, "health", "Diseases and vaccines"],
+  [/^SH[._](XPD|MED|UHC|SGR)/, "health", "Health care and its costs"],
+  [/^SH\.H2O|^SH\.STA\.(BASS|SMSS|ODFC|HYGN)/, "health", "Water and sanitation"],
+  [/^SN|^SH\.(ANM|PRG|SVR)|^SH\.STA\.(STNT|WAST|MALN|OWGH|BFED)/, "health", "Nutrition"],
+  [/^SH|^SP\.UWT/, "health", "Births, habits and prevention"],
+  [/^SP\.POP\.(SCIE|TECH)|^GB|^IP/, "education", "Research and patents"],
+  [/^IT/, "education", "Internet and phones"],
+  [/^SE\.PR[EM]/, "education", "Preschool and primary school"],
+  [/^SE\.SEC/, "education", "Secondary school"],
+  [/^SE\.TER/, "education", "University"],
+  [/^SE\.XPD/, "education", "Education spending"],
+  [/^(SE|HD_)/, "education", "Literacy and learning"],
+  [/^SP\.(DYN|ADO|MTR|REG)|^SP\.POP\.BRTH/, "population", "Births and deaths"],
+  [/^SM/, "population", "Migration and refugees"],
+  [/^SP\.(URB|RUR)|^EN\.(POP|URB)/, "population", "Cities and density"],
+  [/^SP\.POP\.(TOTL|GROW|DPND)/, "population", "Size and growth"],
+  [/^SP\.POP/, "population", "Age groups"],
+  [/^SP/, "society", "Families"],
+  [/^EN\.GHG/, "environment", "Greenhouse gases"],
+  [/^EN\.ATM/, "environment", "Air pollution"],
+  [/^EG/, "environment", "Energy"],
+  [/^AG/, "environment", "Land and farming"],
+  [/^(EN|ER)/, "environment", "Water, nature and disasters"],
+  [/^SL\.UEM/, "work", "Unemployment"],
+  [/^SL\.TLF/, "work", "Labour force"],
+  [/^SL/, "work", "Employment"],
+  [/^SI/, "work", "Poverty and inequality"],
+  [/^per_/, "work", "Social protection"],
+  [/^MS|^VC/, "society", "Violence and the military"],
+  [/^(SG|GD_)/, "society", "Women’s rights"],
+  [/^(GOV_|IQ)/, "society", "Quality of government"],
+  [/^NY/, "economy", "GDP, income and savings"],
+  [/^NE/, "economy", "Spending, investment and trade balance"],
+  [/^NV/, "economy", "Agriculture, industry and services"],
+  [/^FP|^FR|^P[AX]/, "economy", "Prices, interest and exchange rates"],
+  [/^(BX|BM|BN|BG)/, "economy", "Balance of payments"],
+  [/^T[GMTX]/, "economy", "Goods traded"],
+  [/^ST/, "economy", "Tourism"],
+  [/^G[CF]/, "economy", "Government budget"],
+  [/^DT\.ODA|^DC/, "economy", "Foreign aid"],
+  [/^DT/, "economy", "Foreign debt"],
+  [/^(CM|F)/, "economy", "Banks and markets"],
+  [/^(IS|LP|IE)/, "economy", "Transport and infrastructure"],
+  [/^IC/, "economy", "Business conditions"],
+  [/./, "economy", "Other"]
+];
+
 const WB_POPULAR = new Set([
   "SP.POP.TOTL", "SP.POP.GROW", "SP.URB.TOTL.IN.ZS", "SP.POP.65UP.TO.ZS", "SM.POP.NETM",
   "SP.DYN.CBRT.IN", "SP.DYN.IMRT.IN", "SH.STA.MMRT", "SP.ADO.TFRT", "SP.DYN.LE00.FE.IN",
@@ -46,10 +116,6 @@ function splitNameUnit(name) {
   return { label: name.slice(0, idx), unit };
 }
 
-function shorten(text, max) {
-  return text.length > max ? `${text.slice(0, max - 1)}…` : text;
-}
-
 async function loadWorldBank(entry) {
   const base = "https://api.worldbank.org/v2";
   const id = encodeURIComponent(entry.code);
@@ -78,7 +144,7 @@ async function loadWorldBank(entry) {
   json[1].forEach(row => {
     if (typeof row.value === "number") addPoint(points, row.countryiso3code, +row.date, row.value);
   });
-  const { label, unit } = splitNameUnit(meta.name || entry.name);
+  const { label, unit } = splitNameUnit(meta.name || entry.fullName);
   const org = (meta.sourceOrganization || "")
     .replace(/\s*,?\s*uri:\s*\S+/gi, "").replace(/\s+/g, " ").replace(/[,;\s]+$/, "").trim();
   return {
@@ -86,7 +152,8 @@ async function loadWorldBank(entry) {
     label,
     unit,
     format: /%/.test(unit) ? "percent" : /US\$/.test(unit) ? "dollar" : "number",
-    credit: `World Bank WDI ${entry.code}${org ? ` — ${shorten(org, 90)}` : ""}`
+    credit: `World Bank WDI ${entry.code}${org ? ` — ${shortenWords(org, 150)}` : ""}`,
+    source: { name: "World Bank", url: `https://data.worldbank.org/indicator/${entry.code}` }
   };
 }
 
@@ -115,31 +182,61 @@ async function loadOwid(entry) {
     label: entry.name,
     unit,
     format,
-    credit: `${shorten(source, 110)}, via Our World in Data (CC BY)`
+    credit: `${shortenWords(source, 150)}, via Our World in Data (CC BY)`,
+    source: { name: `${shorten(source.split(/ \(|;/)[0], 40)}, ${VIA_OWID}`, url: `${OWID_PAGE}${slug}` }
   };
 }
 
-const SOURCES = {
+const PROVIDERS = {
   owid: { name: "Our World in Data", load: loadOwid },
   wb: { name: "World Bank", load: loadWorldBank }
 };
 
-const CATALOGUE = [
-  ...BUNDLE.owid.map(chart => ({
-    code: `owid:${chart.slug}`,
-    source: "owid",
-    name: chart.name,
-    topics: [chart.topic],
-    popular: !!chart.popular,
-    detail: `Our World in Data · ${chart.unit} · ${chart.years.join("–")} · ${chart.countries} countries`,
-    owid: chart
-  })),
-  ...BUNDLE.wdi.list.map(([code, name, topicIds]) => {
-    const topics = topicIds.map(i => BUNDLE.wdi.topics[i]);
-    return { code, source: "wb", name, topics, popular: WB_POPULAR.has(code), detail: `World Bank · ${code} · ${topics.join(", ") || "Other"}` };
-  })
-];
-// "CO₂" in names is also found by typing "co2"
-CATALOGUE.forEach(d => { d.search = `${d.name} ${d.code} ${d.topics.join(" ")}`.replace(/₂/g, "2").toLowerCase(); });
-const CATALOGUE_BY_CODE = new Map(CATALOGUE.map(d => [d.code, d]));
-const TOPICS = Array.from(new Set(CATALOGUE.flatMap(d => d.topics))).sort();
+// One entry per indicator:
+//   key       also used in links; world indicators from the catalogue use their code
+//   level     which places have it: "countries" or "regions"
+//   theme, group, popular, builtIn: where it is listed
+//   provider  downloads the values of a catalogue indicator
+//   hidden    same figures as a built-in indicator (still opened by old links)
+const INDICATORS = [];
+const INDICATOR_BY_KEY = new Map();
+function addIndicator(entry, words = "") {
+  entry.search = plain(`${entry.name} ${entry.note} ${words}`);
+  INDICATORS.push(entry);
+  INDICATOR_BY_KEY.set(entry.key, entry);
+}
+
+// Subjects in the order of the tables above, the ones from Our World in Data first
+const GROUP_ORDER = [...new Set([...BUNDLE.owid.map(owidGroup), ...WB_FAMILIES.map(([, , group]) => group)])];
+
+const builtInCodes = new Map(METRICS.flatMap(m => (m.variants ? Object.values(m.variants) : [m])
+  .filter(v => v.wbCode).map(v => [v.wbCode, m.key])));
+const wbWords = new Map(); // built-in key -> World Bank names of the same figures
+BUNDLE.wdi.list.forEach(([code, name]) => {
+  const key = builtInCodes.get(code);
+  if (key) wbWords.set(key, `${wbWords.get(key) || ""} ${name} ${code}`);
+});
+
+METRICS.forEach(m => addIndicator({
+  key: m.key, level: "countries", builtIn: true, popular: true, theme: m.theme,
+  name: m.label, tab: m.tab,
+  note: `${m.variants ? "US$: nominal, real or PPP" : m.unitShort} · ${sourceOf(m).name}`
+}, `${m.tab} ${wbWords.get(m.key) || ""}`));
+
+BUNDLE.owid.forEach(chart => addIndicator({
+  key: `owid:${chart.slug}`, code: `owid:${chart.slug}`, level: "countries", provider: "owid", owid: chart,
+  theme: OWID_THEMES[chart.topic], group: owidGroup(chart), popular: !!chart.popular,
+  name: chart.name,
+  note: `${chart.unit} · ${chart.countries} countries, ${chart.years.join("–")} · Our World in Data`
+}, chart.topic));
+
+BUNDLE.wdi.list.forEach(([code, name, topics]) => {
+  const [, theme, group] = WB_FAMILIES.find(([pattern]) => pattern.test(code));
+  const { label, unit } = splitNameUnit(name);
+  addIndicator({
+    key: code, code, level: "countries", provider: "wb",
+    theme, group, popular: WB_POPULAR.has(code), hidden: builtInCodes.has(code),
+    name: label, fullName: name,
+    note: `${unit ? `${unit} · ` : ""}World Bank`
+  }, `${name} ${code} ${group} ${topics.map(i => BUNDLE.wdi.topics[i]).join(" ")}`);
+});

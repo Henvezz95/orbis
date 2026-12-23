@@ -103,7 +103,6 @@
   pointer-events: none;
 }
 
-.regions .world-only { display: none; }
 .regions .countries-layer .country-path {
   stroke: #8b929a;
   cursor: default;

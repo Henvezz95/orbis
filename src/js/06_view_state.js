@@ -6,7 +6,7 @@
 const isRegionKey = dataKey => dataKey.startsWith("eu_");
 const LEVELS = {
   countries: {
-    id: "countries", isRegions: false,
+    id: "countries", isRegions: false, name: "World", shortName: "World",
     one: "country", many: "countries", codeHeader: "iso3",
     metrics: METRICS,
     aggregate: WORLD, aggregateName: "World",
@@ -27,7 +27,7 @@ let level = LEVELS.countries;
 let activeMetric = level.metrics[0];
 let viewYear = null; // null = each country's latest value
 
-// Phones replace the floating windows with a sheet of charts under the globe (files 32-35).
+// Phones replace the floating windows with a sheet of charts under the globe (files 33-36).
 // "on" follows the screen size; the rest describes the sheet.
 const phone = {
   on: false,

@@ -4,6 +4,7 @@
 // =========================================================================
 const store = new Map();
 const yearRange = new Map(); // metricKey -> [firstYear, lastYear] across countries
+const liveState = new Map(); // metricKey -> "pending" | "live" | "failed" (see 25_live_refresh.js)
 
 function buildEntry(iso3, points, source) {
   const valid = points

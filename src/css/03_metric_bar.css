@@ -1,4 +1,4 @@
-/* Metric switcher + quick jump bar */
+/* The bar: place, indicator, and the starred indicators as shortcuts */
 .quick-bar {
   background: #f3f4ef;
   border-bottom: 2px solid var(--border);
@@ -11,13 +11,70 @@
   z-index: 900;
 }
 
-.quick-label {
-  font-size: 11px;
-  color: var(--muted);
+/* Opens a list: places or indicators */
+.list-btn {
+  height: 27px;
+  max-width: 300px;
+  padding: 0 9px 0 11px;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  flex-shrink: 0;
+  border: 1.5px solid var(--border);
+  background: var(--win-bar);
+  color: var(--win-bar-text);
+  box-shadow: 1.5px 1.5px 0 var(--border);
+  font-family: var(--font-mono);
+  font-size: 12px;
   font-weight: 700;
-  margin-right: 4px;
-  white-space: nowrap;
+  cursor: pointer;
 }
+.list-btn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.list-btn:hover, .list-btn[aria-expanded="true"] { background: #39424e; }
+.list-btn.what { background: var(--accent); border-color: var(--border); }
+.list-btn.what:hover, .list-btn.what[aria-expanded="true"] { background: #95150f; }
+
+.caret {
+  width: 6px;
+  height: 6px;
+  margin-top: -3px;
+  border-right: 1.6px solid currentColor;
+  border-bottom: 1.6px solid currentColor;
+  transform: rotate(45deg);
+  flex-shrink: 0;
+}
+
+.place-trail { display: none; align-items: center; gap: 6px; flex-shrink: 0; color: var(--muted); font-size: 13px; }
+.place-trail.show { display: inline-flex; }
+.place-trail i { font-style: normal; }
+.place-trail button {
+  padding: 4px 0;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.star {
+  width: 26px;
+  height: 27px;
+  padding: 0;
+  flex-shrink: 0;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 17px;
+  line-height: 1;
+  cursor: pointer;
+}
+.star:hover { color: var(--text); }
+.star.on { color: #d19a00; }
 
 .metric-tabs {
   display: flex;
@@ -65,36 +122,4 @@
   background: #c3c8bf;
   margin: 0 6px;
   flex-shrink: 0;
-}
-
-.featured {
-  display: flex;
-  gap: 6px;
-  flex-shrink: 0;
-}
-
-.pill {
-  padding: 2px 8px;
-  font-size: 11px;
-  font-family: var(--font-mono);
-  background: #fff;
-  border: 1.5px solid var(--border);
-  color: var(--text);
-  cursor: pointer;
-  white-space: nowrap;
-  box-shadow: 1.5px 1.5px 0 var(--border);
-}
-
-.pill:hover {
-  background: #1f242b;
-  color: #fafaf6;
-}
-
-.level-tabs { margin-right: 10px; }
-.level-tabs .metric-tab.active { background: var(--accent); }
-
-.search-item i {
-  color: var(--muted);
-  font-style: normal;
-  font-size: 0.88em;
 }

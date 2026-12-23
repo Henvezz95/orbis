@@ -95,7 +95,6 @@
 /* Comparison layout */
 .cmp-tabs {
   display: none;
-  grid-template-columns: repeat(8, 1fr);
   background: #f4f5f0;
   border-bottom: 1.5px solid var(--border);
 }
@@ -111,10 +110,12 @@
   font-family: var(--font-mono);
   font-size: 9px;
   font-weight: 700;
-  padding: 5px 0;
+  min-width: 0;
+  padding: 5px 2px;
   cursor: pointer;
   white-space: nowrap;
   overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .cmp-tab:last-child { border-right: none; }

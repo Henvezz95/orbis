@@ -1,5 +1,5 @@
 /* =====================================================================
-   PHONE LAYOUT (class "phone" on <html>, set by src/js/32_phone_layout.js)
+   PHONE LAYOUT (class "phone" on <html>, set by src/js/33_phone_layout.js)
    Same colours, fonts and charts as on larger screens, in rounder shapes.
    ===================================================================== */
 .ph-top, .ph-strip, .ph-legend, .ph-hint, .ph-sheet, .ph-panel, .ph-backdrop, .ph-drop-hint,
@@ -16,7 +16,7 @@
 .phone, .phone body { overscroll-behavior: none; }
 .phone body { -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; }
 .phone .app-shell { height: 100vh; height: 100dvh; touch-action: pan-x pan-y; }
-.phone .top-bar, .phone .quick-bar, .phone .legend-note, .phone .rz, .phone #btn-events,
+.phone .top-bar, .phone .quick-bar, .phone .legend-note, .phone .rz,
 .phone .help-keys { display: none; }
 .phone .help-touch { display: table; }
 .phone button { touch-action: manipulation; }
@@ -65,6 +65,14 @@
 }
 
 .ph-pill:active { background: #fff; }
+
+/* Inside a list of regions, the way back to the world is joined to the place button */
+#ph-back { display: none; width: 34px; padding: 0 0 3px 3px; justify-content: center; margin-right: -6px; border-right: none; border-radius: 19px 0 0 19px; font-size: 20px; font-weight: 400; }
+.inner #ph-back { display: inline-flex; }
+.inner #ph-level { padding-left: 6px; border-left: none; border-radius: 0 19px 19px 0; }
+.inner #ph-level .brand-dot { display: none; }
+.inner #ph-back { clip-path: inset(-14px 0 -14px -14px); } /* no shadow over the joint */
+.inner #ph-level { clip-path: inset(-14px -14px -14px 0); }
 .ph-pill .brand-dot { width: 9px; height: 9px; border: none; border-radius: 2px; }
 .ph-metric { flex: 0 1 auto; min-width: 0; margin-right: auto; }
 .ph-metric span { overflow: hidden; text-overflow: ellipsis; }
@@ -362,7 +370,7 @@
 .phone .compare .popup-add::after { content: " Add"; }
 
 .phone .stat-grid, .phone .popup-win.compare .cmp-tabs, .phone .measure-bar, .phone .popup-win.has-measure .measure-bar,
-.phone .popup-win.has-custom .custom-bar, .phone .popup-win:not(.tool-win) .popup-footer, .phone .scale-group:not(.rk-mode),
+.phone .popup-win:not(.tool-win) .popup-footer, .phone .scale-group:not(.rk-mode),
 .phone .popup-win.compare .popup-toolbar, .phone .tool-play, .phone .tool-bubble .tool-controls,
 .phone .tool-win .popup-footer { display: none; }
 
@@ -397,12 +405,18 @@
   flex: 1 1 0;
   height: auto !important;
   min-height: 0;
-  padding: 2px 6px 4px;
+  padding: 2px 6px 2px;
   touch-action: none; /* a finger on the plot reads its values */
 }
-.phone .popup-chart-box svg { position: absolute; inset: 2px 6px 4px; width: calc(100% - 12px); height: calc(100% - 6px); }
+.phone .popup-chart-box svg { position: absolute; inset: 2px 6px; width: calc(100% - 12px); height: calc(100% - 4px); }
 .phone .chart-hover-tag { border: none; border-radius: 8px; padding: 4px 9px; }
 .phone .chart-empty { border-radius: 10px; }
+
+/* Credit line, as thin as it can be */
+.phone .source-line { order: 4; flex-shrink: 0; padding: 0 12px 6px; background: transparent; font-size: 9.5px; }
+.phone .source-names { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.phone .see-regions { position: relative; font-size: 11px; }
+.phone .see-regions::after { content: ""; position: absolute; inset: -12px -10px -8px; }
 
 .phone .bx-stats {
   order: 1;
@@ -557,14 +571,6 @@
 .ph-row-text small { margin-top: 1px; font-size: 10.5px; color: var(--muted); }
 .ph-row.active small { color: #aeb6c0; }
 .ph-row-value { font-size: 12px; font-weight: 700; white-space: nowrap; }
-.ph-row-action {
-  padding: 8px 12px;
-  border-radius: 13px;
-  background: #e6e9e1;
-  color: var(--text);
-  font-size: 11px;
-  font-weight: 700;
-}
 
 .ph-line { display: flex; align-items: center; gap: 10px; min-height: 42px; padding: 4px 10px; }
 .ph-line-label { flex: 1; font-size: 12px; color: var(--muted); white-space: nowrap; }
@@ -598,39 +604,83 @@
   font-size: 12px;
 }
 
+/* ---- Lists of places and indicators, and search ---- */
 .ph-search-head { position: sticky; top: -6px; z-index: 1; display: flex; gap: 6px; padding: 6px 0; margin: -6px 0 0; background: var(--win-bg); }
-.ph-search-input {
-  flex: 1;
-  min-width: 0;
+.phone .li-search {
   height: 40px;
   padding: 0 14px;
   border: 1px solid var(--ph-line);
   border-radius: 14px;
   background: #fff;
-  color: var(--text);
-  font-family: var(--font-mono);
   font-size: 16px; /* smaller text makes iPhones zoom the page */
-  outline: none;
 }
-.ph-search-input:focus { border-color: var(--win-bar); }
-.ph-search-close, .ph-remove { width: 40px; border: none; background: transparent; color: var(--text); font-size: 20px; cursor: pointer; }
-.ph-search-note { padding: 4px 10px 6px; font-size: 11.5px; color: var(--muted); }
-.ph-chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 4px 6px; }
-.phone .see-through + .ph-panel .ph-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } /* keep the map in view */
-.ph-chip {
+.phone .li-search:focus { border-color: var(--win-bar); }
+.phone .li-close, .ph-remove { width: 40px; border: none; background: transparent; color: var(--text); font-size: 20px; cursor: pointer; }
+
+.phone .li-head { padding: 10px 11px 4px; font-size: 11px; background: var(--win-bg); }
+.phone .li-item { border: none; border-radius: 12px; }
+.phone .li-row { min-height: 46px; padding: 6px 11px; border: none; border-radius: 12px; }
+.phone .li-text b { font-size: 13px; }
+.phone .li-text small { font-size: 10.5px; }
+.phone .li-value { font-size: 12px; }
+.phone .li-row:hover, .phone .li-row.kb { background: transparent; color: var(--text); }
+.phone .li-row:active { background: #e6e9e1; }
+.phone .li-row:hover small, .phone .li-row.kb small { color: var(--muted); }
+.phone .li-item.active { background: var(--win-bar); box-shadow: none; }
+.phone .li-item.active .li-row, .phone .li-item.active .li-row:active { color: var(--win-bar-text); background: transparent; }
+.phone .li-item.active small { color: #aeb6c0; }
+.phone .li-item .star { width: 46px; font-size: 20px; }
+.phone .li-item.active .star { color: #aeb6c0; }
+.phone .li-item.active .star.on { color: #f0b429; }
+.phone .li-note { padding: 6px 11px 8px; font-size: 11.5px; }
+.phone .li-link { min-height: 44px; font-size: 12px; }
+
+.phone .li-chips { gap: 6px; padding: 4px 6px 8px; }
+.phone .see-through + .ph-panel .li-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } /* keep the map in view */
+.phone .li-chip {
   flex-shrink: 0;
-  white-space: nowrap;
   height: 34px;
   padding: 0 13px;
   border: none;
   border-radius: 17px;
   background: #e6e9e1;
-  color: var(--text);
-  font-family: var(--font-mono);
   font-size: 12px;
   font-weight: 700;
-  cursor: pointer;
 }
+.phone .li-chip:hover { background: #e6e9e1; color: var(--text); }
+.phone .li-chip i { font-weight: 400; }
+
+/* The indicator list keeps its size while the search narrows it down */
+.phone .ph-panel.fill { display: flex; flex-direction: column; height: calc(100% - 72px - var(--safe-bottom)); padding: 0; overflow: hidden; }
+.phone .wh-head { padding: 9px 6px 6px 9px; border: none; }
+.phone .wh-themes {
+  flex-shrink: 0;
+  display: flex;
+  gap: 6px;
+  padding: 2px 9px 8px;
+  border: none;
+  border-bottom: 1px solid var(--ph-line);
+  background: transparent;
+  overflow: auto hidden;
+  scrollbar-width: none;
+}
+.phone .wh-themes::-webkit-scrollbar { display: none; }
+.phone .wh-themes button {
+  width: auto;
+  flex-shrink: 0;
+  align-items: center;
+  height: 34px;
+  padding: 0 13px;
+  border-radius: 17px;
+  background: #e6e9e1;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.phone .wh-themes button.active { background: var(--win-bar); color: var(--win-bar-text); }
+.phone .wh-group { min-height: 46px; border: none; border-radius: 12px; font-size: 13px; }
+.phone .wh-group:hover { background: transparent; }
+.phone .wh-group[aria-expanded="true"] { background: #e6e9e1; }
+.phone .wh-list { flex: 1; min-height: 0; padding: 0 5px 10px; }
 
 .ph-place { display: flex; align-items: center; gap: 9px; min-height: 42px; padding: 3px 0 3px 11px; }
 .ph-place .ph-row-value { padding-right: 11px; }
@@ -656,23 +706,17 @@
 .ph-indicators button.active small { color: #aeb6c0; }
 
 /* ---- Windows shared with larger screens ---- */
-.phone .picker, .phone .help-win {
+.phone .help-win {
   border: none;
   border-radius: 18px;
   box-shadow: 0 12px 40px rgba(31, 36, 43, 0.35);
-  overflow: hidden;
 }
-.phone .picker { top: calc(8px + var(--safe-top)); }
-.phone .picker .search-input, .phone .picker-topic { height: 38px; border: 1px solid var(--ph-line); border-radius: 12px; background: #fff; }
-.phone .picker .search-input { font-size: 16px; }
-.phone .picker-head { height: 42px; padding: 0 8px 0 14px; }
-.phone .picker-head .popup-close { width: 30px; height: 30px; border: none; border-radius: 50%; font-size: 16px; }
-.phone .pk-row { padding: 9px 14px; }
-.phone .help-overlay { padding-top: calc(20px + var(--safe-top)); }
-.phone .help-win { max-height: calc(100% - 20px); overflow-y: auto; }
+.phone .help-head { height: 42px; padding: 0 8px 0 14px; z-index: 1; }
+.phone .help-head .popup-close { width: 30px; height: 30px; border: none; border-radius: 50%; font-size: 16px; }
+.phone .help-overlay { padding: calc(14px + var(--safe-top)) 0 calc(14px + var(--safe-bottom)); }
 
 .phone .toast { bottom: calc(20px + var(--safe-bottom)); max-width: calc(100vw - 24px); border: none; border-radius: 18px; box-shadow: var(--ph-shadow); }
-.phone .toast { white-space: nowrap; }
+.phone .toast { width: max-content; text-align: center; line-height: 1.4; }
 .toast.has-action { display: flex; align-items: center; gap: 12px; }
 .toast.has-action.show { pointer-events: auto; }
 .toast button { padding: 7px 12px; border: none; border-radius: 12px; background: #fafaf6; color: var(--accent); font-family: var(--font-mono); font-size: 12px; font-weight: 800; cursor: pointer; }

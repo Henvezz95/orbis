@@ -29,7 +29,7 @@ function openRankings(opts = {}) {
     csv: () => rankCsv(st),
     pngTitle: () => `${st.mode === "top" ? "Highest" : "Lowest"} ${activeMetric.label}`,
     pngSubtitle: () => `${rankYear()} · ${activeMetric.unit}`,
-    pngSource: () => `Source: ${activeMetric.sourceText || BUNDLE.meta.sources[activeMetric.dataKey]}`,
+    pngSource: () => creditText([activeMetric]),
     pngLegend: () => level.groups.map((r, i) => ({ color: level.groupColors[i], text: r }))
   });
   st.el.querySelectorAll(".rk-mode .scale-btn").forEach(b => {
@@ -56,6 +56,7 @@ function renderRank(st) {
   box.querySelectorAll("svg").forEach(n => n.remove());
   const m = activeMetric;
   st.nameEl.textContent = `Rankings · ${m.tab}`;
+  showSources(st.sourceEl, [m]);
   st.el.querySelector(".rk-metric").textContent = m.unitShort;
   const boxW = (box.clientWidth || 380) / chartUnit();
   const boxH = (box.clientHeight || 360) / chartUnit();

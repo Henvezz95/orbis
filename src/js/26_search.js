@@ -1,90 +1,175 @@
 // =========================================================================
-// QUICK-JUMP BAR & SEARCH AUTOCOMPLETE
+// SEARCH — one box for places and indicators, whatever list they belong to
 // =========================================================================
-const featuredEl = document.getElementById("featured");
-function buildFeatured() {
-  featuredEl.innerHTML = "";
-  level.featured.filter(hasAnyData).forEach(iso3 => {
-    const btn = document.createElement("button");
-    btn.className = "pill";
-    btn.textContent = countryNames.get(iso3) || iso3;
-    btn.title = "Click to open · Shift+click to add to the front window";
-    btn.addEventListener("click", (e) => {
-      focusCountry(iso3);
-      if (e.shiftKey) addToFrontWindow(iso3);
-      else openCountryWindow(iso3);
-    });
-    featuredEl.appendChild(btn);
-  });
-}
-buildFeatured();
+const searchInput = byId("country-search");
+const searchResults = byId("search-results");
 
-const searchInput = document.getElementById("country-search");
-const searchResults = document.getElementById("search-results");
 // Lower-case text that also finds a place, e.g. a region's English name or its country
 const searchExtra = id => (level.searchText ? level.searchText.get(id) || "" : "");
+// What tells two places with the same name apart
+const placeDetail = id => (level.isRegions ? level.parentName(id) || "whole country" : "");
 
+const byNameStart = q => (a, b) => (plain(a.name).startsWith(q) ? 0 : 1) - (plain(b.name).startsWith(q) ? 0 : 1) ||
+  a.name.localeCompare(b.name);
+
+// Places of the list on screen
 function searchCountries(query, limit) {
-  const q = query.trim().toLowerCase();
+  const q = plain(query.trim());
   if (!q) return [];
   return Array.from(countryNames.keys())
     .filter(hasAnyData)
     .map(iso3 => ({ iso3, name: countryNames.get(iso3) }))
-    .filter(c => c.name.toLowerCase().includes(q) || c.iso3.toLowerCase().includes(q) || searchExtra(c.iso3).includes(q))
-    .sort((a, b) => {
-      const aStarts = a.name.toLowerCase().startsWith(q) ? 0 : 1;
-      const bStarts = b.name.toLowerCase().startsWith(q) ? 0 : 1;
-      return aStarts - bStarts || a.name.localeCompare(b.name);
-    })
+    .filter(c => plain(c.name).includes(q) || c.iso3.toLowerCase().includes(q) || searchExtra(c.iso3).includes(q))
+    .sort(byNameStart(q))
     .slice(0, limit);
 }
 
-function pickSearchResult(iso3, addToFront) {
+// Places of the other list: regions from the world view, countries from the regions
+function searchOtherPlaces(query, limit) {
+  const q = plain(query.trim());
+  if (!q) return [];
+  const others = level.isRegions
+    ? Object.entries(BUNDLE.names).filter(([id]) => id !== WORLD && BUNDLE.metrics.population[id])
+      .map(([id]) => ({ levelId: "countries", id, name: countryNames.get(id), detail: "opens the world map" }))
+    : BUNDLE.regionIndex.map(([id, name, country, alias]) => ({
+      levelId: "regions", id, name, detail: `${countryNames.get(country) || country} · opens Europe’s regions`, alias: alias || ""
+    }));
+  return others
+    .filter(p => plain(p.name).includes(q) || (p.alias && plain(p.alias).includes(q)))
+    .sort(byNameStart(q))
+    .slice(0, limit);
+}
+
+// Indicators of one list of places; best matches first
+function searchIndicators(query, levelId = level.id) {
+  const q = plain(query.trim());
+  const words = q.split(/\s+/).filter(Boolean);
+  if (!words.length) return [];
+  const rank = d => {
+    const name = plain(d.name);
+    const position = name.startsWith(q) ? 0 : words.every(w => name.includes(w)) ? 1 : 2;
+    return position * 4 + (d.builtIn ? 0 : d.popular ? 1 : d.provider === "owid" ? 2 : 3);
+  };
+  return INDICATORS
+    .filter(d => d.level === levelId && !d.hidden && words.every(w => d.search.includes(w)))
+    .map(d => ({ d, rank: rank(d) }))
+    .sort((a, b) => a.rank - b.rank)
+    .map(x => x.d);
+}
+
+async function openPlaceElsewhere(place) {
+  if (!(await setLevel(place.levelId, { arriving: true }))) return;
+  const [lon, lat] = countryAnchor.get(place.id) || level.home.rotate.map(x => -x);
+  const before = levelViews.get(level.id);
+  openCountryWindow(place.id);
+  flyTo([-lon, -Math.max(-70, Math.min(70, lat)), 0], before ? before.zoom : level.home.zoom);
+}
+
+// The results for the search box (both layouts). close() runs before anything opens.
+function searchSections(query, close) {
+  const here = searchCountries(query, 12).map(c => {
+    const pt = pointAt(activeMetric, c.iso3, viewYear);
+    return {
+      name: c.name,
+      detail: placeDetail(c.iso3),
+      value: pt ? `${activeMetric.fmtShort(pt.value)}${pt.year === viewYear ? "" : ` (${pt.year})`}` : "—",
+      run: event => {
+        close();
+        focusCountry(c.iso3);
+        if (event.shiftKey) addToFrontWindow(c.iso3);
+        else openCountryWindow(c.iso3);
+      }
+    };
+  });
+  const elsewhere = searchOtherPlaces(query, 6).map(p => ({
+    name: p.name,
+    detail: p.detail,
+    run: () => {
+      close();
+      openPlaceElsewhere(p);
+    }
+  }));
+  const found = searchIndicators(query);
+  const indicators = found.slice(0, 6).map(d => ({
+    name: d.name,
+    detail: d.note,
+    run: () => {
+      close();
+      showIndicator(d.key);
+    }
+  }));
+  if (found.length > 6) {
+    indicators.push({
+      name: `All ${found.length} matching indicators ›`,
+      run: () => {
+        close();
+        openIndicatorList({ query });
+      }
+    });
+  }
+  const sections = [
+    { title: level.isRegions ? "Regions" : "Countries", rows: here },
+    { title: level.isRegions ? "Countries" : "Regions of Europe", rows: elsewhere },
+    { title: "Indicators", rows: indicators }
+  ].filter(s => s.rows.length);
+  // An indicator goes first when its name matches better than the names of the places
+  const q = plain(query.trim());
+  const startsWell = s => s.rows.some(r => plain(r.name).startsWith(q));
+  if (sections.length > 1 && !sections.slice(0, -1).some(startsWell) && startsWell(sections[sections.length - 1])) sections.unshift(sections.pop());
+  return sections;
+}
+
+function searchRow(result) {
+  const row = makeEl("button", "li-row");
+  const text = makeEl("span", "li-text");
+  text.append(makeEl("b", "", result.name));
+  if (result.detail) text.append(makeEl("small", "", result.detail));
+  row.append(text);
+  if (result.value) row.append(makeEl("span", "li-value", result.value));
+  row.addEventListener("click", result.run);
+  return row;
+}
+
+// Fills "container" with results, or with suggestions while the box is empty
+function renderSearch(container, query, close) {
+  container.innerHTML = "";
+  if (!query.trim()) {
+    container.append(makeEl("div", "li-head", level.isRegions ? "Regions to start from" : "Countries to start from"));
+    const chips = makeEl("div", "li-chips");
+    level.featured.filter(hasAnyData).forEach(iso3 => {
+      const chip = makeEl("button", "li-chip", placeName(iso3));
+      chip.addEventListener("click", event => {
+        close();
+        focusCountry(iso3);
+        if (event.shiftKey) addToFrontWindow(iso3);
+        else openCountryWindow(iso3);
+      });
+      chips.append(chip);
+    });
+    container.append(chips, makeEl("div", "li-note", "Also finds regions and indicators: try Tuscany, unemployment or CO2"));
+    return;
+  }
+  const sections = searchSections(query, close);
+  sections.forEach(s => container.append(makeEl("div", "li-head", s.title), ...s.rows.map(searchRow)));
+  if (!sections.length) container.append(makeEl("div", "li-note", "No place or indicator matches: try fewer or different words"));
+}
+
+// ---- The box in the top bar ----
+function closeSearch() {
   searchInput.value = "";
   searchInput.blur(); // so that keyboard shortcuts work again
   searchResults.classList.remove("open");
-  focusCountry(iso3);
-  if (addToFront) addToFrontWindow(iso3);
-  else openCountryWindow(iso3);
 }
 
-function renderSearchDropdown(query) {
-  if (!query.trim()) {
-    searchResults.classList.remove("open");
-    searchResults.innerHTML = "";
-    return;
-  }
-  const matches = searchCountries(query, 12);
-
-  if (!matches.length) {
-    searchResults.innerHTML = `<div class="search-item" style="cursor:default;opacity:0.6;">No matching ${level.one}</div>`;
-    searchResults.classList.add("open");
-    return;
-  }
-
-  searchResults.innerHTML = "";
-  matches.forEach(item => {
-    const pt = pointAt(activeMetric, item.iso3, viewYear);
-    const row = document.createElement("div");
-    row.className = "search-item";
-    row.dataset.iso = item.iso3;
-    row.title = "Click to open · Shift+click to add to the front window";
-    row.innerHTML = `<span>${item.name}${level.isRegions ? ` <i>${level.parentName(item.iso3)}</i>` : ""}</span><span class="val">${pt ? `${activeMetric.fmtShort(pt.value)} (${pt.year})` : "—"}</span>`;
-    row.addEventListener("click", (e) => pickSearchResult(item.iso3, e.shiftKey));
-    searchResults.appendChild(row);
-  });
+function openSearch() {
+  renderSearch(searchResults, searchInput.value, closeSearch);
+  searchResults.scrollTop = 0;
   searchResults.classList.add("open");
 }
 
-searchInput.addEventListener("input", e => renderSearchDropdown(e.target.value));
-searchInput.addEventListener("keydown", e => {
-  if (e.key === "Enter") {
-    const first = searchResults.querySelector(".search-item[data-iso]");
-    if (first) pickSearchResult(first.dataset.iso, e.shiftKey);
-  } else if (e.key === "Escape") {
-    searchResults.classList.remove("open");
-  }
-});
+searchInput.addEventListener("focus", openSearch);
+searchInput.addEventListener("input", openSearch);
+listKeys(searchInput, searchResults, closeSearch);
 document.addEventListener("click", e => {
   if (!e.target.closest(".search-wrap")) {
     searchResults.classList.remove("open");
@@ -106,7 +191,6 @@ function flyTo(rotate, zoom) {
   }).on("end", () => { flight = null; });
 }
 const resetCamera = () => flyTo(level.home.rotate, level.home.zoom);
-document.getElementById("btn-reset").addEventListener("click", resetCamera);
 
 function closeAllWindows() {
   openWindows.forEach(s => {
@@ -121,4 +205,3 @@ function closeAllWindows() {
   updateArcs();
   windowsChanged();
 }
-document.getElementById("btn-close-all").addEventListener("click", closeAllWindows);

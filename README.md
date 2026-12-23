@@ -6,6 +6,9 @@ An interactive 3D globe of world indicators since 1960. **[Open the app](https:/
 
 - GDP, GDP per capita, fertility, child mortality, life expectancy, HDI and median age, plus about 1,500 World Bank indicators and a checked selection of Our World in Data charts (CO₂, energy, democracy, happiness and more)
 - About 300 European regions with 12 Eurostat indicators, each comparable with its country and the EU average
+- Two lists organise everything: the places (the world, Europe's regions, one country's regions) and the indicators, grouped by theme. Star the indicators you use; one search finds places and indicators together
+- The indicator and the year stay the same when you change place, for example from Italy to its 21 regions
+- Every chart, image and CSV file credits its source, with a link to the publisher
 - On phones: a full-screen globe with a resizable sheet of charts (swipe between them, hold one to merge or move it), full screen and home-screen install
 - Compare up to 8 countries, with 3D arcs linking each one to its chart
 - Gapminder-style bubble chart with trend line and R², and a bar chart race, animated over time
@@ -32,15 +35,16 @@ and the map geometry from a CDN. Every push to `main` is tested and deployed to 
 | `src/css/`, `src/js/` | Styles and code by feature, joined in file-name order |
 | `data/events.json` | Wars, crises and other events (edit by hand) |
 | `data/countries.json` | Map ids, country codes and display names (edit by hand) |
-| `data/owid_charts.json` | Our World in Data charts offered in the picker (edit by hand) |
+| `data/owid_charts.json` | Our World in Data charts in the indicator list (edit by hand) |
 | `data/region_names.json` | Short names and English search terms for regions (edit by hand) |
 | `data/regions.json`, `data/region_map.json` | Regional data and boundaries (generated) |
 | `data/indicators.json`, `data/owid_catalogue.json` | Data snapshot and chart details (generated) |
 | `scripts/` | Build, download and data preparation |
 
-The JS files share one scope, so there are no imports. To add a built-in metric, add its
-source in `scripts/fetch_data.py` and `scripts/prepare_data.py`, then an entry in
-`src/js/03_metrics.js`.
+The JS files share one scope, so there are no imports. To add a built-in indicator, add its
+source in `scripts/fetch_data.py` and `scripts/prepare_data.py`, then an entry with its theme in
+`src/js/03_metrics.js`. New data should become a line in one of the two lists
+(`src/js/32_places_and_indicators.js`), not a new button.
 
 ### Tests
 
@@ -67,10 +71,17 @@ python scripts/prepare_regions.py # downloads regional data, rewrites data/regio
 
 ## Data and credits
 
-World Bank World Development Indicators, UN World Population Prospects, UN IGME and UNDP,
-partly via Our World in Data; Eurostat for European regions. Region boundaries: © EuroGeographics,
-via Eurostat GISCO. Each view names its source. The event list was compiled by
-hand and is not exhaustive; a marker means an anomaly happened during an event, not that
-the event caused it.
+| Source | Used for | Licence |
+| --- | --- | --- |
+| [World Bank](https://databank.worldbank.org/source/world-development-indicators) | World Development Indicators | [CC BY 4.0](https://data.worldbank.org/summary-terms-of-use) |
+| [Our World in Data](https://ourworldindata.org) | Selected charts, and the UN IGME, Gapminder, UN and UNDP figures | CC BY 4.0; original sources are named in the app |
+| [UNDP](https://hdr.undp.org) | Human Development Index | [CC BY 3.0 IGO](https://hdr.undp.org/copyright-and-terms-use) |
+| [United Nations](https://population.un.org/wpp/) | World Population Prospects | CC BY 3.0 IGO |
+| [Eurostat](https://ec.europa.eu/eurostat) | European regions | [CC BY 4.0](https://ec.europa.eu/eurostat/help/copyright-notice) |
+| [Natural Earth](https://www.naturalearthdata.com) | Country shapes, via world-atlas | Public domain |
+| [Eurostat GISCO](https://ec.europa.eu/eurostat/web/gisco/geodata/statistical-units) | Region boundaries, © EuroGeographics for the administrative boundaries | Non-commercial use only |
+
+The MIT licence covers the code, not the data. The event list was compiled by hand and is not
+exhaustive; a marker means an anomaly happened during an event, not that the event caused it.
 
 Built with AI assistance (Claude).

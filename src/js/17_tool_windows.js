@@ -51,6 +51,7 @@ function createToolWindow(kind, { badge, width, chartH, controlsHTML, legendHTML
     </div>
     ${legendHTML}
     <div class="popup-footer">${footerHTML}</div>
+    <div class="source-line"><span class="source-names"></span></div>
     <div class="rz rz-nw" data-dir="nw"></div>
     <div class="rz rz-ne" data-dir="ne"></div>
     <div class="rz rz-sw" data-dir="sw"></div>
@@ -64,6 +65,7 @@ function createToolWindow(kind, { badge, width, chartH, controlsHTML, legendHTML
     headerEl: winEl.querySelector(".popup-header"),
     nameEl: winEl.querySelector(".popup-name"),
     chartBox: winEl.querySelector(".popup-chart-box"),
+    sourceEl: winEl.querySelector(".source-names"),
     countries: [],
     defaultWidth: width,
     defaultChartH: chartH
@@ -97,11 +99,17 @@ function centredPos(width, height) {
   };
 }
 
+// Axis choices: starred indicators, the others already loaded, and a way to the full list
+const MORE_INDICATORS = "more";
 function metricOptionsHTML(selected) {
-  return level.metrics.map(m => {
-    const text = m.custom ? `Custom: ${m.label}` : m.tab;
-    return `<option value="${m.key}"${m.key === selected ? " selected" : ""}>${text}</option>`;
-  }).join("");
+  const group = (label, metrics) => (metrics.length
+    ? `<optgroup label="${label}">${metrics.map(m =>
+      `<option value="${m.key}"${m.key === selected ? " selected" : ""}>${escapeHtml(shorten(m.tab, 40))}</option>`).join("")}</optgroup>`
+    : "");
+  const loaded = Array.from(METRIC_BY_KEY.values()).filter(m => INDICATOR_BY_KEY.get(m.key).level === level.id);
+  const stars = loaded.filter(m => isStarred(m.key));
+  return group("★ Starred", stars) + group("Others", loaded.filter(m => !stars.includes(m))) +
+    `<option value="${MORE_INDICATORS}">All indicators…</option>`;
 }
 
 function syncPlayButtons() {

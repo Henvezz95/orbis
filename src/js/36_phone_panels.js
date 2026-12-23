@@ -1,18 +1,11 @@
 // =========================================================================
-// PHONE PANELS — level, metric, menu, search, "add a chart" and chart options
+// PHONE PANELS — menu, search, "add a chart", chart options, and the frame of the lists (32)
 //     One panel at a time, opened from the top row, the "+" button or a card.
 // =========================================================================
 const phPanel = byId("ph-panel");
 const phBackdrop = byId("ph-backdrop");
 let panelKind = null;
-
-function makeEl(tag, className, content = "") {
-  const node = document.createElement(tag);
-  node.className = className;
-  if (content instanceof Node) node.append(content);
-  else node.textContent = content;
-  return node;
-}
+let panelWatcher = null;
 
 function openPhonePanel(kind, side, fill) {
   if (panelKind === kind) {
@@ -28,10 +21,22 @@ function openPhonePanel(kind, side, fill) {
   phPanel.getBoundingClientRect(); // start the transition from the closed position
   phPanel.classList.add("open");
   phBackdrop.classList.add("open");
+  if (window.CloseWatcher) { // Android: the back gesture closes the panel instead of leaving the page
+    panelWatcher = new CloseWatcher();
+    panelWatcher.onclose = () => {
+      panelWatcher = null;
+      closePhonePanel();
+    };
+  }
 }
 
 function closePhonePanel() {
   panelKind = null;
+  if (panelWatcher) {
+    const watcher = panelWatcher;
+    panelWatcher = null;
+    watcher.destroy();
+  }
   phone.compareWith = null;
   phPanel.classList.remove("open");
   phBackdrop.classList.remove("open", "see-through");
@@ -90,37 +95,10 @@ function optionLine(label, ...controls) {
   return line;
 }
 
-// ---- Level and metric ----
-byId("ph-level").addEventListener("click", () => openPhonePanel("level", "top", panel => {
-  panel.append(
-    panelRow("World", "Countries, since 1960", () => setLevel("countries"), { active: !level.isRegions }),
-    panelRow("Europe’s regions", "About 300 regions, from Eurostat", () => setLevel("regions"), { active: level.isRegions })
-  );
-}));
-
-byId("ph-metric").addEventListener("click", () => openPhonePanel("metric", "top", panel => {
-  level.metrics.forEach((m, i) => {
-    let aside = null;
-    if (m.custom) {
-      aside = makeEl("span", "ph-row-action", "Change…");
-      aside.addEventListener("click", e => {
-        e.stopPropagation();
-        closePhonePanel();
-        openPicker();
-      });
-    }
-    panel.append(panelRow(
-      m.custom ? customDef.label : m.label,
-      m.custom ? "Custom: any of ~1,600 indicators" : m.unitShort,
-      () => (m.custom && activeMetric === m ? openPicker() : setMetric(m)),
-      { active: m === activeMetric, aside }
-    ));
-    const lastVariant = m.variants && !(level.metrics[i + 1] && level.metrics[i + 1].variants);
-    if (lastVariant) panel.append(optionLine("GDP in", segmented(GDP_MEASURES, gdpMeasure, setGdpMeasure)));
-  });
-  const active = panel.querySelector(".ph-row.active");
-  if (active) requestAnimationFrame(() => active.scrollIntoView({ block: "nearest" }));
-}));
+// ---- Places and indicators ----
+byId("ph-level").addEventListener("click", openPlaceList);
+byId("ph-back").addEventListener("click", () => setLevel("countries"));
+byId("ph-metric").addEventListener("click", () => openIndicatorList());
 
 // ---- Menu ----
 let installPrompt = null; // offered by Chrome and Edge when the app can be installed
@@ -153,7 +131,7 @@ byId("ph-menu").addEventListener("click", () => openPhonePanel("menu", "top righ
       showToast("In Safari: Share, then “Add to Home Screen”")));
   }
   panel.append(
-    panelRow("Copy link to this view", "Same metric, year and charts", copyViewLink),
+    panelRow("Copy link to this view", "Same indicator, year and charts", copyViewLink),
     panelRow(arcsEnabled ? "Hide arcs" : "Show arcs", "Lines from the places to their chart", () => setArcs(!arcsEnabled)),
     panelRow("Reset the globe", "", resetCamera)
   );
@@ -166,8 +144,8 @@ document.querySelectorAll(".ph-add").forEach(button => button.addEventListener("
   openPhonePanel("add", "bottom", panel => {
     panel.append(
       panelTitle("Add a chart"),
-      panelRow(level.isRegions ? "Region chart" : "Country chart", "Search by name", () => openPhoneSearch()),
-      panelRow("Bubble chart", "Two metrics against each other, over time", () => openBubbleChart()),
+      panelRow(level.isRegions ? "Region chart" : "Country chart", "Search by name, or tap it on the map", () => openPhoneSearch()),
+      panelRow("Bubble chart", "Two indicators against each other, over time", () => openBubbleChart()),
       panelRow("Rankings", "Highest and lowest; press play for a race", () => openRankings())
     );
   });
@@ -183,65 +161,55 @@ function openPhoneSearch(compareWith = null) {
   }
   openPhonePanel("search", "top search", panel => {
     const head = makeEl("div", "ph-search-head");
-    const input = makeEl("input", "ph-search-input");
+    const input = makeEl("input", "li-search");
     input.type = "text";
     input.autocomplete = "off";
     input.enterKeyHint = "search";
-    input.placeholder = compareWith ? `Compare with…` : `Search a ${level.one}…`;
+    input.placeholder = compareWith ? "Compare with…" : "Place or indicator…";
     input.setAttribute("aria-label", input.placeholder);
-    const close = makeEl("button", "ph-search-close", "×");
+    const close = makeEl("button", "li-close", "×");
     close.setAttribute("aria-label", "Close search");
     close.addEventListener("click", closePhonePanel);
     head.append(input, close);
     const list = makeEl("div", "ph-search-list");
-    const note = compareWith ? makeEl("div", "ph-search-note", `Search, or tap a ${level.one} on the map`) : "";
-    panel.append(head, note, list);
-
-    const pick = iso3 => {
-      const target = phone.compareWith;
-      closePhonePanel();
-      if (target) addPlaceToChart(target, iso3);
-      else openCountryWindow(iso3);
-      focusLater(iso3, !!target);
-    };
-    const render = () => {
-      const query = input.value;
-      const taken = compareWith ? compareWith.countries : [];
-      list.innerHTML = "";
-      if (!query.trim()) {
-        const chips = makeEl("div", "ph-chips");
-        level.featured.filter(id => hasAnyData(id) && !taken.includes(id)).forEach(id => {
-          const chip = makeEl("button", "ph-chip", placeName(id));
-          chip.addEventListener("click", () => pick(id));
-          chips.append(chip);
-        });
-        list.append(chips);
-        return;
-      }
-      const found = searchCountries(query, 30).filter(c => !taken.includes(c.iso3));
-      if (!found.length) list.append(makeEl("div", "ph-search-note", `No matching ${level.one}`));
-      found.forEach(c => {
-        const pt = pointAt(activeMetric, c.iso3, viewYear);
-        const row = makeEl("button", "ph-row");
-        row.dataset.iso = c.iso3;
-        const text = makeEl("span", "ph-row-text");
-        text.append(makeEl("b", "", c.name));
-        if (level.isRegions) text.append(makeEl("small", "", level.parentName(c.iso3)));
-        row.append(text, makeEl("span", "ph-row-value", pt ? activeMetric.fmtShort(pt.value) : "—"));
-        row.addEventListener("click", () => pick(c.iso3));
-        list.append(row);
-      });
-    };
+    panel.append(head, list);
+    const render = () => (compareWith ? renderCompareSearch(list, input.value, compareWith) : renderSearch(list, input.value, closePhonePanel));
     input.addEventListener("input", render);
-    input.addEventListener("keydown", e => {
-      const first = list.querySelector(".ph-row");
-      if (e.key === "Enter" && first) first.click();
-    });
+    listKeys(input, list, closePhonePanel);
     render();
     requestAnimationFrame(() => input.focus());
   });
   phone.compareWith = compareWith;
   phBackdrop.classList.toggle("see-through", !!compareWith); // the map stays tappable
+}
+
+// Only places of the current list can join a chart
+function renderCompareSearch(list, query, chart) {
+  const add = iso3 => {
+    closePhonePanel();
+    addPlaceToChart(chart, iso3);
+    focusLater(iso3, true);
+  };
+  const isNew = iso3 => !chart.countries.includes(iso3);
+  list.innerHTML = "";
+  if (!query.trim()) {
+    const chips = makeEl("div", "li-chips");
+    level.featured.filter(id => hasAnyData(id) && isNew(id)).forEach(id => {
+      const chip = makeEl("button", "li-chip", placeName(id));
+      chip.addEventListener("click", () => add(id));
+      chips.append(chip);
+    });
+    list.append(makeEl("div", "li-note", `Search, or tap a ${level.one} on the map`), chips);
+    return;
+  }
+  const found = searchCountries(query, 30).filter(c => isNew(c.iso3));
+  if (!found.length) list.append(makeEl("div", "li-note", `No matching ${level.one}`));
+  list.append(...found.map(c => {
+    const pt = pointAt(chart.metric, c.iso3, viewYear);
+    return searchRow({
+      name: c.name, detail: placeDetail(c.iso3), value: pt ? chart.metric.fmtShort(pt.value) : "—", run: () => add(c.iso3)
+    });
+  }));
 }
 
 // ---- Options of one chart ----
@@ -287,17 +255,19 @@ function placeList(st, panel) {
 
 function indicatorGrid(st, panel) {
   const grid = makeEl("div", "ph-indicators");
-  level.metrics.forEach(m => {
+  shownMetrics(st.metric).forEach(m => {
     const pt = pointAt(m, st.countries[0], viewYear);
     const cell = makeEl("button", m === st.metric ? "active" : "");
-    cell.append(makeEl("small", "", m.custom ? customDef.label : m.tab), makeEl("b", "", pt ? m.fmtShort(pt.value) : "—"));
+    cell.append(makeEl("small", "", m.tab), makeEl("b", "", pt ? m.fmtShort(pt.value) : "—"));
     cell.addEventListener("click", () => {
       setMetric(m);
       refreshOptions(st);
     });
     grid.append(cell);
   });
-  panel.append(grid);
+  const more = makeEl("button", "li-link", "All indicators…");
+  more.addEventListener("click", () => openIndicatorList());
+  panel.append(grid, more);
 }
 
 function bubbleOptions(st, panel) {

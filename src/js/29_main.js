@@ -23,7 +23,7 @@ async function loadWorldTopology() {
 }
 
 // Initial UI state (works even before the map geometry arrives)
-tabByKey.get(activeMetric.key).classList.add("active");
+renderBar();
 renderLegend();
 recomputeRanks();
 syncTimelineControls();
@@ -75,8 +75,9 @@ loadWorldTopology()
     // The address is rewritten only once a saved view is fully restored
     Promise.resolve(savedView && applyView(savedView)).finally(() => setInterval(writeViewHash, 700));
 
-    // Non-blocking background refresh of the active metric
+    // In the background: newer values for the active metric, and the starred catalogue indicators
     syncMetricLive(activeMetric);
+    setTimeout(loadStarred, 1500);
   })
   .catch(err => {
     initBanner.innerHTML = `<strong>Map geometry could not load.</strong><br/><span style="color:#5b636e;">An active internet connection is required to fetch D3 &amp; world-atlas TopoJSON.</span><br/><small>${err.message}</small>`;

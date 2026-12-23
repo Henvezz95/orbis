@@ -1,4 +1,17 @@
 /* Help overlay */
+.help-head {
+  position: sticky;
+  top: 0;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 6px 0 10px;
+  background: var(--win-bar);
+  color: var(--win-bar-text);
+  font-size: 12px;
+  font-weight: 700;
+}
 .help-overlay {
   display: none;
   position: fixed;
@@ -7,13 +20,15 @@
   z-index: 3200;
   align-items: flex-start;
   justify-content: center;
-  padding-top: 90px;
+  padding: 60px 0 20px;
 }
 
 .help-overlay.open { display: flex; }
 
 .help-win {
-  width: min(520px, 94vw);
+  width: min(620px, 94vw);
+  max-height: 100%;
+  overflow-y: auto;
   background: var(--win-bg);
   border: 2px solid var(--border);
   box-shadow: 6px 6px 0 rgba(31, 36, 43, 0.4);
@@ -24,6 +39,8 @@
 .help-body td { padding: 4px 6px; vertical-align: top; }
 .help-body td:first-child { white-space: nowrap; font-weight: 700; color: var(--muted); width: 1%; }
 .help-body tr.sep td { border-top: 1px dashed #c8cdc4; padding-top: 8px; }
+.help-title { margin: 14px 6px 4px; padding-top: 10px; border-top: 1px dashed #c8cdc4; font-size: 12px; }
+.help-sources td { line-height: 1.4; }
 .help-about {
   margin: 10px 6px 0;
   padding-top: 8px;

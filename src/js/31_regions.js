@@ -69,7 +69,7 @@ function buildRegionLevel(file) {
   const places = Object.entries(file.regions);
   places.forEach(([id, r]) => countryNames.set(id, r.name));
   countryNames.set(EU, "European Union");
-  const countryOf = new Map(places.map(([id, r]) => [id, countryNames.get(r.country) || r.country]));
+  const countryName = new Map(places.map(([id, r]) => [id, countryNames.get(r.country) || r.country]));
   const groupIndex = new Map(REGION_GROUPS.flatMap(([, , codes], i) => codes.split(" ").map(c => [c, i])));
 
   Object.entries(file.metrics).forEach(([dataKey, series]) => {
@@ -85,13 +85,14 @@ function buildRegionLevel(file) {
   });
 
   return {
-    id: "regions", isRegions: true, built: file.meta.built,
+    id: "regions", isRegions: true, name: "Europe’s regions", shortName: "Europe", built: file.meta.built,
+    countryOf: new Map(places.map(([id, r]) => [id, r.country])),
     one: "region", many: "regions", codeHeader: "nuts2",
     metrics: REGION_METRICS,
     aggregate: EU, aggregateName: "EU",
-    isPlace: id => countryOf.has(id),
-    parentName: id => countryOf.get(id) || "",
-    searchText: new Map(places.map(([id, r]) => [id, `${r.alias || ""} ${countryOf.get(id)}`.toLowerCase()])),
+    isPlace: id => countryName.has(id),
+    parentName: id => countryName.get(id) || "",
+    searchText: new Map(places.map(([id, r]) => [id, plain(`${r.alias || ""} ${countryName.get(id)}`)])),
     noDataText: "Not covered by Eurostat's regional statistics",
     groups: REGION_GROUPS.map(g => g[0]),
     groupColors: REGION_GROUPS.map(g => g[1]),
@@ -105,8 +106,10 @@ function buildRegionLevel(file) {
   };
 }
 
-// ---- Switching level: each one keeps its own windows, metric, year and camera ----
+// ---- Switching level: each one keeps its own windows and camera; the indicator and
+//      the year stay the same when the other level has them ----
 const levelViews = new Map(); // level id -> what was on screen when it was left
+let arrival = null; // indicator and year shown on entering the current level
 let levelBusy = false;
 
 function leaveLevel() {
@@ -122,15 +125,23 @@ function leaveLevel() {
   toolWindows.clear();
   tooltipEl.style.display = "none";
   lastHover = null;
-  searchInput.value = "";
-  searchResults.classList.remove("open");
+  closeSearch();
 }
 
-function enterLevel(id, restoring) {
+// Which indicator and year to show in the level being opened
+function carryOver(id, indicator) {
+  const before = levelViews.get(id);
+  const untouched = before && arrival && arrival.metric === activeMetric;
+  const year = untouched && arrival.year === viewYear ? before.year : viewYear;
+  if (indicator) return { key: indicator, same: true, year };
+  // Nothing was changed here: go back to exactly what was shown there
+  if (untouched) return { key: before.metric.key, same: true, year };
+  return { ...counterpartOf(activeMetric.key, id), year };
+}
+
+function enterLevel(id, { restoring, arriving, carried }) {
   level = LEVELS[id];
-  document.querySelectorAll("#level-tabs button").forEach(b => b.classList.toggle("active", b.dataset.level === id));
   stageEl.classList.toggle("regions", level.isRegions);
-  searchInput.placeholder = `Search ${level.one}...`;
   [neighboursG, regionsG, bordersG].forEach(g => g.style("display", level.isRegions ? null : "none"));
   countriesG.selectAll("path.country-path")
     .style("display", null)
@@ -149,43 +160,54 @@ function enterLevel(id, restoring) {
   // The detailed shapes have short edges, so they need no extra points to follow the sphere
   projection.precision(level.isRegions ? 0 : Math.SQRT1_2);
   lastSelectionSignature = null;
-  buildMetricTabs();
-  buildFeatured();
-  viewYear = view ? view.year : null;
-  setMetric(view ? view.metric : level.metrics[0]);
+  viewYear = carried ? carried.year : null;
+  setMetric((carried && METRIC_BY_KEY.get(carried.key)) || (view ? view.metric : level.metrics[0]));
   windowsChanged();
   redrawGlobe();
   if (restoring) return;
   if (view) {
-    flyTo(view.rotate, view.zoom);
+    if (!arriving) flyTo(view.rotate, view.zoom);
   } else {
-    resetCamera();
-    openDefaultWindows();
+    if (!arriving) {
+      resetCamera();
+      openDefaultWindows();
+    }
+    loadStarred();
   }
 }
 
-async function setLevel(id, { restoring = false } = {}) {
-  if (level.id === id) return true;
+// restoring: a link is being opened, so there is nothing to keep
+// arriving:  the caller moves the camera and opens the charts
+// indicator: show this one instead of the current one
+async function setLevel(id, { restoring = false, arriving = false, fromHistory = false, indicator = null } = {}) {
+  if (level.id === id) return indicator ? showIndicator(indicator) : true;
   if (levelBusy) return false;
   stopPlay();
   if (!LEVELS[id]) {
     levelBusy = true;
-    initBanner.textContent = "Loading Europe's regions...";
-    initBanner.style.display = "block";
     try {
-      const file = await fetchRegionFile();
+      const file = await withBanner("Loading Europe’s regions…", fetchRegionFile());
       LEVELS.regions = buildRegionLevel(file);
       drawRegionMap(file.map);
     } catch (err) {
-      showToast(`Couldn't open the regions: ${err.message}`);
+      showToast(`Couldn’t open the regions: ${err.message}`);
       return false;
     } finally {
       levelBusy = false;
-      initBanner.style.display = "none";
     }
   }
-  if (!restoring) leaveLevel(); // when a link is being opened there is nothing to keep
-  enterLevel(id, restoring);
+  const from = INDICATOR_BY_KEY.get(activeMetric.key);
+  const carried = restoring ? null : carryOver(id, indicator);
+  if (!restoring) {
+    if (!fromHistory) rememberPlace();
+    leaveLevel();
+  }
+  enterLevel(id, { restoring, arriving, carried });
+  if (carried && !METRIC_BY_KEY.has(carried.key)) await showIndicator(carried.key); // needs a download
+  arrival = { metric: activeMetric, year: viewYear };
+  if (carried && !carried.same) {
+    showToast(`No “${shorten(from.name, 32)}” for ${level.many}: showing “${shorten(activeMetric.label, 34)}”`);
+  }
   return true;
 }
 
@@ -193,7 +215,29 @@ function toggleLevel() {
   setLevel(level.isRegions ? "countries" : "regions");
 }
 
-document.getElementById("level-tabs").addEventListener("click", e => {
-  const button = e.target.closest("button");
-  if (button) setLevel(button.dataset.level);
-});
+// ---- From a country to its regions ----
+async function showRegionsOf(country) {
+  if (!(await setLevel("regions", { arriving: true }))) return;
+  frameRegionsOf(country);
+  if (phone.on || Array.from(openWindows.values()).some(st => st.countries.some(id => id === country || level.countryOf.get(id) === country))) return;
+  // The whole country next to its largest regions
+  const size = id => (store.get(level.sizeKey).get(id) ? store.get(level.sizeKey).get(id).latest.value : 0);
+  const largest = Array.from(level.countryOf).filter(([, c]) => c === country).map(([id]) => id)
+    .sort((a, b) => size(b) - size(a)).slice(0, 3);
+  createWindow([country, ...largest].filter(hasAnyData), computePopupPosition("left"));
+}
+
+// Fills the view with a country, leaving out far-away regions such as the Canary Islands
+function frameRegionsOf(country) {
+  const REACH = 0.22; // radians, about 1,400 km
+  const features = regionsG.selectAll("path").data().filter(f => level.countryOf.get(f.id) === country);
+  const anchors = features.map(f => countryAnchor.get(f.id));
+  const totalDistance = anchors.map(a => d3.sum(anchors, b => d3.geoDistance(a, b)));
+  const middle = anchors[d3.minIndex(totalDistance)];
+  const near = features.filter((_, i) => d3.geoDistance(anchors[i], middle) < REACH);
+  const centre = d3.geoCentroid({ type: "FeatureCollection", features: near });
+  const outline = near.flatMap(f => (f.geometry.type === "Polygon" ? [f.geometry.coordinates] : f.geometry.coordinates).flatMap(rings => rings[0]))
+    .filter(point => d3.geoDistance(point, middle) < REACH + 0.06);
+  const radius = Math.max(0.012, d3.max(outline, point => d3.geoDistance(point, centre)));
+  flyTo([-centre[0], -centre[1], 0], Math.max(1, Math.min(level.maxZoom, 0.86 / Math.sin(radius))));
+}

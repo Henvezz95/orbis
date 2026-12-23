@@ -1,0 +1,47 @@
+// =========================================================================
+// SOURCES — who publishes each indicator. The credit appears under every chart,
+//     in the legend and in every export. Full list with licences: src/index.html (help).
+// =========================================================================
+const OWID_PAGE = "https://ourworldindata.org/grapher/";
+const VIA_OWID = "via Our World in Data";
+const BUILT_IN_SOURCES = {
+  u5mr: { name: `Gapminder and UN IGME, ${VIA_OWID}`, url: `${OWID_PAGE}child-mortality` },
+  hdi: { name: `UNDP, ${VIA_OWID}`, url: `${OWID_PAGE}human-development-index` },
+  medage: { name: `UN, ${VIA_OWID}`, url: `${OWID_PAGE}median-age` }
+};
+
+// { name: short credit, detail: full citation, url: the publisher's own page }
+function sourceOf(m) {
+  let detail = m.sourceText || BUNDLE.meta.sources[m.dataKey] || "";
+  if (m.source) return { ...m.source, detail };
+  const eurostat = detail.match(/^Eurostat, table (\w+)/);
+  if (eurostat) {
+    return { name: "Eurostat", detail, url: `https://ec.europa.eu/eurostat/databrowser/view/${eurostat[1]}/default/table` };
+  }
+  const builtIn = BUILT_IN_SOURCES[m.key];
+  const isLive = m.wbCode && liveState.get(m.dataKey) === "live";
+  if (builtIn && !isLive) return { ...builtIn, detail };
+  if (builtIn) detail += `; updated from World Bank WDI ${m.wbCode}`;
+  return { name: "World Bank", detail, url: `https://data.worldbank.org/indicator/${m.wbCode}` };
+}
+
+// "Source: World Bank", each name linked to its page; the full citation shows on hover,
+// or in place of the name when there is room for it
+function showSources(element, metrics, inFull = false) {
+  const byName = new Map(metrics.map(sourceOf).map(s => [s.name, s]));
+  element.textContent = byName.size > 1 ? "Sources: " : "Source: ";
+  element.title = Array.from(new Set(metrics.map(m => sourceOf(m).detail))).join("\n");
+  Array.from(byName.values()).forEach((s, i) => {
+    const link = makeEl("a", "", inFull ? s.detail : s.name);
+    link.href = s.url;
+    link.target = "_blank";
+    link.rel = "noopener";
+    element.append(i ? ", " : "", link);
+  });
+}
+
+// Plain-text credit for images and CSV files
+function creditText(metrics) {
+  const credits = Array.from(new Set(metrics.map(m => sourceOf(m).detail)));
+  return `${credits.length > 1 ? "Sources" : "Source"}: ${credits.join("; ")}`;
+}

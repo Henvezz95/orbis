@@ -40,11 +40,6 @@ function createWindow(countries, pos) {
       <span class="measure-label">MEASURE</span>
       <div class="measure-group"></div>
     </div>
-    <div class="custom-bar">
-      <span class="measure-label">INDICATOR</span>
-      <span class="cb-name"></span>
-      <button class="custom-change" title="Choose another indicator">Change&hellip;</button>
-    </div>
     <div class="popup-chart-box">
       <div class="chart-hover-tag"></div>
     </div>
@@ -52,6 +47,7 @@ function createWindow(countries, pos) {
       <span class="foot-left"></span>
       <span class="delta-pill"></span>
     </div>
+    <div class="source-line"><span class="source-names"></span><button class="see-regions"></button></div>
     <div class="rz rz-nw" data-dir="nw"></div>
     <div class="rz rz-ne" data-dir="ne"></div>
     <div class="rz rz-sw" data-dir="sw"></div>
@@ -82,6 +78,10 @@ function createWindow(countries, pos) {
     scaleGroupEl: winEl.querySelector(".scale-group"),
     footLeftEl: winEl.querySelector(".foot-left"),
     deltaEl: winEl.querySelector(".delta-pill"),
+    gridEl: winEl.querySelector(".stat-grid"),
+    cmpTabsEl: winEl.querySelector(".cmp-tabs"),
+    sourceEl: winEl.querySelector(".source-names"),
+    regionsBtn: winEl.querySelector(".see-regions"),
     chart: null
   };
   countries.forEach(iso3 => {
@@ -91,35 +91,8 @@ function createWindow(countries, pos) {
     }
   });
 
-  // Single-country view: grid of all indicators (click a cell to chart it)
-  const grid = winEl.querySelector(".stat-grid");
-  level.metrics.forEach(m => {
-    const cell = document.createElement("button");
-    cell.className = "stat-cell";
-    cell.innerHTML = `<span class="k">${m.short}</span><span class="v"></span>`;
-    cell.addEventListener("click", () => {
-      if (state.metric !== m) setPopupMetric(state, m, true);
-    });
-    grid.appendChild(cell);
-    state.cells.set(m.key, cell);
-  });
-
-  // Comparison view: compact metric tabs
-  const tabs = winEl.querySelector(".cmp-tabs");
-  level.metrics.forEach(m => {
-    const tab = document.createElement("button");
-    tab.className = "cmp-tab";
-    tab.textContent = m.cmpShort || m.short;
-    tab.title = `${m.label} (${m.unit})`;
-    tab.addEventListener("click", () => {
-      if (state.metric !== m) setPopupMetric(state, m, true);
-    });
-    tabs.appendChild(tab);
-    state.cmpTabs.set(m.key, tab);
-  });
-
   state.measureBtns = buildMeasureGroup(winEl.querySelector(".measure-bar .measure-group"));
-  winEl.querySelector(".custom-bar .custom-change").addEventListener("click", () => openPicker());
+  state.regionsBtn.addEventListener("click", () => showRegionsOf(state.countries[0]));
 
   openWindows.set(id, state);
   makeDraggable(state);

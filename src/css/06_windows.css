@@ -76,15 +76,14 @@
 .stat-grid {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  background: #f4f5f0;
+  gap: 1px; /* the background shows through as thin lines */
+  background: #dfe2da;
   border-bottom: 1.5px solid var(--border);
 }
 
 .stat-cell {
   border: none;
-  border-right: 1px solid #dfe2da;
-  border-bottom: 1px solid #dfe2da;
-  background: transparent;
+  background: #f4f5f0;
   color: var(--text);
   padding: 4px 6px 3px;
   text-align: left;
@@ -93,8 +92,10 @@
   min-width: 0;
 }
 
-.stat-cell:nth-child(4n) { border-right: none; }
-.stat-cell:nth-child(n+5) { border-bottom: none; }
+/* The last cell fills its row */
+.stat-cell:last-child:nth-child(4n+1) { grid-column: span 4; }
+.stat-cell:last-child:nth-child(4n+2) { grid-column: span 3; }
+.stat-cell:last-child:nth-child(4n+3) { grid-column: span 2; }
 
 .stat-cell .k {
   display: block;
@@ -232,13 +233,42 @@
   justify-content: space-between;
   align-items: center;
   gap: 8px;
-  padding: 5px 10px 7px 10px;
+  padding: 5px 10px 4px 10px;
   border-top: 1px dashed #cfd4ca;
   font-size: 10.5px;
   color: var(--muted);
   background: #f7f8f4;
   white-space: nowrap;
 }
+
+.foot-left { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+
+/* Credit under every chart */
+.source-line {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 0 10px 6px;
+  background: #f7f8f4;
+  color: var(--muted);
+  font-size: 9.5px;
+}
+.source-names { flex: 1; min-width: 0; }
+.source-line a, .legend-source a, .help-body a { color: inherit; text-underline-offset: 2px; }
+.source-line a:hover, .legend-source a:hover, .help-body a:hover { color: var(--accent); }
+.see-regions {
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.see-regions:hover { text-decoration: underline; }
+.see-regions:empty { display: none; }
 
 .delta-pill {
   font-weight: 700;

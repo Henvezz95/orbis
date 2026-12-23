@@ -37,6 +37,12 @@ def load_json(name: str) -> dict:
     return json.loads((DATA / name).read_text(encoding="utf-8"))
 
 
+def region_index() -> list:
+    """[id, name, country, other names]: lets the search find regions before their data is downloaded."""
+    regions = load_json("regions.json")["regions"]
+    return [[code, r["name"], r["country"], *([r["alias"]] if r.get("alias") else [])] for code, r in regions.items()]
+
+
 def build_bundle() -> dict:
     """Combine the generated indicators with the hand-edited data files."""
     return {
@@ -44,6 +50,7 @@ def build_bundle() -> dict:
         "isoCountries": load_json("countries.json"),
         "events": load_json("events.json"),
         "owid": load_json("owid_catalogue.json"),
+        "regionIndex": region_index(),
     }
 
 

@@ -7,7 +7,6 @@
 //     the window edge.
 // =========================================================================
 const arcsSvg = d3.select("#arcs-svg");
-const arcsBtn = document.getElementById("btn-arcs");
 const countryAnchor = new Map(); // iso3 -> [lon, lat] of the country's main landmass
 let arcsEnabled = true;
 let arcsQueued = false;
@@ -217,8 +216,6 @@ function updateArcs() {
 
 function setArcs(on) {
   arcsEnabled = on;
-  arcsBtn.classList.toggle("on", arcsEnabled);
-  arcsBtn.textContent = arcsEnabled ? "Arcs: On" : "Arcs: Off";
+  arcsBox.checked = on;
   updateArcs();
 }
-arcsBtn.addEventListener("click", () => setArcs(!arcsEnabled));

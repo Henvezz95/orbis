@@ -1,25 +1,13 @@
 // =========================================================================
-// METRIC REGISTRY — add a new indicator by adding one entry here
+// METRIC REGISTRY — the built-in indicators; add one with one entry here
 //    (plus its series in the data bundle).
 //    scale:      multiply stored bundle values by this to get real units
 //    wbCode:     World Bank indicator used for the optional live refresh
 //    color:      globe color scale (t0 trims the near-white end of the ramp)
+//    theme:      where it is listed (THEMES in 23_catalogue.js)
 //    chartModes: Y-axis options in chart windows ("auto", "lin", "log" or a fixed domain)
 //    goodDir:    which direction colors the footer delta green (null = neutral)
 // =========================================================================
-// Default indicator of the Custom slot: population, from the embedded snapshot
-const POPULATION_DEF = {
-  code: "SP.POP.TOTL", embedded: true, dataKey: "population", scale: 1e3, wbCode: "SP.POP.TOTL",
-  tab: "Population", label: "Population", short: "POP", cmpShort: "POP",
-  unit: "total population", unitShort: "people",
-  color: { type: "log", domain: [2e5, 1.5e9], interpolator: d3.interpolatePurples, t0: 0.15 },
-  legendTicks: [1e6, 1e7, 1e8, 1e9],
-  fmt: v => fmtCompact(v), fmtShort: v => fmtCompact(v), fmtAxis: v => fmtCompactAxis(v),
-  chartModes: [{ id: "lin", label: "Lin" }, { id: "log", label: "Log" }],
-  footer: "since", goodDir: null, worldLine: false, worldLabel: "World total"
-};
-let customDef = POPULATION_DEF;
-
 // GDP measure shared by the globe, legend and every window (GDP + GDP per capita)
 const GDP_MEASURES = [
   { id: "nominal", label: "Nominal", short: "NOM",
@@ -33,7 +21,7 @@ let gdpMeasure = "nominal";
 
 const METRICS = [
   {
-    key: "gdp", tab: "GDP", label: "GDP", short: "GDP",
+    key: "gdp", theme: "economy", tab: "GDP", label: "GDP", short: "GDP",
     // unit, unitShort, color, legendTicks, wbCode and dataKey come from the selected GDP measure
     variants: {
       nominal: {
@@ -60,7 +48,7 @@ const METRICS = [
     footer: "since", goodDir: null, worldLine: false, worldLabel: "World total"
   },
   {
-    key: "gdppc", tab: "GDP/capita", label: "GDP per capita", short: "GDP/CAP",
+    key: "gdppc", theme: "economy", tab: "GDP/capita", label: "GDP per capita", short: "GDP/CAP",
     variants: {
       nominal: {
         dataKey: "gdppc_nom", scale: 1, wbCode: "NY.GDP.PCAP.CD",
@@ -86,7 +74,7 @@ const METRICS = [
     footer: "since", goodDir: "up", worldLine: true, worldLabel: "World avg"
   },
   {
-    key: "fertility", tab: "Fertility", label: "Fertility rate", short: "TFR",
+    key: "fertility", theme: "population", tab: "Fertility", label: "Fertility rate", short: "TFR",
     unit: "children per woman (total fertility rate)", unitShort: "children / woman",
     scale: 1, wbCode: "SP.DYN.TFRT.IN",
     color: { type: "linear", domain: [0.8, 6.5], interpolator: d3.interpolateYlOrRd, t0: 0 },
@@ -100,7 +88,7 @@ const METRICS = [
     footer: "peak", goodDir: "up", worldLine: true, worldLabel: "World avg"
   },
   {
-    key: "u5mr", tab: "Child mortality", label: "Under-5 mortality", short: "U5MR",
+    key: "u5mr", theme: "health", tab: "Child mortality", label: "Under-5 mortality", short: "U5MR",
     unit: "deaths before age 5 per 1,000 live births", unitShort: "per 1,000 births",
     scale: 1, wbCode: "SH.DYN.MORT",
     color: { type: "log", domain: [2, 150], interpolator: d3.interpolateRdPu, t0: 0.08 },
@@ -112,7 +100,7 @@ const METRICS = [
     footer: "since", goodDir: "down", worldLine: true, worldLabel: "World"
   },
   {
-    key: "lifeexp", tab: "Life exp.", label: "Life expectancy", short: "LIFE",
+    key: "lifeexp", theme: "health", tab: "Life exp.", label: "Life expectancy", short: "LIFE",
     unit: "years, at birth", unitShort: "years at birth",
     scale: 1, wbCode: "SP.DYN.LE00.IN",
     color: { type: "linear", domain: [50, 85], interpolator: d3.interpolateYlGnBu, t0: 0.08 },
@@ -123,7 +111,7 @@ const METRICS = [
     footer: "since", goodDir: "up", worldLine: true, worldLabel: "World"
   },
   {
-    key: "hdi", tab: "HDI", label: "Human Development Index", short: "HDI",
+    key: "hdi", theme: "society", tab: "HDI", label: "Human Development Index", short: "HDI",
     unit: "UNDP index, 0–1", unitShort: "index 0–1",
     scale: 1, wbCode: null,
     color: { type: "linear", domain: [0.35, 0.95], interpolator: d3.interpolateViridis, t0: 0 },
@@ -136,7 +124,7 @@ const METRICS = [
     footer: "since", goodDir: "up", worldLine: true, worldLabel: "World"
   },
   {
-    key: "medage", tab: "Median age", label: "Median age", short: "AGE",
+    key: "medage", theme: "population", tab: "Median age", label: "Median age", short: "AGE",
     unit: "years", unitShort: "years",
     scale: 1, wbCode: null,
     color: { type: "linear", domain: [15, 50], interpolator: d3.interpolateBlues, t0: 0.12 },
@@ -146,14 +134,22 @@ const METRICS = [
     minSpan: 5, deltaDigits: 1, deltaUnit: " yrs",
     footer: "since", goodDir: null, worldLine: true, worldLabel: "World"
   },
-  // Slot 8: any indicator in the catalogue. Its fields come from customDef (see custom_indicator.js).
-  { key: "custom", custom: true }
+  {
+    key: "population", theme: "population", tab: "Population", label: "Population", short: "POP",
+    unit: "total population", unitShort: "people",
+    scale: 1e3, wbCode: "SP.POP.TOTL",
+    color: { type: "log", domain: [2e5, 1.5e9], interpolator: d3.interpolatePurples, t0: 0.15 },
+    legendTicks: [1e6, 1e7, 1e8, 1e9],
+    fmt: v => fmtCompact(v), fmtShort: v => fmtCompact(v), fmtAxis: v => fmtCompactAxis(v),
+    chartModes: [{ id: "lin", label: "Lin" }, { id: "log", label: "Log" }],
+    footer: "since", goodDir: null, worldLine: false, worldLabel: "World total"
+  }
 ];
+// Every metric whose values are loaded; 24_indicators.js and 31_regions.js add to it
 const METRIC_BY_KEY = new Map(METRICS.map(m => [m.key, m]));
 
 // Variant metrics resolve these fields from the selected GDP measure; others use their own key
 METRICS.forEach(m => {
-  if (m.custom) return;
   if (!m.variants) {
     m.dataKey = m.key;
     return;
@@ -163,18 +159,6 @@ METRICS.forEach(m => {
   });
 });
 
-// The Custom metric reads every display field from the selected indicator definition
-const CUSTOM_METRIC = METRIC_BY_KEY.get("custom");
-["dataKey", "scale", "wbCode", "tab", "label", "short", "cmpShort", "unit", "unitShort", "color",
-  "legendTicks", "fmt", "fmtShort", "fmtAxis", "chartModes", "refLines", "minSpan", "hoverExtra",
-  "note", "footer", "goodDir", "worldLine", "worldLabel", "deltaDigits", "deltaUnit",
-  "sourceText", "liveLabel", "allowNegative"].forEach(prop => {
-  Object.defineProperty(CUSTOM_METRIC, prop, { get: () => customDef[prop] });
-});
-
 // Every data series in the bundle: { dataKey, scale, color }
-const DATA_SERIES = METRICS.flatMap(m => (m.custom
-  ? [{ dataKey: POPULATION_DEF.dataKey, scale: POPULATION_DEF.scale, color: POPULATION_DEF.color }]
-  : m.variants
-    ? Object.values(m.variants).map(v => ({ dataKey: v.dataKey, scale: v.scale, color: v.color }))
-    : [{ dataKey: m.key, scale: m.scale, color: m.color }]));
+const DATA_SERIES = METRICS.flatMap(m => (m.variants ? Object.values(m.variants) : [m])
+  .map(({ dataKey, scale, color }) => ({ dataKey, scale, color })));

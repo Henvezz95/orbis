@@ -110,7 +110,7 @@ def test_view_is_restored_from_link(open_app):
 def test_events_can_be_toggled(open_app):
     page = open_app("#m=u5mr&w=SSD")
     page.wait_for_selector(".series-flag", state="attached")
-    page.click("#btn-events")
+    page.click("#btn-view")
     page.uncheck("#ev-local")
     assert page.locator(".series-flag").count() == 0
 
@@ -161,13 +161,13 @@ def test_phone_starts_with_the_globe_and_opens_the_sheet(open_app):
     globe = page.locator(".globe-group path").first.bounding_box()
     assert globe["width"] > 340
     page.tap("#ph-search")
-    page.fill(".ph-search-input", "ital")
-    page.tap(".ph-search-list .ph-row")
+    page.fill(".li-search", "ital")
+    page.tap(".ph-search-list .li-row")
     page.wait_for_selector(f"{WINDOWS} .series-line")
     assert 300 < sheet_height(page) < 450
     assert page.locator(".popup-chart-box").bounding_box()["height"] > 230
     page.tap(".popup-add")
-    page.tap(".ph-chip:text('France')")
+    page.tap(".li-chip:text('France')")
     page.wait_for_function("document.querySelectorAll('.series-line').length === 2")
     page.tap(f"{WINDOWS} .popup-close")
     page.wait_for_selector("#ph-sheet", state="hidden")
@@ -180,7 +180,7 @@ def test_phone_fits_small_screens(open_app):
     for button in ("#ph-metric", "#ph-level", "#ph-menu", ".ph-handle .ph-add"):
         page.tap(button)
         page.wait_for_timeout(250)
-        for selector in (".ph-top > *", ".ph-strip", ".ph-panel", ".ph-panel *"):
+        for selector in (".ph-top > *", ".ph-strip", ".ph-panel", ".ph-panel :not(.wh-themes *)"):
             for box in (b.bounding_box() for b in page.locator(selector).all() if b.is_visible()):
                 assert box["x"] >= 0 and box["x"] + box["width"] <= 360, (button, selector)
         page.touchscreen.tap(180, 555)
@@ -250,25 +250,93 @@ def test_turning_the_phone_shows_only_the_chart(open_app):
     assert page.locator(".legend-card .timeline").count() == 1
 
 
-def test_owid_indicator_from_picker(open_app):
-    page = open_app("#m=custom&w=ITA")
-    page.click(".custom-tab")
-    page.select_option("#picker-source", "owid")
-    page.fill("#picker-search", "co2 emissions per capita")
-    page.click(".pk-row[data-code='owid:co-emissions-per-capita']")
-    page.wait_for_selector("#picker:not(.open)", state="attached")
+CO2 = "owid:co-emissions-per-capita"
+
+
+def set_year(page, year):
+    page.evaluate("([el, y]) => { el.value = y; el.dispatchEvent(new Event('input')); }", [page.query_selector("#tl-range"), year])
+
+
+def test_indicator_from_the_list(open_app):
+    page = open_app("#m=gdp&w=ITA")
+    page.click("#btn-indicator")
+    page.click(".wh-themes button:has-text('environment')")
+    page.click(".wh-list .li-row:has-text('CO₂ emissions per capita')")
+    page.wait_for_selector("#legend-title:text('CO₂ emissions per capita')")
     assert page.inner_text("#legend-coverage") == "8 countries · 1990–2020 · latest values all from 2020"
     assert page.inner_text(".stat-big") == "2.00"
     assert "Our World in Data" in page.text_content("#legend-source")
-    page.evaluate("el => { el.value = 2010; el.dispatchEvent(new Event('input')); }", page.query_selector("#tl-range"))
+    set_year(page, 2010)
     assert page.inner_text(".stat-big") == "0"
-    page.evaluate("el => { el.value = 2001; el.dispatchEvent(new Event('input')); }", page.query_selector("#tl-range"))
+    set_year(page, 2001)
     assert page.inner_text(".stat-big") == "N/A"
 
 
-def test_owid_indicator_from_link(open_app):
-    page = open_app("#m=custom&c=owid%3Aco-emissions-per-capita&w=ITA")
+def test_every_indicator_has_a_theme_and_opens_from_it(open_app):
+    page = open_app()
+    page.click("#btn-indicator")
+    total = int("".join(c for c in page.get_attribute(".li-search", "placeholder") if c.isdigit()))
+    counts = [int(t) for t in page.locator(".wh-themes button i").all_inner_texts()]
+    assert total > 1500 and sum(counts[1:]) == total
+    for i in range(1, len(counts)):
+        page.locator(".wh-themes button").nth(i).click()
+        for group in page.locator(".wh-group").all():
+            group.click()
+        assert page.locator(".wh-list .li-row").count() == counts[i]
+
+
+def test_starred_indicators_are_remembered(open_app):
+    page = open_app(f"#m={CO2}&w=ITA")
     page.wait_for_selector("#legend-title:text('CO₂ emissions per capita')")
+    page.click("#btn-star")
+    assert page.locator("#metric-tabs .active").inner_text().endswith("CO₂ emissions per capita")
+    page.keyboard.press("1")
+    assert page.locator(".stat-cell").count() == 9
+    page.reload()
+    page.wait_for_function("document.querySelectorAll('.stat-cell').length === 9")  # loaded in the background
+    page.click("#metric-tabs button >> nth=0")
+    page.click("#btn-star")
+    assert page.locator("#metric-tabs button").count() == 8
+    page.click("#btn-indicator")
+    page.click(".li-link:text('Restore')")
+    assert page.locator("#metric-tabs button").count() == 8 and page.inner_text("#metric-tabs button >> nth=0") == "1GDP"
+
+
+@pytest.mark.parametrize("view, title", [
+    ("#m=custom&w=ITA", "Population"),
+    ("#m=custom&c=owid%3Aco-emissions-per-capita&w=ITA&b=custom,gdppc,1,0", "CO₂ emissions per capita"),
+])
+def test_links_from_older_versions(open_app, view, title):
+    page = open_app(view)
+    page.wait_for_selector(f"#legend-title:text('{title}')")
+    if "&b=" in view:
+        page.wait_for_selector(".tool-bubble .popup-chart-box circle")
+        assert page.inner_text(".tool-bubble .popup-name") == "CO₂ emissions per capita vs GDP/capita"
+
+
+def test_failed_download_keeps_the_indicator(open_app):
+    page = open_app()
+    page.fill("#country-search", "unemployment")
+    page.press("#country-search", "Enter")
+    page.wait_for_selector(".toast.show:has-text('Unemployment')")
+    assert page.inner_text("#legend-title") == "GDP"
+
+
+def test_every_chart_names_its_source(open_app):
+    page = open_app("#m=u5mr&w=ITA&b=hdi,gdppc,1,0&k=top")
+    page.wait_for_selector(".tool-rank g.rk")
+    page.wait_for_selector(".tool-bubble .popup-chart-box circle")
+    lines = page.locator(".source-names").all_inner_texts()
+    assert len(lines) == 3 and all(line.startswith("Source") for line in lines)
+    assert "UN IGME" in lines[0] and "UNDP" in lines[2] + lines[1] and "World Bank" in lines[2] + lines[1]
+    links = page.locator(".source-names a").evaluate_all("els => els.map(e => e.href)")
+    assert all(link.startswith("https://") and "undefined" not in link for link in links)
+    for window in (WINDOWS, ".tool-bubble", ".tool-rank"):
+        page.locator(f"{window} .popup-header").click(position={"x": 60, "y": 10})
+        page.click(f"{window} .popup-dl")
+        with page.expect_download() as download:
+            page.click(".dl-menu [data-f=csv]")
+        assert "Source" in Path(download.value.path()).read_text(encoding="utf-8").splitlines()[0]
 
 
 def test_bubble_trend(open_app):
@@ -280,12 +348,20 @@ def test_bubble_trend(open_app):
     assert not page.is_visible(".trend-line")
 
 
+def go_to(page, place):
+    page.click("#btn-place")
+    page.click(f"#drop .li-row:has-text('{place}')")
+
+
+def visible_charts(page):
+    return page.locator(f"{WINDOWS}:visible .popup-name").all_inner_texts()
+
+
 def test_regions_level(open_app):
     page = open_app()
-    page.click("[data-level=regions]")
+    go_to(page, "Europe")
     page.wait_for_selector(".region-path", state="attached")
-    names = page.locator(f"{WINDOWS}:visible .popup-name")
-    assert names.all_inner_texts() == ["Emilia-Romagna", "Lombardia · Sicilia · Italy"]
+    assert visible_charts(page) == ["Emilia-Romagna", "Lombardia · Sicilia · Italy"]
     for i in range(12):
         page.locator("#metric-tabs button").nth(i).click()
         assert page.locator(f"{WINDOWS}:visible .series-line").count() == 4
@@ -294,8 +370,46 @@ def test_regions_level(open_app):
     page.press("#country-search", "Enter")
     page.wait_for_selector(".popup-name:text('Toscana')")
     page.keyboard.press("e")
-    assert names.all_inner_texts() == ["Italy", "South Korea"]
+    assert visible_charts(page) == ["Italy", "South Korea"]
     assert page.locator("#metric-tabs button").count() == 8
+
+
+def test_indicator_and_year_follow_to_another_place(open_app):
+    page = open_app("#m=fertility&y=2005&w=ITA")
+    go_to(page, "Europe")
+    page.wait_for_selector(".region-path", state="attached")
+    assert (page.inner_text("#legend-title"), page.inner_text("#legend-year")) == ("Fertility rate", "2005")
+    page.click("#metric-tabs >> text=Life exp.")
+    page.click("#place-back")
+    assert (page.inner_text("#legend-title"), page.inner_text("#legend-year")) == ("Life expectancy", "2005")
+    page.click("#metric-tabs >> text=HDI")  # regions do not have it
+    page.keyboard.press("e")
+    page.wait_for_selector(".toast.show:has-text('Human Development Index')")
+    page.go_back()  # the browser's Back button returns to the world, as it was
+    page.wait_for_selector("#legend-title:text('Human Development Index')")
+
+
+def test_from_a_country_to_its_regions(open_app):
+    page = open_app("#m=gdppc&w=FRA;KOR")
+    assert page.locator(".see-regions:visible").all_inner_texts() == ["See 27 regions ›"]
+    page.click(".see-regions:visible")
+    page.wait_for_selector(".region-path", state="attached")
+    assert visible_charts(page) == ["France · Île-de-France · Rhône-Alpes · Provence-Alpes-Côte d’Azur"]
+    assert page.inner_text("#legend-title") == "GDP per capita"
+
+
+def test_search_reaches_the_other_list_of_places(open_app):
+    page = open_app()
+    page.fill("#country-search", "tuscany")
+    page.press("#country-search", "Enter")
+    page.wait_for_selector(".popup-name:text('Toscana')")
+    page.fill("#country-search", "japan")
+    page.press("#country-search", "Enter")
+    page.wait_for_selector(".popup-name:text('Japan')")
+    page.click("#btn-indicator")
+    page.fill(".li-search", "tourist nights")  # only regions have it
+    page.click(".wh-list .li-row")
+    page.wait_for_selector("#legend-title:text('Tourist nights per resident')")
 
 
 def test_regions_are_restored_from_link(open_app):
@@ -305,13 +419,13 @@ def test_regions_are_restored_from_link(open_app):
     assert page.inner_text("#legend-title") == "Life expectancy"
     assert page.inner_text("#legend-year") == "2010"
     assert page.locator(f"{WINDOWS} .popup-name").all_inner_texts() == ["Emilia-Romagna · Italy"]
-    page.click("[data-level=countries]")
+    page.click("#place-back")
     page.wait_for_selector(".popup-name:text('South Korea')")
 
 
 def test_missing_regions_file_keeps_the_world_view(open_app):
     page = open_app()
     page.route("**/regions.json", lambda route: route.abort())
-    page.click("[data-level=regions]")
+    go_to(page, "Europe")
     page.wait_for_selector(".toast.show")
     assert page.locator(f"{WINDOWS}:visible .popup-name").all_inner_texts() == ["Italy", "South Korea"]

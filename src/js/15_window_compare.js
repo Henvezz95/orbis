@@ -107,7 +107,7 @@ function setupAddBar(state) {
       const pt = pointAt(state.metric, c.iso3, viewYear);
       const row = document.createElement("div");
       row.className = "search-item";
-      row.innerHTML = `<span>${c.name}${level.isRegions ? ` <i>${level.parentName(c.iso3)}</i>` : ""}</span><span class="val">${pt ? state.metric.fmtShort(pt.value) : "—"}</span>`;
+      row.innerHTML = `<span>${c.name}${level.isRegions ? ` <i>${placeDetail(c.iso3)}</i>` : ""}</span><span class="val">${pt ? state.metric.fmtShort(pt.value) : "—"}</span>`;
       row.addEventListener("click", () => {
         addCountryToWindow(state, c.iso3);
         input.value = "";

@@ -1,11 +1,10 @@
 // =========================================================================
 // PHONE LAYOUT — the globe fills the screen; charts live in a sheet below it
 //     The same windows, charts and data as on larger screens: this file only moves
-//     the chart windows into the sheet (33), and adds the top row and the year strip.
-//     Holding a chart to merge or move it is in 34, menus and options in 35.
+//     the chart windows into the sheet (34), and adds the top row and the year strip.
+//     Holding a chart to merge or move it is in 35, menus and options in 36.
 // =========================================================================
 const phoneQuery = window.matchMedia("(max-width: 720px), (max-height: 500px) and (pointer: coarse)");
-const byId = id => document.getElementById(id);
 const phTop = byId("ph-top");
 const phStrip = byId("ph-strip");
 const phLegend = byId("ph-legend");
@@ -35,9 +34,10 @@ function phoneGlobeFrame(visible) {
 // ---- Top row and colour scale ----
 function renderPhoneBar() {
   const m = activeMetric;
-  byId("ph-level-name").textContent = level.isRegions ? "Europe" : "World";
+  byId("ph-level-name").textContent = level.shortName;
+  phTop.classList.toggle("inner", level.isRegions);
   const measure = m.variants && gdpMeasure !== "nominal" ? ` · ${GDP_MEASURES.find(x => x.id === gdpMeasure).label}` : "";
-  byId("ph-metric-name").textContent = `${m.custom ? customDef.label : m.tab}${measure}`;
+  byId("ph-metric-name").textContent = `${m.tab}${measure}`;
 
   // Gradient between the first and last labelled values
   const [lo, hi] = [m.legendTicks[0], m.legendTicks[m.legendTicks.length - 1]];

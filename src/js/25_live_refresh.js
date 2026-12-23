@@ -4,7 +4,6 @@
 const statusEl = document.getElementById("data-status");
 const statusLed = document.getElementById("status-led");
 const statusText = document.getElementById("status-text");
-const liveState = new Map(); // metricKey -> "pending" | "live" | "failed"
 
 function updateStatus() {
   const m = activeMetric;
@@ -14,7 +13,7 @@ function updateStatus() {
   if (st === "live") statusText.textContent = m.liveLabel || "Live World Bank API";
   else if (st === "pending") statusText.textContent = "Syncing World Bank…";
   else statusText.textContent = `Snapshot ${level.built || BUNDLE.meta.built}`;
-  statusEl.title = `${m.label}: ${m.sourceText || BUNDLE.meta.sources[m.dataKey] || ""}` +
+  statusEl.title = `${m.label}: ${sourceOf(m).detail}` +
     (st === "live" ? "" : m.wbCode ? "\nEmbedded snapshot loads instantly; the World Bank API is queried in the background." : "\nEmbedded snapshot (no live API for this indicator).");
 }
 
@@ -65,8 +64,8 @@ async function syncMetricLive(m) {
         refreshViews();
       }
       openWindows.forEach(state => {
-        updatePopupValues(state);
-        if (state.metric.dataKey === dk) renderChart(state, false);
+        if (state.metric.dataKey === dk) renderPopup(state, false);
+        else updatePopupValues(state);
       });
     } else {
       liveState.set(dk, "failed");

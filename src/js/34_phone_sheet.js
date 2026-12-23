@@ -14,7 +14,6 @@ const SHEET_MIN_PX = 215;
 const FREE_FOR_MAP_PX = 104; // top row and year strip stay reachable at the maximum height
 const SHEET_KEY = "orbis.sheet";
 const HOLD_TIP_KEY = "orbis.hold-tip";
-const CARD_GAP = 8;
 
 let sheetShare = 0.54; // chosen height, as a share of the screen
 try {

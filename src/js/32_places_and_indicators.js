@@ -1,0 +1,246 @@
+// =========================================================================
+// THE TWO LISTS — where (places) and what (indicators), the same on every screen.
+//     On large screens they drop down from the bar, on phones from the top row (36).
+//     New data means a new line in one of these lists, not a new button.
+// =========================================================================
+const dropEl = byId("drop");
+let dropButton = null; // the button the open list belongs to
+
+function openList(kind, button, fill) {
+  if (phone.on) {
+    openPhonePanel(kind, kind === "indicators" ? "top fill" : "top", fill);
+    return;
+  }
+  const wasOpen = dropButton === button && dropEl.dataset.kind === kind && !fill.always;
+  closeLists();
+  if (wasOpen) return;
+  dropButton = button;
+  dropEl.innerHTML = "";
+  dropEl.dataset.kind = kind;
+  dropEl.classList.add("open");
+  button.setAttribute("aria-expanded", "true");
+  fill(dropEl);
+  const { left, bottom } = button.getBoundingClientRect();
+  dropEl.style.top = `${bottom + 6}px`;
+  dropEl.style.left = `${Math.max(8, Math.min(left, window.innerWidth - dropEl.offsetWidth - 12))}px`;
+}
+
+function closeLists() {
+  if (dropButton) dropButton.setAttribute("aria-expanded", "false");
+  dropButton = null;
+  dropEl.classList.remove("open");
+  closePhonePanel();
+}
+
+document.addEventListener("pointerdown", e => {
+  if (dropButton && !e.target.closest("#drop, #btn-place, #btn-indicator")) closeLists();
+});
+
+// ---- Parts shared by both lists and by the search ----
+// A line with a name, a note and an optional star
+function listRow({ name, note, active = false, star = null, run }) {
+  const row = makeEl("div", `li-item${active ? " active" : ""}`);
+  const main = makeEl("button", "li-row");
+  const text = makeEl("span", "li-text");
+  text.append(makeEl("b", "", name), makeEl("small", "", note));
+  main.append(text);
+  main.addEventListener("click", run);
+  row.append(main);
+  if (star) row.append(star);
+  return row;
+}
+
+// Arrow keys move through the rows of a list, Enter opens the marked or the first one
+function listKeys(input, container, close) {
+  input.addEventListener("keydown", e => {
+    if (e.key === "Escape") {
+      close();
+      return;
+    }
+    const rows = Array.from(container.querySelectorAll(".li-row"));
+    if (!rows.length) return;
+    const at = rows.findIndex(r => r.classList.contains("kb"));
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      const next = at < 0 ? (e.key === "ArrowDown" ? 0 : rows.length - 1) : (at + (e.key === "ArrowDown" ? 1 : -1) + rows.length) % rows.length;
+      rows.forEach((r, i) => r.classList.toggle("kb", i === next));
+      rows[next].scrollIntoView({ block: "nearest" });
+    } else if (e.key === "Enter") {
+      rows[Math.max(0, at)].dispatchEvent(new MouseEvent("click", { shiftKey: e.shiftKey }));
+    }
+  });
+}
+
+// ---- Where ----
+// Regions per country, for the shortcuts from a country to its regions
+const regionCounts = d3.rollup(BUNDLE.regionIndex, rows => rows.length, ([, , country]) => country);
+const regionsOf = id => (level.isRegions ? 0 : regionCounts.get(id) || 0);
+const countryCount = Object.keys(BUNDLE.metrics.population).length - 1; // without the world total
+
+function openPlaceList() {
+  openList("places", placeBtn, panel => {
+    const place = (id, name, note) => listRow({
+      name,
+      note,
+      active: level.id === id,
+      run: () => {
+        closeLists();
+        setLevel(id);
+      }
+    });
+    panel.append(
+      place("countries", "World", `${countryCount} countries, since ${FIRST_DATA_YEAR}`),
+      makeEl("div", "li-head", "Regions within countries"),
+      place("regions", "Europe’s regions", `${BUNDLE.regionIndex.length} regions of ${regionCounts.size} countries · Eurostat`),
+      makeEl("div", "li-head", "Go to the regions of one country")
+    );
+    const chips = makeEl("div", "li-chips");
+    Array.from(regionCounts)
+      .filter(([, count]) => count > 1)
+      .map(([id, count]) => ({ id, count, name: countryNames.get(id) }))
+      .sort((a, b) => a.name.localeCompare(b.name))
+      .forEach(c => {
+        const chip = makeEl("button", "li-chip", c.name);
+        chip.append(makeEl("i", "", String(c.count)));
+        chip.addEventListener("click", () => {
+          closeLists();
+          showRegionsOf(c.id);
+        });
+        chips.append(chip);
+      });
+    panel.append(chips);
+  });
+}
+
+// ---- What ----
+// query: text already in the search box; choose(key): used instead of showing the indicator on the map
+function openIndicatorList({ query = "", choose = null, title = "" } = {}) {
+  const fill = panel => fillIndicatorList(panel, { query, choose, title });
+  fill.always = !!(query || choose);
+  openList("indicators", indicatorBtn, fill);
+}
+
+function fillIndicatorList(panel, { query, choose, title }) {
+  const own = INDICATORS.filter(d => d.level === level.id && !d.hidden);
+  let theme = "starred";
+
+  const head = makeEl("div", "wh-head");
+  const input = makeEl("input", "li-search");
+  input.type = "text";
+  input.autocomplete = "off";
+  input.enterKeyHint = "search";
+  input.value = query;
+  input.placeholder = title || `Search ${countText(own.length, "indicator")}…`;
+  input.setAttribute("aria-label", input.placeholder);
+  const close = makeEl("button", "li-close", "×");
+  close.setAttribute("aria-label", "Close");
+  close.addEventListener("click", closeLists);
+  head.append(input, close);
+  const nav = makeEl("div", "wh-themes");
+  const list = makeEl("div", "wh-list");
+  panel.append(head, nav, list);
+
+  const pick = key => {
+    closeLists();
+    if (choose) choose(key);
+    else showIndicator(key);
+  };
+
+  const row = d => {
+    const star = makeEl("button", "star");
+    setStarLook(star, isStarred(d.key));
+    star.addEventListener("click", () => {
+      toggleStar(d.key);
+      setStarLook(star, isStarred(d.key));
+    });
+    const active = !choose && d.key === activeMetric.key;
+    const item = listRow({ name: d.name, note: d.note, active, star, run: () => pick(d.key) });
+    if (!active || !activeMetric.variants) return [item];
+    const measures = optionLine("Measured in", segmented(GDP_MEASURES, gdpMeasure, setGdpMeasure));
+    return [item, measures];
+  };
+  const section = (text, entries) => (entries.length ? [makeEl("div", "li-head", text), ...entries.flatMap(row)] : []);
+
+  // A subject with many indicators opens when clicked
+  const foldedGroup = (name, members) => {
+    const button = makeEl("button", "wh-group", name);
+    button.append(makeEl("i", "", String(members.length)), makeEl("i", "caret"));
+    button.setAttribute("aria-expanded", "false");
+    const content = makeEl("div", "wh-members");
+    button.addEventListener("click", () => {
+      const open = button.getAttribute("aria-expanded") === "false";
+      button.setAttribute("aria-expanded", String(open));
+      content.innerHTML = "";
+      if (open) content.append(...members.flatMap(row));
+    });
+    return [button, content];
+  };
+
+  const renderNav = () => {
+    nav.innerHTML = "";
+    const options = [{ id: "starred", name: "★ Starred", count: starredKeys().length },
+      ...THEMES.map(t => ({ ...t, count: own.filter(d => d.theme === t.id).length })).filter(t => t.count)];
+    options.forEach(t => {
+      const button = makeEl("button", t.id === theme && !input.value.trim() ? "active" : "", t.name);
+      button.append(makeEl("i", "", String(t.count)));
+      button.addEventListener("click", () => {
+        theme = t.id;
+        input.value = "";
+        render();
+      });
+      nav.append(button);
+    });
+  };
+
+  const renderResults = text => {
+    const LIMIT = 150;
+    const found = searchIndicators(text);
+    list.append(...section(`${countText(found.length, "match", "matches")}${found.length > LIMIT ? `, first ${LIMIT}` : ""}`, found.slice(0, LIMIT)));
+    // What only the other list of places has
+    const otherId = level.isRegions ? "countries" : "regions";
+    const elsewhere = choose ? [] : searchIndicators(text, otherId).filter(d => !counterpartOf(d.key, level.id).same).slice(0, 8);
+    if (elsewhere.length) {
+      list.append(makeEl("div", "li-head", level.isRegions ? "Only for countries: switches to the world" : "Only for Europe’s regions: switches the map"));
+      list.append(...elsewhere.map(d => listRow({ name: d.name, note: d.note, run: () => pick(d.key) })));
+    }
+    if (!found.length && !elsewhere.length) list.append(makeEl("div", "li-note", "No indicator matches: try fewer or different words"));
+  };
+
+  const renderTheme = () => {
+    if (theme === "starred") {
+      const stars = starredEntries();
+      list.append(...section("Your starred indicators", stars));
+      if (!stars.length) list.append(makeEl("div", "li-note", "Tap a star to keep an indicator at hand"));
+      list.append(...section("Popular", own.filter(d => d.popular && !stars.includes(d))));
+      if (Array.isArray(starred[level.id])) {
+        const restore = makeEl("button", "li-link", "Restore the original stars");
+        restore.addEventListener("click", () => {
+          setStarred(level.id, null);
+          render();
+        });
+        list.append(restore);
+      }
+      return;
+    }
+    const entries = own.filter(d => d.theme === theme);
+    const popular = entries.filter(d => d.popular || d.builtIn);
+    list.append(...section(level.isRegions ? THEMES.find(t => t.id === theme).name : "Popular", popular));
+    const groups = d3.groups(entries.filter(d => !popular.includes(d)), d => d.group)
+      .sort((a, b) => GROUP_ORDER.indexOf(a[0]) - GROUP_ORDER.indexOf(b[0]));
+    if (groups.length) list.append(makeEl("div", "li-head", "All, by subject"));
+    groups.forEach(([group, members]) => list.append(...foldedGroup(group, members)));
+  };
+
+  function render() {
+    list.innerHTML = "";
+    list.scrollTop = 0;
+    renderNav();
+    if (input.value.trim()) renderResults(input.value);
+    else renderTheme();
+  }
+
+  input.addEventListener("input", render);
+  listKeys(input, list, closeLists);
+  render();
+  if (!phone.on) input.focus(); // on phones the keyboard would cover the list
+}

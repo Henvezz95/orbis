@@ -1,5 +1,5 @@
 // =========================================================================
-// METRIC SWITCHER, LEGEND & TIMELINE
+// THE BAR (place, indicator, shortcuts), LEGEND & TIMELINE
 // =========================================================================
 const legendTitleEl = document.getElementById("legend-title");
 const legendUnitEl = document.getElementById("legend-unit");
@@ -11,44 +11,45 @@ const legendSourceEl = document.getElementById("legend-source");
 const legendMeasureEl = document.getElementById("legend-measure");
 const legendEventEl = document.getElementById("legend-event");
 const legendCoverageEl = document.getElementById("legend-coverage");
-const legendCustomEl = document.getElementById("legend-custom");
-const legendCustomCodeEl = document.getElementById("legend-custom-code");
-document.getElementById("legend-custom-btn").addEventListener("click", () => openPicker());
 buildMeasureGroup(document.getElementById("legend-measure-group"));
 const tlRange = document.getElementById("tl-range");
 const tlPlay = document.getElementById("tl-play");
 const tlLatest = document.getElementById("tl-latest");
 
-const tabsEl = document.getElementById("metric-tabs");
-const tabByKey = new Map();
-function buildMetricTabs() {
+// ---- The bar: where, what, and the starred indicators as shortcuts ----
+const placeBtn = byId("btn-place");
+const indicatorBtn = byId("btn-indicator");
+const starBtn = byId("btn-star");
+const tabsEl = byId("metric-tabs");
+placeBtn.addEventListener("click", () => openPlaceList());
+indicatorBtn.addEventListener("click", () => openIndicatorList());
+starBtn.addEventListener("click", () => toggleStar(activeMetric.key));
+byId("place-back").addEventListener("click", () => setLevel("countries"));
+
+function renderBar() {
+  placeBtn.firstElementChild.textContent = level.name;
+  byId("place-trail").classList.toggle("show", level.isRegions);
+  indicatorBtn.firstElementChild.textContent = activeMetric.label;
+  indicatorBtn.title = `${activeMetric.label} (${activeMetric.unit}). Click to choose another indicator`;
+  setStarLook(starBtn, isStarred(activeMetric.key));
+
   tabsEl.innerHTML = "";
-  tabByKey.clear();
-  level.metrics.forEach((m, i) => {
-    const b = document.createElement("button");
-    b.className = "metric-tab" + (m.custom ? " custom-tab" : "");
-    b.innerHTML = m.custom
-      ? `<span class="kbd">${i + 1}</span>Custom: <b class="ct-name"></b><span class="caret" title="Choose another indicator">&#9662;</span>`
-      : `${i < 9 ? `<span class="kbd">${i + 1}</span>` : ""}${m.tab}`;
-    b.title = `${m.label} — ${m.unit} ${i < 9 ? ` (key ${i + 1})` : ""}`;
-    b.addEventListener("click", (e) => {
-      // Custom tab: first click activates it, a click on the active tab (or its caret) opens the picker
-      if (m.custom && (activeMetric === m || e.target.closest(".caret"))) openPicker();
-      else setMetric(m);
-    });
-    tabsEl.appendChild(b);
-    tabByKey.set(m.key, b);
+  starredEntries().forEach((d, i) => {
+    const tab = makeEl("button", `metric-tab${d.key === activeMetric.key ? " active" : ""}`, d.tab || shorten(d.name, 24));
+    if (i < 9) tab.prepend(makeEl("span", "kbd", String(i + 1)));
+    tab.title = `${d.name} — ${d.note}${i < 9 ? ` (key ${i + 1})` : ""}`;
+    tab.addEventListener("click", () => showIndicator(d.key));
+    tabsEl.append(tab);
   });
-  refreshCustomTab();
+  if (phone.on) renderPhoneBar();
 }
 
-function refreshCustomTab() {
-  const b = tabByKey.get("custom");
-  if (!b) return;
-  b.querySelector(".ct-name").textContent = customDef.label;
-  b.title = `Custom: ${customDef.label} (${customDef.code}) — key 8. Click again to choose another indicator.`;
+function setStarLook(button, on) {
+  button.textContent = on ? "★" : "☆";
+  button.classList.toggle("on", on);
+  button.setAttribute("aria-pressed", String(on));
+  button.title = on ? "Starred: a shortcut in the bar and a value in every chart. Click to remove" : "Star it: adds a shortcut to the bar and a value to every chart";
 }
-buildMetricTabs();
 
 function renderLegend() {
   const m = activeMetric;
@@ -58,8 +59,6 @@ function renderLegend() {
   legendTitleEl.textContent = m.label;
   legendUnitEl.textContent = m.unit;
   legendMeasureEl.classList.toggle("show", !!m.variants);
-  legendCustomEl.classList.toggle("show", !!m.custom);
-  legendCustomCodeEl.textContent = m.custom ? customDef.code : "";
 
   const stops = d3.range(0, 1.0001, 0.1).map(t => {
     const v = m.color.type === "log" ? d0 * Math.pow(d1 / d0, t) : d0 + (d1 - d0) * t;
@@ -78,8 +77,8 @@ function renderLegend() {
     legendTicksEl.appendChild(span);
   });
 
-  legendSourceEl.textContent = `Source: ${m.sourceText || BUNDLE.meta.sources[m.dataKey] || "—"}`;
-  legendCoverageEl.textContent = m.custom || level.isRegions ? coverageText(m.dataKey) : "";
+  showSources(legendSourceEl, [m], true);
+  legendCoverageEl.textContent = m.fromCatalogue || level.isRegions ? coverageText(m.dataKey) : "";
   renderLegendWorld();
   if (phone.on) renderPhoneBar();
 }
@@ -122,7 +121,7 @@ function refreshViews() {
     updatePopupValues(state);
     if (state.chart) state.chart.setMarker(viewYear);
   });
-  if (searchInput.value.trim()) renderSearchDropdown(searchInput.value);
+  if (searchResults.classList.contains("open")) renderSearch(searchResults, searchInput.value, closeSearch);
   if (lastHover && tooltipEl.style.display === "block") showTooltip(lastHover.event, lastHover.d);
   toolWindows.forEach(st => st.onYear && st.onYear());
 }
@@ -139,7 +138,7 @@ function setViewYear(year) {
 function setMetric(m) {
   if (!m) return;
   activeMetric = m;
-  tabByKey.forEach((b, key) => b.classList.toggle("active", key === m.key));
+  renderBar();
   if (viewYear !== null) {
     const [y0, y1] = yearRange.get(m.dataKey);
     viewYear = Math.max(y0, Math.min(y1, viewYear));
@@ -194,10 +193,8 @@ tlLatest.addEventListener("click", () => {
 document.addEventListener("keydown", e => {
   if (e.key === "Escape") {
     closeHelp();
-    closePicker();
-    closePhonePanel();
-    eventsPanel.classList.remove("open");
-    toolsPanel.classList.remove("open");
+    closeLists();
+    closeMenus();
     exportMenu.classList.remove("open");
     return;
   }
@@ -214,9 +211,11 @@ document.addEventListener("keydown", e => {
   if (e.key === "b" || e.key === "B") { openBubbleChart(); return; }
   if (e.key === "e" || e.key === "E") { toggleLevel(); return; }
   if (e.key === "r" || e.key === "R") { openRankings(); return; }
+  if (e.key === "i" || e.key === "I") { e.preventDefault(); openIndicatorList(); return; }
+  if (e.key === "/") { e.preventDefault(); ACTIONS.place(); return; }
   if (/^[1-9]$/.test(e.key)) {
-    const m = level.metrics[parseInt(e.key, 10) - 1];
-    if (m) setMetric(m);
+    const key = starredKeys()[parseInt(e.key, 10) - 1];
+    if (key) showIndicator(key);
   } else if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
     e.preventDefault();
     stopPlay();

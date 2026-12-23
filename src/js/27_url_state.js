@@ -1,6 +1,6 @@
 // =========================================================================
 // VIEW STATE IN THE ADDRESS (#hash) — restored on load; "Copy link"
-//      m metric (its level, countries or regions, follows) · g GDP measure · y year · c custom indicator · w windows
+//      m metric (its level, countries or regions, follows) · g GDP measure · y year · w windows
 //      (countries, ";" between windows) · b bubble chart · k rankings ·
 //      r globe lon,lat,zoom · ev events flags · arcs
 // =========================================================================
@@ -10,7 +10,6 @@ function serializeView() {
   put("m", activeMetric.key);
   if (gdpMeasure !== "nominal") put("g", gdpMeasure);
   if (viewYear !== null) put("y", viewYear);
-  if (customDef.code !== POPULATION_DEF.code) put("c", customDef.code);
   put("w", Array.from(openWindows.values()).map(st => st.countries.join(",")).join(";"));
   toolWindows.forEach(st => {
     if (st.kind === "bubble") put("b", [st.yKey, st.xKey, st.xLog ? 1 : 0, st.yLog ? 1 : 0, st.trend ? 1 : 0].join(","));
@@ -55,7 +54,19 @@ function writeViewHash() {
   }
 }
 
-async function applyView(v) {
+// Links made before December 2026 had a single "custom" indicator, with its code in "c"
+function modernKeys(v) {
+  const modern = key => (key === "custom" ? v.c || "population" : key);
+  const out = { ...v, m: modern(v.m) };
+  if (v.b) {
+    const [yKey, xKey, ...options] = v.b.split(",");
+    out.b = [modern(yKey), modern(xKey), ...options].join(",");
+  }
+  return out;
+}
+
+async function applyView(saved) {
+  const v = modernKeys(saved);
   if (isRegionKey(v.m) && !(await setLevel("regions", { restoring: true }))) {
     openDefaultWindows();
     return;
@@ -65,11 +76,8 @@ async function applyView(v) {
     syncMeasureButtons();
   }
   if (v.ev && /^[01]{2}$/.test(v.ev)) {
-    evGlobalBox.checked = v.ev[0] === "1";
-    evLocalBox.checked = v.ev[1] === "1";
-    eventsGlobal = evGlobalBox.checked;
-    eventsLocal = evLocalBox.checked;
-    eventsBtn.classList.toggle("on", eventsGlobal || eventsLocal);
+    evGlobalBox.checked = eventsGlobal = v.ev[0] === "1";
+    evLocalBox.checked = eventsLocal = v.ev[1] === "1";
   }
   if (v.arcs === "0") setArcs(false);
   if (v.r) {
@@ -80,32 +88,46 @@ async function applyView(v) {
     }
   }
   if (!v.r) projection.rotate(level.home.rotate).scale(baseScale * level.home.zoom);
-  setMetric(level.metrics.find(m => m.key === v.m) || level.metrics[0]);
-  if (v.y && /^\d{4}$/.test(v.y)) setViewYear(+v.y);
+  const wanted = INDICATOR_BY_KEY.has(v.m) ? v.m : level.metrics[0].key;
+  const year = v.y && /^\d{4}$/.test(v.y) ? +v.y : null;
+  setMetric(METRIC_BY_KEY.get(wanted) || level.metrics[0]);
+  if (year !== null) setViewYear(year);
 
   (v.w || "").split(";").filter(Boolean).forEach((set, i) => {
     const countries = set.split(",").filter(c => countryNames.has(c) && hasAnyData(c));
     if (countries.length) createWindow(countries, computePopupPosition(i === 0 ? "left" : i === 1 ? "right" : null));
   });
-  if (v.b) {
-    const [yKey, xKey, xl, yl, trend] = v.b.split(",");
-    if ([yKey, xKey].every(key => level.metrics.some(m => m.key === key))) {
-      openBubbleChart({ yKey, xKey, xLog: xl === "1", yLog: yl === "1", trend: trend !== "0" });
-    }
-  }
-  if (v.k === "top" || v.k === "bottom") openRankings({ mode: v.k });
   if (phone.on) showFirstCard();
   redrawGlobe();
 
-  // Custom indicator last: it needs a download
-  if (v.c && v.c !== POPULATION_DEF.code && CATALOGUE_BY_CODE.has(v.c)) {
-    try {
-      setCustomIndicator(await loadCustomDef(v.c), v.m === "custom");
-    } catch (err) {
-      showToast(`Couldn't load custom indicator ${v.c}: ${err.message}`);
+  // Then whatever may need a download, unless the user has moved on in the meantime
+  const levelId = level.id;
+  if (wanted !== activeMetric.key && (await showIndicator(wanted)) && year !== null) setViewYear(year);
+  if (v.b) {
+    const [yKey, xKey, xl, yl, trend] = v.b.split(",");
+    if ([yKey, xKey].every(key => INDICATOR_BY_KEY.has(key) && INDICATOR_BY_KEY.get(key).level === levelId)) {
+      const loaded = [await loadWithNotice(yKey), await loadWithNotice(xKey)];
+      if (loaded.every(Boolean) && level.id === levelId) {
+        openBubbleChart({ yKey, xKey, xLog: xl === "1", yLog: yl === "1", trend: trend !== "0" });
+      }
     }
   }
+  if ((v.k === "top" || v.k === "bottom") && level.id === levelId) openRankings({ mode: v.k });
+  if (phone.on && toolWindows.size) showFirstCard();
 }
+
+// Changing the list of places adds a step to the browser history, so the Back button
+// (or gesture) returns to the previous one
+function rememberPlace() {
+  writeViewHash();
+  if (!hashWritable) return;
+  lastHash = null;
+  history.pushState(null, "", location.href);
+}
+window.addEventListener("popstate", () => {
+  const v = parseViewHash();
+  setLevel(v && isRegionKey(v.m) ? "regions" : "countries", { fromHistory: true });
+});
 
 async function copyViewLink() {
   writeViewHash();

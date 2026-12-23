@@ -32,19 +32,32 @@ function openBubbleChart(opts = {}) {
     csv: () => bubbleCsv(st),
     pngTitle: () => st.nameEl.textContent,
     pngSubtitle: () => `${bubbleYear(st)} · bubble size = population · colors = ${level.groupNote}${st.trend && st.fit ? ` · R² ${st.fit.r2.toFixed(2)}, n = ${st.fit.n}` : ""}`,
-    pngSource: () => {
-      const mX = METRIC_BY_KEY.get(st.xKey);
-      const mY = METRIC_BY_KEY.get(st.yKey);
-      return `Sources: ${mY.sourceText || BUNDLE.meta.sources[mY.dataKey]}; ${mX.sourceText || BUNDLE.meta.sources[mX.dataKey]}`;
-    },
+    pngSource: () => creditText(bubbleMetrics(st)),
     pngLegend: () => level.groups.map((r, i) => ({ color: level.groupColors[i], text: r }))
   });
 
   st.measureBtns = buildMeasureGroup(st.el.querySelector(".bx-measure .measure-group"));
   const ySel = st.el.querySelector(".bx-y");
   const xSel = st.el.querySelector(".bx-x");
-  ySel.addEventListener("change", () => { st.yKey = ySel.value; st.yLog = METRIC_BY_KEY.get(st.yKey).color.type === "log"; renderBubble(st); });
-  xSel.addEventListener("change", () => { st.xKey = xSel.value; st.xLog = METRIC_BY_KEY.get(st.xKey).color.type === "log"; renderBubble(st); });
+  const setAxis = (axis, key) => {
+    st[`${axis}Key`] = key;
+    st[`${axis}Log`] = METRIC_BY_KEY.get(key).color.type === "log";
+    renderBubble(st);
+  };
+  [["y", ySel], ["x", xSel]].forEach(([axis, select]) => select.addEventListener("change", () => {
+    if (select.value !== MORE_INDICATORS) {
+      setAxis(axis, select.value);
+      return;
+    }
+    select.value = st[`${axis}Key`];
+    openIndicatorList({
+      title: `Choose the ${axis.toUpperCase()} axis`,
+      choose: async key => {
+        const metric = await loadWithNotice(key);
+        if (metric && st.el.isConnected) setAxis(axis, metric.key);
+      }
+    });
+  }));
   st.el.querySelector(".bx-xlog").addEventListener("click", () => { st.xLog = !st.xLog; renderBubble(st); });
   st.el.querySelector(".bx-ylog").addEventListener("click", () => { st.yLog = !st.yLog; renderBubble(st); });
   st.el.querySelector(".bx-trend").addEventListener("click", () => { st.trend = !st.trend; updateBubbles(st, 0); });
@@ -69,6 +82,9 @@ function openBubbleChart(opts = {}) {
   return st;
 }
 
+// Everything the chart shows: both axes, and population as the bubble size
+const bubbleMetrics = st => [st.yKey, st.xKey, level.sizeKey].map(key => METRIC_BY_KEY.get(key)).filter(Boolean);
+
 function bubbleYear(st) {
   if (viewYear !== null) return viewYear;
   const mX = METRIC_BY_KEY.get(st.xKey);
@@ -92,6 +108,7 @@ function renderBubble(st) {
   const mX = METRIC_BY_KEY.get(st.xKey);
   const mY = METRIC_BY_KEY.get(st.yKey);
   st.nameEl.textContent = `${mY.tab} vs ${mX.tab}`;
+  showSources(st.sourceEl, bubbleMetrics(st));
   st.nameEl.title = `${mY.label} (${mY.unit}) vs ${mX.label} (${mX.unit})`;
   st.el.querySelector(".bx-y").innerHTML = metricOptionsHTML(st.yKey);
   st.el.querySelector(".bx-x").innerHTML = metricOptionsHTML(st.xKey);

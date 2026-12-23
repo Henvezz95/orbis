@@ -64,11 +64,21 @@ function countryWindowCsv(st) {
 function exportCsv(st) {
   const data = st.csv ? st.csv() : countryWindowCsv(st);
   if (!data) return;
-  const m = st.metric || activeMetric;
-  const meta = st.csv ? "" : `# ${m.label} — ${m.unit}. ${m.sourceText || BUNDLE.meta.sources[m.dataKey] || ""}\n`;
+  const metrics = st.kind === "bubble" ? bubbleMetrics(st) : [st.metric || activeMetric];
+  const meta = metrics.map(m => `# ${m.label} — ${m.unit}. ${creditText([m])}\n`).join("");
   const text = meta + [data.header, ...data.lines].map(row => row.map(csvCell).join(",")).join("\n") + "\n";
   downloadBlob(new Blob([text], { type: "text/csv;charset=utf-8" }), `${slug(data.name)}.csv`);
   showToast(`Downloaded ${slug(data.name)}.csv`);
+}
+
+function wrapText(text, maxChars) {
+  const lines = [""];
+  text.split(" ").forEach(word => {
+    const last = lines[lines.length - 1];
+    if (last && last.length + 1 + word.length > maxChars) lines.push(word);
+    else lines[lines.length - 1] = last ? `${last} ${word}` : word;
+  });
+  return lines;
 }
 
 async function exportPng(st) {
@@ -102,7 +112,7 @@ async function exportPng(st) {
     ? `${st.countries.map(c => countryNames.get(c) || c).join(" · ")} — ${m.label}`
     : st.pngTitle();
   const subtitle = isCountry ? `${m.unit}${viewYear !== null ? ` · marker at ${viewYear}` : ""}` : st.pngSubtitle();
-  const source = isCountry ? `Source: ${m.sourceText || BUNDLE.meta.sources[m.dataKey] || ""}` : st.pngSource();
+  const source = isCountry ? creditText([m]) : st.pngSource();
   const legend = isCountry
     ? (st.countries.length > 1 ? st.countries.map(c => ({ color: seriesColor(st, c), text: countryNames.get(c) || c })) : [])
     : st.pngLegend();
@@ -111,8 +121,11 @@ async function exportPng(st) {
   const scale = 2;
   const headH = 50;
   const legendH = legend.length ? 18 * Math.ceil(legend.length / 3) + 4 : 0;
-  const footH = 24;
   const W = Math.max(w + pad * 2, 420);
+  const mono = "Menlo, Consolas, 'DejaVu Sans Mono', monospace";
+  const brand = "orbis.exe";
+  const creditLines = wrapText(source, Math.floor((W - pad * 2 - 70) / 5.75)); // 5.75 px per letter
+  const footH = 12 + 12 * creditLines.length;
   const H = headH + h + legendH + footH + pad;
   const canvas = document.createElement("canvas");
   canvas.width = W * scale;
@@ -124,7 +137,6 @@ async function exportPng(st) {
   ctx.strokeStyle = "#1f242b";
   ctx.lineWidth = 2;
   ctx.strokeRect(1, 1, W - 2, H - 2);
-  const mono = "Menlo, Consolas, 'DejaVu Sans Mono', monospace";
   const fit = (text, maxW) => {
     if (ctx.measureText(text).width <= maxW) return text;
     let t = text;
@@ -149,15 +161,12 @@ async function exportPng(st) {
     ctx.fillStyle = "#1c2026";
     ctx.fillText(fit(item.text, (W - pad * 2) / 3 - 20), lx + 15, ly + 1);
   });
-  // Footer: app name right-aligned, source fitted into the remaining width
+  // Footer: the full credit on the left, the app name on the right
   ctx.font = `bold 10px ${mono}`;
-  ctx.fillStyle = "#1c2026";
-  const brand = "orbis.exe";
-  const brandW = ctx.measureText(brand).width;
-  ctx.fillText(brand, W - pad - brandW, H - 12);
-  ctx.fillStyle = "#7b838d";
+  ctx.fillText(brand, W - pad - ctx.measureText(brand).width, H - 12);
+  ctx.fillStyle = "#5b636e";
   ctx.font = `9.5px ${mono}`;
-  ctx.fillText(fit(source, W - pad * 2 - brandW - 14), pad, H - 12);
+  creditLines.forEach((line, i) => ctx.fillText(line, pad, H - 12 - 12 * (creditLines.length - 1 - i)));
 
   canvas.toBlob(blob => {
     if (!blob) {

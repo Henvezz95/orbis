@@ -1,0 +1,248 @@
+// =========================================================================
+// INDICATORS — loading one from the catalogue, choosing what is shown,
+//     the starred ones, and keeping the indicator when the place changes
+// =========================================================================
+// ---- From downloaded values to a metric with colours, formats and scales ----
+function plainNumber(v) {
+  const a = Math.abs(v);
+  if (a >= 1e4) return fmtCompact(v);
+  if (a >= 100) return d3.format(",.0f")(v);
+  if (a >= 10) return v.toFixed(1);
+  if (a >= 1) return v.toFixed(2);
+  return d3.format(".2~r")(v); // two significant digits below 1
+}
+
+function axisNumber(v) {
+  return Math.abs(v) >= 1e4 ? fmtCompactAxis(v) : fmtTrim(+v.toPrecision(3));
+}
+
+// format: "percent", "dollar" or "number"
+function inferDisplay(format, values) {
+  const isPct = format === "percent";
+  const isUsd = format === "dollar";
+  const sorted = values.slice().sort(d3.ascending);
+  const lo = d3.quantileSorted(sorted, 0.05);
+  const hi = d3.quantileSorted(sorted, 0.95);
+  const min = sorted[0];
+
+  let color;
+  let legendTicks;
+  if (lo < 0 && hi > 0) {
+    const m = Math.max(-lo, hi);
+    color = { type: "diverging", domain: [-m, 0, m], interpolator: d3.interpolateRdBu, t0: 0 };
+    legendTicks = d3.scaleLinear().domain([-m, m]).ticks(4);
+  } else if (min >= 0 && lo > 0 && hi / lo > 30) {
+    color = { type: "log", domain: [lo, hi], interpolator: d3.interpolatePuBuGn, t0: 0.1 };
+    legendTicks = yTicksFor(d3.scaleLog().domain([lo, hi]), true).slice(0, 6);
+  } else {
+    const max = sorted[sorted.length - 1];
+    // Mostly identical values (often zeros): fall back to the full range
+    const d = lo !== hi ? [lo, hi] : min !== max ? [min, max] : [min, min + 1];
+    color = { type: "linear", domain: d, interpolator: d3.interpolatePuBuGn, t0: 0.1 };
+    legendTicks = d3.scaleLinear().domain(d).ticks(4);
+  }
+
+  const fmt = isUsd ? (v => fmtCompact(v, "$")) : isPct ? (v => `${plainNumber(v)}%`) : plainNumber;
+  const fmtAxis = isUsd ? (v => fmtCompactAxis(v, "$")) : isPct ? (v => `${axisNumber(v)}%`) : axisNumber;
+  const maxAbs = d3.max(values, v => Math.abs(v));
+  return {
+    color,
+    legendTicks,
+    fmt,
+    fmtAxis,
+    allowNegative: min < 0,
+    chartModes: color.type === "log"
+      ? [{ id: "lin", label: "Lin" }, { id: "log", label: "Log" }]
+      : [{ id: "auto", label: "Auto" }, { id: "lin", label: "From 0" }],
+    deltaDigits: maxAbs < 10 ? 2 : maxAbs < 1000 ? 1 : 0,
+    deltaUnit: isPct ? " pts" : ""
+  };
+}
+
+async function downloadIndicator(entry) {
+  const provider = PROVIDERS[entry.provider];
+  const { points, label, unit, format, credit, source } = await provider.load(entry);
+
+  const map = new Map();
+  points.forEach((pts, iso3) => {
+    const series = buildEntry(iso3, pts, "live");
+    if (series) map.set(iso3, series);
+  });
+  const latestValues = Array.from(map.entries()).filter(([k]) => k !== WORLD).map(([, e]) => e.latest.value);
+  if (latestValues.length < 5) throw new Error(`only ${countText(latestValues.length, "country has", "countries have")} data for it`);
+
+  const display = inferDisplay(format, latestValues);
+  // The full history may go below zero even if the latest values do not
+  display.allowNegative = Array.from(map.values()).some(e => e.min.value < 0);
+  const dataKey = `catalogue:${entry.key}`;
+  store.set(dataKey, map);
+  recomputeYearRange(dataKey);
+  colorScales.set(dataKey, makeColorScale(display.color));
+  liveState.set(dataKey, "live");
+
+  const metric = {
+    key: entry.key,
+    fromCatalogue: true,
+    dataKey,
+    scale: 1,
+    wbCode: null, // already live
+    tab: label,
+    label,
+    short: label.toUpperCase(),
+    cmpShort: label.split(/[\s,]/)[0].toUpperCase(),
+    unit: unit || "value",
+    unitShort: unit ? shorten(unit, 26) : "value",
+    ...display,
+    fmtShort: display.fmt,
+    footer: "since",
+    goodDir: null,
+    worldLine: map.has(WORLD),
+    worldLabel: "World",
+    sourceText: credit,
+    source,
+    liveLabel: `Live ${provider.name}`
+  };
+  METRIC_BY_KEY.set(entry.key, metric);
+  return metric;
+}
+
+const downloads = new Map(); // key -> promise, so that nothing is downloaded twice
+function loadIndicator(key) {
+  if (METRIC_BY_KEY.has(key)) return Promise.resolve(METRIC_BY_KEY.get(key));
+  if (!downloads.has(key)) {
+    downloads.set(key, downloadIndicator(INDICATOR_BY_KEY.get(key)).finally(() => downloads.delete(key)));
+  }
+  return downloads.get(key);
+}
+
+// A message over the globe while something downloads
+async function withBanner(text, work) {
+  initBanner.textContent = text;
+  initBanner.style.display = "block";
+  try {
+    return await work;
+  } finally {
+    if (initBanner.textContent === text) initBanner.style.display = "none";
+  }
+}
+
+// Loads an indicator if needed; tells the user and returns null when that fails
+async function loadWithNotice(key) {
+  if (METRIC_BY_KEY.has(key)) return METRIC_BY_KEY.get(key);
+  const entry = INDICATOR_BY_KEY.get(key);
+  try {
+    return await withBanner(`Loading “${entry.name}” from ${PROVIDERS[entry.provider].name}…`, loadIndicator(key));
+  } catch (err) {
+    showToast(`Couldn’t load “${shorten(entry.name, 40)}”: ${err.message}`);
+    return null;
+  }
+}
+
+let lastWanted = null; // when two downloads overlap, the last choice wins
+async function showIndicator(key) {
+  const entry = INDICATOR_BY_KEY.get(key);
+  if (!entry) return false;
+  if (entry.level !== level.id) return setLevel(entry.level, { indicator: key });
+  lastWanted = key;
+  const metric = await loadWithNotice(key);
+  if (!metric || lastWanted !== key || entry.level !== level.id) return false;
+  setMetric(metric);
+  return true;
+}
+
+// ---- Starred indicators: the shortcuts in the bar and the cells of every chart window ----
+//      Kept in this browser, one list for countries and one for regions.
+const MAX_STARRED = 12;
+const STAR_STORE = "orbis.starred";
+const starred = readStarred();
+
+function readStarred() {
+  try {
+    return JSON.parse(localStorage.getItem(STAR_STORE)) || {};
+  } catch (_) {
+    return {}; // private window, or storage switched off
+  }
+}
+
+const originalStars = levelId => INDICATORS.filter(d => d.builtIn && d.level === levelId).map(d => d.key);
+function starredKeys(levelId = level.id) {
+  const own = starred[levelId];
+  return Array.isArray(own) ? own.filter(key => INDICATOR_BY_KEY.has(key)) : originalStars(levelId);
+}
+const starredEntries = () => starredKeys().map(key => INDICATOR_BY_KEY.get(key));
+const isStarred = key => starredKeys(INDICATOR_BY_KEY.get(key).level).includes(key);
+
+// Starred indicators with loaded values, plus the one on screen when it is not starred
+function shownMetrics(current = activeMetric) {
+  const list = starredKeys().filter(key => METRIC_BY_KEY.has(key)).map(key => METRIC_BY_KEY.get(key));
+  return list.includes(current) ? list : [...list, current];
+}
+
+function setStarred(levelId, keys) {
+  if (keys) starred[levelId] = keys;
+  else delete starred[levelId];
+  try {
+    localStorage.setItem(STAR_STORE, JSON.stringify(starred));
+  } catch (_) {
+    // They still apply until the page is closed
+  }
+  if (levelId === level.id) refreshStarred();
+}
+
+function toggleStar(key) {
+  const levelId = INDICATOR_BY_KEY.get(key).level;
+  const keys = starredKeys(levelId);
+  if (keys.includes(key)) {
+    setStarred(levelId, keys.filter(k => k !== key));
+  } else if (keys.length >= MAX_STARRED) {
+    showToast(`Up to ${MAX_STARRED} indicators can be starred: remove one first`);
+  } else {
+    setStarred(levelId, [...keys, key]);
+    if (levelId === level.id) loadStarred();
+  }
+}
+
+function refreshStarred() {
+  renderBar();
+  openWindows.forEach(st => renderPopup(st, false));
+  toolWindows.forEach(st => st.onMetric && st.onMetric());
+}
+
+// Starred catalogue indicators download in the background, one at a time
+async function loadStarred() {
+  const missing = starredKeys().filter(key => !METRIC_BY_KEY.has(key));
+  let loaded = 0;
+  for (const key of missing) {
+    try {
+      await loadIndicator(key);
+      loaded++;
+    } catch (_) {
+      // Its shortcut stays in the bar; choosing it tries again and explains the problem
+    }
+  }
+  if (loaded) refreshStarred();
+}
+
+// ---- The indicator stays on screen when the place changes ----
+// The same quantity for countries and for regions
+const COUNTERPARTS = [
+  ["gdppc", "eu_gdp"], ["gdppc", "eu_gdp_pps"], ["fertility", "eu_fertility"], ["lifeexp", "eu_life"],
+  ["medage", "eu_age"], ["SL.UEM.TOTL.ZS", "eu_unemployment"], ["EN.POP.DNST", "eu_density"], ["GB.XPD.RSDV.GD.ZS", "eu_rd"]
+];
+// Not the same, but the nearest one
+const NEAREST = {
+  gdp: "eu_gdp", u5mr: "eu_life", population: "eu_density",
+  "SE.TER.CUAT.BA.ZS": "eu_degree", "SI.POV.NAHC": "eu_poverty", "ST.INT.ARVL": "eu_tourism",
+  eu_income: "gdppc", eu_degree: "SE.TER.CUAT.BA.ZS", eu_poverty: "SI.POV.NAHC", eu_tourism: "ST.INT.ARVL"
+};
+
+// { key, same } of the indicator to show in another list of places
+function counterpartOf(key, levelId) {
+  if (levelId === "regions" && key === "gdppc") return { key: gdpMeasure === "ppp" ? "eu_gdp_pps" : "eu_gdp", same: true };
+  const pair = COUNTERPARTS.find(p => p.includes(key));
+  if (pair) return { key: pair[levelId === "regions" ? 1 : 0], same: true };
+  if (NEAREST[key]) return { key: NEAREST[key], same: false };
+  const { theme } = INDICATOR_BY_KEY.get(key);
+  const candidates = INDICATORS.filter(d => d.level === levelId && d.builtIn);
+  return { key: (candidates.find(d => d.theme === theme) || candidates[0]).key, same: false };
+}
