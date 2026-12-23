@@ -71,11 +71,7 @@ async function applyView(v) {
     eventsLocal = evLocalBox.checked;
     eventsBtn.classList.toggle("on", eventsGlobal || eventsLocal);
   }
-  if (v.arcs === "0") {
-    arcsEnabled = false;
-    arcsBtn.classList.remove("on");
-    arcsBtn.textContent = "Arcs: Off";
-  }
+  if (v.arcs === "0") setArcs(false);
   if (v.r) {
     const [lon, lat, zoom] = v.r.split(",").map(Number);
     if ([lon, lat, zoom].every(Number.isFinite)) {
@@ -98,6 +94,7 @@ async function applyView(v) {
     }
   }
   if (v.k === "top" || v.k === "bottom") openRankings({ mode: v.k });
+  if (phone.on) showFirstCard();
   redrawGlobe();
 
   // Custom indicator last: it needs a download

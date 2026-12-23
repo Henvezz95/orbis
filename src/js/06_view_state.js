@@ -19,13 +19,23 @@ const LEVELS = {
     sizeKey: "population", sizeMax: 1.45e9,
     bubble: { yKey: "fertility", xKey: "gdppc", xLog: true, yLog: false },
     featured: ["ITA", "KOR", "USA", "CHN", "IND", "JPN", "CHL", "URY", "ARG", "KAZ", "NER", "FRA"],
-    starters: { left: ["ITA"], right: ["KOR"], phone: ["ITA", "KOR"] },
+    starters: { left: ["ITA"], right: ["KOR"] },
     home: { rotate: [-14, -36, 0], zoom: 1 }, maxZoom: 5.2
   }
 };
 let level = LEVELS.countries;
 let activeMetric = level.metrics[0];
 let viewYear = null; // null = each country's latest value
+
+// Phones replace the floating windows with a sheet of charts under the globe (files 32-35).
+// "on" follows the screen size; the rest describes the sheet.
+const phone = {
+  on: false,
+  sheet: "none",     // "none" (no charts), "open" or "peek" (charts put away)
+  visible: 0,        // height of the sheet on screen, in px
+  moving: false,     // being dragged or animated
+  compareWith: null  // window waiting for a place to compare, while the search is open
+};
 
 function makeColorScale(color) {
   const { type, domain, interpolator, t0 } = color;

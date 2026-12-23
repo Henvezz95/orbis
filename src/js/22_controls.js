@@ -81,6 +81,7 @@ function renderLegend() {
   legendSourceEl.textContent = `Source: ${m.sourceText || BUNDLE.meta.sources[m.dataKey] || "—"}`;
   legendCoverageEl.textContent = m.custom || level.isRegions ? coverageText(m.dataKey) : "";
   renderLegendWorld();
+  if (phone.on) renderPhoneBar();
 }
 
 // How complete the data is; "Latest" can mix years when countries report at different times
@@ -109,6 +110,7 @@ function syncTimelineControls() {
   tlRange.value = viewYear === null ? y1 : viewYear;
   legendYearEl.textContent = viewYear === null ? "Latest" : String(viewYear);
   tlLatest.classList.toggle("active", viewYear === null);
+  tlLatest.textContent = phone.on && viewYear !== null ? `${viewYear} ×` : "Latest";
 }
 
 function refreshViews() {
@@ -193,6 +195,7 @@ document.addEventListener("keydown", e => {
   if (e.key === "Escape") {
     closeHelp();
     closePicker();
+    closePhonePanel();
     eventsPanel.classList.remove("open");
     toolsPanel.classList.remove("open");
     exportMenu.classList.remove("open");

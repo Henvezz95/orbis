@@ -9,13 +9,19 @@ const ttVal = document.getElementById("tt-val");
 const ttYear = document.getElementById("tt-year");
 const ttHint = document.getElementById("tt-hint");
 
-let width = stageEl.clientWidth || window.innerWidth;
-let height = stageEl.clientHeight || (window.innerHeight - 80);
-let baseScale = Math.min(width, height) * 0.41;
+// Where the globe goes: the middle of the stage or, on phones, the part above the chart sheet
+function globeFrame() {
+  if (phone.on) return phoneGlobeFrame(phone.visible);
+  const w = stageEl.clientWidth || window.innerWidth;
+  const h = stageEl.clientHeight || (window.innerHeight - 80);
+  return { cx: w / 2, cy: h / 2, scale: Math.min(w, h) * 0.41 };
+}
+
+let baseScale = globeFrame().scale; // globe radius at zoom 1
 
 const projection = d3.geoOrthographic()
   .scale(baseScale)
-  .translate([width / 2, height / 2])
+  .translate([globeFrame().cx, globeFrame().cy])
   .rotate([-14, -36, 0]) // Centered nicely on Europe/Mediterranean at load
   .clipAngle(90);
 
@@ -61,6 +67,14 @@ function redrawGlobe() {
   gratPath.attr("d", pathGen);
   mapPaths().attr("d", pathGen);
   updateArcs();
+}
+
+// Move the globe to its current frame, keeping the zoom level
+function fitGlobe() {
+  const zoom = projection.scale() / baseScale;
+  const frame = globeFrame();
+  baseScale = frame.scale;
+  projection.translate([frame.cx, frame.cy]).scale(baseScale * zoom);
 }
 
 // At most one redraw per frame while dragging or zooming
@@ -190,6 +204,7 @@ svg.node().addEventListener("gestureend", (e) => {
 
 // Smoothly rotate globe to a country's centroid
 function focusCountry(iso3) {
+  if (phone.on && !phoneReadyToFocus(iso3)) return;
   const centroid = countryAnchor.get(iso3);
   if (!centroid || isNaN(centroid[0])) return;
   const target = [-centroid[0], -Math.max(-70, Math.min(70, centroid[1])), 0];
@@ -205,7 +220,16 @@ function focusCountry(iso3) {
 
 let lastHover = null; // keeps the tooltip in sync when the metric/year changes under a still mouse
 
+// A click or tap on a place opens its chart, or adds it to a comparison
+function pickPlace(event, iso3) {
+  if (wasDragged) return;
+  if (phone.on) pickPlaceOnPhone(iso3);
+  else if (event.shiftKey) addToFrontWindow(iso3);
+  else openCountryWindow(iso3);
+}
+
 function showTooltip(event, d) {
+  if (phone.on && event.pointerType !== "mouse") return; // a finger is rotating the globe
   lastHover = { event, d };
   const iso3 = d.properties.iso3;
   const m = activeMetric;

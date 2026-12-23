@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>orbis.exe — Orbis Terrarum · World Indicators Atlas (1960–{{LAST_YEAR}})</title>
   <meta name="description" content="Interactive 3D globe of world indicators since 1960: GDP, fertility, child mortality, life expectancy, HDI, emissions, energy, democracy and ~1,600 more indicators." />
   <meta property="og:type" content="website" />
@@ -11,6 +11,11 @@
   <meta property="og:url" content="{{SITE_URL}}" />
   <meta property="og:image" content="{{SITE_URL}}og-image.png" />
   <meta name="twitter:card" content="summary_large_image" />
+  <meta name="theme-color" content="#eef0ec" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="orbis.exe" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="icon-180.png" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%231f242b'/%3E%3Cg fill='none' stroke='%23fafaf6' stroke-width='2'%3E%3Ccircle cx='16' cy='16' r='10' fill='%23e03c28'/%3E%3Cellipse cx='16' cy='16' rx='4.5' ry='10'/%3E%3Cpath d='M6 16h20'/%3E%3C/g%3E%3C/svg%3E" />
   <script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/topojson-client@3/dist/topojson-client.min.js"></script>
@@ -83,7 +88,29 @@
 
       <div id="popups-layer"></div>
 
-      <div class="legend-card">
+      <!-- Phone layout: filled in by src/js/32-35, hidden on larger screens -->
+      <div class="ph-top" id="ph-top">
+        <button class="ph-pill" id="ph-level" aria-haspopup="dialog"><i class="brand-dot"></i><span id="ph-level-name"></span><i class="ph-caret"></i></button>
+        <button class="ph-pill ph-metric" id="ph-metric" aria-haspopup="dialog"><span id="ph-metric-name"></span><i class="ph-caret"></i></button>
+        <button class="ph-pill ph-icon" id="ph-search" aria-label="Search"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.500 10.500L14 14"/></svg></button>
+        <button class="ph-pill ph-icon" id="ph-menu" aria-label="Menu" aria-haspopup="dialog"><svg viewBox="0 0 16 16" aria-hidden="true" class="dots"><circle cx="3" cy="8" r="1.400"/><circle cx="8" cy="8" r="1.400"/><circle cx="13" cy="8" r="1.400"/></svg></button>
+      </div>
+      <button class="ph-legend" id="ph-legend" aria-label="Colour scale, source and coverage"><span></span><i></i><span></span></button>
+      <div class="ph-hint" id="ph-hint"></div>
+      <div class="ph-strip" id="ph-strip"><button class="ph-add" aria-label="Add a chart">+</button></div>
+      <section class="ph-sheet" id="ph-sheet" aria-label="Charts">
+        <div class="ph-handle" id="ph-handle" role="separator" aria-orientation="horizontal" aria-label="Height of the charts" tabindex="0">
+          <span class="ph-dots" id="ph-dots"></span>
+          <i class="ph-grip"></i>
+          <button class="ph-add" aria-label="Add a chart">+</button>
+        </div>
+        <i class="ph-gap" id="ph-gap"></i>
+      </section>
+      <div class="ph-drop-hint" id="ph-drop-hint" aria-live="polite"></div>
+      <div class="ph-backdrop" id="ph-backdrop"></div>
+      <div class="ph-panel" id="ph-panel" role="dialog"></div>
+
+      <div class="legend-card" id="legend-card">
         <div class="legend-title">
           <span id="legend-title"></span>
           <span id="legend-year" class="legend-year">Latest</span>
@@ -103,7 +130,7 @@
         <div class="legend-world" id="legend-world"></div>
         <div class="legend-coverage" id="legend-coverage"></div>
         <div class="legend-event" id="legend-event"></div>
-        <div class="timeline">
+        <div class="timeline" id="timeline">
           <button id="tl-play" class="tl-btn" title="Play through the years">&#9654;</button>
           <input id="tl-range" type="range" min="1960" max="{{LAST_YEAR}}" step="1" value="{{LAST_YEAR}}" aria-label="Year" />
           <button id="tl-latest" class="tl-btn active" title="Show each country's most recent value">Latest</button>
@@ -135,11 +162,19 @@
   <div class="help-overlay" id="help" role="dialog" aria-label="Keyboard shortcuts">
     <div class="help-win">
       <div class="picker-head">
-        <span>Keyboard &amp; mouse</span>
+        <span>Help</span>
         <button class="popup-close" id="help-close" title="Close">×</button>
       </div>
       <div class="help-body">
-        <table>
+        <table class="help-touch">
+          <tr><td>Globe</td><td>Drag to rotate, pinch to zoom, tap a place for its chart</td></tr>
+          <tr><td>Handle</td><td>Drag it to resize the charts; pull it all the way down to put them away</td></tr>
+          <tr><td>Swipe</td><td>Move between charts from their title area</td></tr>
+          <tr><td>Plot</td><td>Tap or drag a finger across it to read the values</td></tr>
+          <tr><td>Hold</td><td>Hold a chart, then drop it on another to merge them, or between two to move it</td></tr>
+          <tr><td>Sideways</td><td>Turn the phone to see one chart on the whole screen</td></tr>
+        </table>
+        <table class="help-keys">
           <tr><td><kbd>1</kbd>–<kbd>8</kbd></td><td>Switch metric (8 = Custom indicator)</td></tr>
           <tr><td><kbd>&larr;</kbd> <kbd>&rarr;</kbd></td><td>Previous / next year</td></tr>
           <tr><td><kbd>Space</kbd></td><td>Play / pause the timeline</td></tr>

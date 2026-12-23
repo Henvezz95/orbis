@@ -47,6 +47,7 @@ function deltaClass(m, dir) {
 function updatePopupValues(state) {
   const m = state.metric;
   const multi = state.countries.length > 1;
+  state.metricEl.innerHTML = `${m.tab} <i>${m.unitShort}</i>`;
 
   if (multi) {
     state.cmpTabs.forEach((b, key) => {

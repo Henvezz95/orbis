@@ -175,9 +175,19 @@ const toastEl = document.createElement("div");
 toastEl.className = "toast";
 document.body.appendChild(toastEl);
 let toastTimer = null;
-function showToast(text) {
+function showToast(text, action = null) { // action: { label, run }
   toastEl.textContent = text;
+  toastEl.classList.toggle("has-action", !!action);
+  if (action) {
+    const button = document.createElement("button");
+    button.textContent = action.label;
+    button.addEventListener("click", () => {
+      toastEl.classList.remove("show");
+      action.run();
+    });
+    toastEl.append(button);
+  }
   toastEl.classList.add("show");
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => toastEl.classList.remove("show"), 2600);
+  toastTimer = setTimeout(() => toastEl.classList.remove("show"), action ? 6000 : 2600);
 }

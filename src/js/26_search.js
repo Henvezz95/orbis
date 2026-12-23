@@ -96,18 +96,19 @@ document.addEventListener("click", e => {
 });
 
 let flight = null; // destination while the camera is moving
-function flyTo(rotate, scale) {
-  flight = { rotate, scale };
+function flyTo(rotate, zoom) {
+  flight = { rotate, zoom };
   const interpR = d3.interpolate(projection.rotate(), rotate);
-  const interpS = d3.interpolate(projection.scale(), scale);
+  const interpZ = d3.interpolate(projection.scale() / baseScale, zoom);
   d3.transition().duration(550).ease(d3.easeCubicInOut).tween("reset", () => t => {
-    projection.rotate(interpR(t)).scale(interpS(t));
+    projection.rotate(interpR(t)).scale(baseScale * interpZ(t));
     redrawGlobe();
   }).on("end", () => { flight = null; });
 }
-document.getElementById("btn-reset").addEventListener("click", () => flyTo(level.home.rotate, baseScale * level.home.zoom));
+const resetCamera = () => flyTo(level.home.rotate, level.home.zoom);
+document.getElementById("btn-reset").addEventListener("click", resetCamera);
 
-document.getElementById("btn-close-all").addEventListener("click", () => {
+function closeAllWindows() {
   openWindows.forEach(s => {
     const gi = measureGroups.indexOf(s.measureBtns);
     if (gi >= 0) measureGroups.splice(gi, 1);
@@ -118,4 +119,6 @@ document.getElementById("btn-close-all").addEventListener("click", () => {
   cascadeIndex = 0;
   updateCountryFills();
   updateArcs();
-});
+  windowsChanged();
+}
+document.getElementById("btn-close-all").addEventListener("click", closeAllWindows);

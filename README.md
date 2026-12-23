@@ -6,6 +6,7 @@ An interactive 3D globe of world indicators since 1960. **[Open the app](https:/
 
 - GDP, GDP per capita, fertility, child mortality, life expectancy, HDI and median age, plus about 1,500 World Bank indicators and a checked selection of Our World in Data charts (CO₂, energy, democracy, happiness and more)
 - About 300 European regions with 12 Eurostat indicators, each comparable with its country and the EU average
+- On phones: a full-screen globe with a resizable sheet of charts (swipe between them, hold one to merge or move it), full screen and home-screen install
 - Compare up to 8 countries, with 3D arcs linking each one to its chart
 - Gapminder-style bubble chart with trend line and R², and a bar chart race, animated over time
 - Wars, famines and economic crises marked on the charts

@@ -108,8 +108,8 @@ function renderBubble(st) {
   xBtn.disabled = exX.loPos === null;
   yBtn.disabled = exY.loPos === null;
 
-  const boxW = box.clientWidth || 520;
-  const boxH = box.clientHeight || 340;
+  const boxW = (box.clientWidth || 520) / chartUnit();
+  const boxH = (box.clientHeight || 340) / chartUnit();
   const margin = { top: 12, right: 16, bottom: 36, left: 52 };
   const innerW = Math.max(160, boxW - margin.left - margin.right);
   const innerH = Math.max(120, boxH - margin.top - margin.bottom);
@@ -219,21 +219,19 @@ function updateBubbles(st, duration) {
     .attr("fill", d => level.groupColors[d.region])
     .style("cursor", "pointer")
     .on("pointerenter", function (event, d) {
+      if (phone.on) return; // phones pick the bubble nearest to the tap
       d3.select(this).attr("stroke-width", 2.2);
       const [px, py] = d3.pointer(event, st.chartBox);
       const cur = st.lastRows.find(r => r.iso3 === d.iso3) || d;
-      toolHover(st,
-        `<div><b>${countryNames.get(d.iso3) || d.iso3}</b>${level.isRegions ? `, ${level.parentName(d.iso3)}` : ""} · ${bubbleYear(st)}</div>` +
-        `<div class="ht-row">${v.mY.tab}<b>${v.mY.fmt(cur.y)}</b></div>` +
-        `<div class="ht-row">${v.mX.tab}<b>${v.mX.fmt(cur.x)}</b></div>` +
-        `<div class="ht-row">Population<b>${fmtCompact(cur.pop)}</b></div>` +
-        `<div class="ht-event glob">${level.groups[d.region]} · click: chart · shift: compare</div>`, px, py);
+      showBubbleInfo(st, cur, px, py, "click: chart · shift: compare");
     })
     .on("pointerleave", function (event, d) {
+      if (phone.on) return;
       d3.select(this).attr("stroke-width", windowCountryColors().has(d.iso3) ? 2.2 : 0.7);
       toolHover(st, null);
     })
     .on("click", (event, d) => {
+      if (phone.on) return;
       focusCountry(d.iso3);
       if (event.shiftKey) addToFrontWindow(d.iso3);
       else openCountryWindow(d.iso3);
@@ -292,6 +290,16 @@ function updateBubbles(st, duration) {
     dots.enter().append("circle").attr("r", 1.7).merge(dots)
       .attr("cx", p => p[0]).attr("cy", p => p[1]).attr("fill", d.color).attr("opacity", 0.6);
   });
+}
+
+function showBubbleInfo(st, d, x, y, hint) {
+  const v = st.view;
+  toolHover(st,
+    `<div><b>${countryNames.get(d.iso3) || d.iso3}</b>${level.isRegions ? `, ${level.parentName(d.iso3)}` : ""} · ${bubbleYear(st)}</div>` +
+    `<div class="ht-row">${v.mY.tab}<b>${v.mY.fmt(d.y)}</b></div>` +
+    `<div class="ht-row">${v.mX.tab}<b>${v.mX.fmt(d.x)}</b></div>` +
+    `<div class="ht-row">Population<b>${fmtCompact(d.pop)}</b></div>` +
+    `<div class="ht-event glob">${level.groups[d.region]} · ${hint}</div>`, x, y);
 }
 
 // Least-squares fit of y on x. Each country counts once, whatever its population.

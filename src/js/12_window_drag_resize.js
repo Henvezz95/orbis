@@ -47,7 +47,7 @@ function makeDraggable(state) {
   }
 
   handleEl.addEventListener("pointerdown", (e) => {
-    if (e.target.closest("button, input")) return;
+    if (phone.on || e.target.closest("button, input")) return;
     bringToFront(winEl);
     startX = e.clientX;
     startY = e.clientY;

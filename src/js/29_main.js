@@ -29,14 +29,11 @@ recomputeRanks();
 syncTimelineControls();
 updateStatus();
 
-// Something to look at straight away; small screens get one comparison instead of two windows
+// Something to look at straight away; phones start with the globe alone
 function openDefaultWindows() {
-  if (stageEl.clientWidth < 720) {
-    createWindow(level.starters.phone, { x: 8, y: 8 });
-  } else {
-    createWindow(level.starters.left, computePopupPosition("left"));
-    createWindow(level.starters.right, computePopupPosition("right"));
-  }
+  if (phone.on) return;
+  createWindow(level.starters.left, computePopupPosition("left"));
+  createWindow(level.starters.right, computePopupPosition("right"));
 }
 
 loadWorldTopology()
@@ -69,11 +66,7 @@ loadWorldTopology()
         lastHover = null;
         tooltipEl.style.display = "none";
       })
-      .on("click", (event, d) => {
-        if (wasDragged) return;
-        if (event.shiftKey) addToFrontWindow(d.properties.iso3);
-        else openCountryWindow(d.properties.iso3);
-      });
+      .on("click", (event, d) => pickPlace(event, d.properties.iso3));
 
     redrawGlobe();
 
@@ -91,10 +84,9 @@ loadWorldTopology()
 
 // Handle window resize smoothly
 window.addEventListener("resize", () => {
-  width = stageEl.clientWidth || window.innerWidth;
-  height = stageEl.clientHeight || (window.innerHeight - 80);
-  baseScale = Math.min(width, height) * 0.41;
-  projection.translate([width / 2, height / 2]).scale(baseScale);
+  updatePhoneMode();
+  if (phone.on) return;
+  fitGlobe();
   redrawGlobe();
   // Keep chart windows reachable after the stage shrinks
   openWindows.forEach(st => {

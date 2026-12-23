@@ -61,6 +61,9 @@ function withGaps(points) {
   return out;
 }
 
+// Screen pixels per chart unit: phones draw the same chart slightly larger, so its text stays readable
+const chartUnit = () => (phone.on ? 1.12 : 1);
+
 function renderChart(state, animate) {
   const box = state.chartBox;
   const m = state.metric;
@@ -68,6 +71,7 @@ function renderChart(state, animate) {
   box.querySelectorAll("svg, .chart-empty").forEach(n => n.remove());
   const hoverTag = box.querySelector(".chart-hover-tag");
   hoverTag.style.display = "none";
+  clearTimeout(state.hideTimer);
   state.chart = null;
 
   const multi = state.countries.length > 1;
@@ -91,8 +95,9 @@ function renderChart(state, animate) {
     peak: { value: d3.max(seriesList, s => s.entry.peak.value) }
   };
   const world = m.worldLine && !state.countries.includes(level.aggregate) ? store.get(m.dataKey).get(level.aggregate) : null;
-  const boxW = box.clientWidth || 332;
-  const boxH = box.clientHeight || 182;
+  const unit = chartUnit();
+  const boxW = (box.clientWidth || 332) / unit;
+  const boxH = (box.clientHeight || 182) / unit;
   const margin = { top: 14, right: 16, bottom: 24, left: 42 };
   const innerW = Math.max(120, boxW - margin.left - margin.right);
   const innerH = Math.max(80, boxH - margin.top - margin.bottom);
@@ -410,15 +415,19 @@ function renderChart(state, animate) {
     .attr("fill", "transparent")
     .style("cursor", "crosshair")
     .on("pointerenter", () => {
+      clearTimeout(state.hideTimer);
       hoverG.style("display", null);
       hoverTag.style.display = "block";
     })
-    .on("pointerleave", () => {
-      hoverG.style("display", "none");
-      hoverTag.style.display = "none";
-      broadcastHoverYear(state, null);
+    .on("pointerleave", (event) => {
+      // After a touch the reading stays for a moment, once the finger is out of the way
+      state.hideTimer = setTimeout(() => {
+        hoverG.style("display", "none");
+        hoverTag.style.display = "none";
+        broadcastHoverYear(state, null);
+      }, event.pointerType === "touch" ? 2200 : 0);
     })
-    .on("pointermove", (event) => {
+    .on("pointerdown pointermove", (event) => {
       const [mx] = d3.pointer(event);
 
       if (!multi) {
@@ -450,9 +459,9 @@ function renderChart(state, animate) {
             globLines.map(t => `<div class="ht-event glob">&#9632; ${t}</div>`).join("") +
             evLines.map(t => `<div class="ht-event">&#9873; ${t}</div>`).join("");
         }
-        const tagW = hoverTag.offsetWidth || 140;
+        const tagW = (hoverTag.offsetWidth || 140) / unit;
         const desiredLeft = margin.left + cx - tagW / 2;
-        hoverTag.style.left = `${Math.max(margin.left + 2, Math.min(boxW - tagW - 8, desiredLeft))}px`;
+        hoverTag.style.left = `${Math.max(margin.left + 2, Math.min(boxW - tagW - 8, desiredLeft)) * unit}px`;
         return;
       }
 
@@ -488,9 +497,9 @@ function renderChart(state, animate) {
       if (cmpEvents.length > 6) html += `<div class="ht-event">+${cmpEvents.length - 6} more</div>`;
       hoverTag.classList.add("multi");
       hoverTag.innerHTML = html;
-      const tagW = hoverTag.offsetWidth || 110;
+      const tagW = (hoverTag.offsetWidth || 110) / unit;
       const left = cx < innerW / 2 ? margin.left + cx + 12 : margin.left + cx - tagW - 12;
-      hoverTag.style.left = `${Math.max(2, Math.min(boxW - tagW - 2, left))}px`;
+      hoverTag.style.left = `${Math.max(2, Math.min(boxW - tagW - 2, left)) * unit}px`;
     });
 
   state.chart = { setMarker, showSync };

@@ -57,8 +57,8 @@ function renderRank(st) {
   const m = activeMetric;
   st.nameEl.textContent = `Rankings · ${m.tab}`;
   st.el.querySelector(".rk-metric").textContent = m.unitShort;
-  const boxW = box.clientWidth || 380;
-  const boxH = box.clientHeight || 360;
+  const boxW = (box.clientWidth || 380) / chartUnit();
+  const boxH = (box.clientHeight || 360) / chartUnit();
   const margin = { top: 4, right: 58, bottom: 4, left: 138 };
   const innerW = Math.max(80, boxW - margin.left - margin.right);
   const innerH = Math.max(80, boxH - margin.top - margin.bottom);

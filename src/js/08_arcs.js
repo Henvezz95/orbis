@@ -64,7 +64,7 @@ function slerp(a, b, t, omega) {
   return [a[0] * w1 + b[0] * w2, a[1] * w1 + b[1] * w2, a[2] * w1 + b[2] * w2];
 }
 
-function computeArc(lonlat, anchor, edgeDir, rotate, cx, cy, R) {
+function computeArc(lonlat, anchor, edge, rotate, cx, cy, R) {
   let p = viewVector(lonlat, rotate);
   const ax = (anchor[0] - cx) / R;
   const ay = (anchor[1] - cy) / R;
@@ -121,7 +121,7 @@ function computeArc(lonlat, anchor, edgeDir, rotate, cx, cy, R) {
     return d;
   }
 
-  // Tail: continue the arc's direction, then enter the window edge horizontally
+  // Tail: continue the arc's direction, then enter the window at a right angle to its edge
   const E = pts[N];
   const Pm = pts[N - 3];
   let tx = E.x - Pm.x;
@@ -137,7 +137,7 @@ function computeArc(lonlat, anchor, edgeDir, rotate, cx, cy, R) {
   const dist = Math.hypot(anchor[0] - E.x, anchor[1] - E.y);
   const k = Math.max(Math.min(24, dist * 0.6), dist * 0.42);
   const tail = `C${(E.x + tx * k).toFixed(1)},${(E.y + ty * k).toFixed(1)} ` +
-    `${(anchor[0] + edgeDir * k).toFixed(1)},${anchor[1].toFixed(1)} ` +
+    `${(anchor[0] + edge[0] * k).toFixed(1)},${(anchor[1] + edge[1] * k).toFixed(1)} ` +
     `${anchor[0].toFixed(1)},${anchor[1].toFixed(1)}`;
 
   return {
@@ -162,7 +162,8 @@ function updateArcs() {
 
   // Read phase: window / row geometry
   const jobs = [];
-  openWindows.forEach(state => {
+  if (phone.on) jobs.push(...sheetArcJobs(sr));
+  else openWindows.forEach(state => {
     const wr = state.el.getBoundingClientRect();
     const winCx = wr.left + wr.width / 2 - sr.left;
     const useLeftEdge = winCx > cx; // window right of the globe -> connect to its left edge
@@ -181,14 +182,14 @@ function updateArcs() {
         ll,
         color: seriesColor(state, iso3),
         anchor: [edgeX, rr.top + rr.height / 2 - sr.top],
-        edgeDir: useLeftEdge ? -1 : 1,
+        edge: [useLeftEdge ? -1 : 1, 0],
         dim: !!state.highlight && state.highlight !== iso3,
         order: z * 2 + (state.highlight === iso3 ? 1 : 0)
       });
     });
   });
   jobs.sort((a, b) => a.order - b.order);
-  jobs.forEach(j => Object.assign(j, computeArc(j.ll, j.anchor, j.edgeDir, rotate, cx, cy, R)));
+  jobs.forEach(j => Object.assign(j, computeArc(j.ll, j.anchor, j.edge, rotate, cx, cy, R)));
 
   // Write phase
   const sel = arcsSvg.selectAll("g.arc").data(jobs, d => d.key);
@@ -214,9 +215,10 @@ function updateArcs() {
     .attr("fill", d => d.color);
 }
 
-arcsBtn.addEventListener("click", () => {
-  arcsEnabled = !arcsEnabled;
+function setArcs(on) {
+  arcsEnabled = on;
   arcsBtn.classList.toggle("on", arcsEnabled);
   arcsBtn.textContent = arcsEnabled ? "Arcs: On" : "Arcs: Off";
   updateArcs();
-});
+}
+arcsBtn.addEventListener("click", () => setArcs(!arcsEnabled));

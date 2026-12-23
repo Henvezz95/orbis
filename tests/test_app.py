@@ -58,7 +58,7 @@ def browser():
 def open_app(browser, page_url):
     errors, contexts = [], []
 
-    def _open(view="", **context_options):
+    def _open(view="", charts=True, **context_options):
         context = browser.new_context(**{"viewport": {"width": 1440, "height": 900}, **context_options})
         contexts.append(context)
         page = context.new_page()
@@ -67,7 +67,8 @@ def open_app(browser, page_url):
         page.route("**/ourworldindata.org/**", fake_owid)
         page.goto(page_url + view)
         page.wait_for_selector("path.country-path", state="attached")
-        page.wait_for_selector(f"{WINDOWS} svg")
+        if charts:
+            page.wait_for_selector(f"{WINDOWS} .popup-chart-box svg")
         return page
 
     yield _open
@@ -102,7 +103,7 @@ def test_view_is_restored_from_link(open_app):
     assert page.inner_text("#legend-title") == "Human Development Index"
     assert page.inner_text("#legend-year") == "2005"
     assert page.locator(".cmp-row:not(.cmp-head)").count() == 3
-    page.wait_for_selector(".tool-bubble circle")
+    page.wait_for_selector(".tool-bubble .popup-chart-box circle")
     page.wait_for_selector(".tool-rank g.rk")
 
 
@@ -114,11 +115,139 @@ def test_events_can_be_toggled(open_app):
     assert page.locator(".series-flag").count() == 0
 
 
-def test_phone_layout(open_app):
-    page = open_app(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
-    assert page.locator(f"{WINDOWS} .popup-name").all_inner_texts() == ["Italy · South Korea"]
-    for box in (b.bounding_box() for b in page.locator(".top-bar .btn").all()):
-        assert box["x"] >= 0 and box["x"] + box["width"] <= 390
+PHONE = {"viewport": {"width": 390, "height": 700}, "is_mobile": True, "has_touch": True}
+
+
+class Finger:
+    """Touch events through the browser itself, so that it may also scroll or cancel them."""
+
+    def __init__(self, page):
+        self.page, self.cdp = page, page.context.new_cdp_session(page)
+
+    def _send(self, kind, *points):
+        self.cdp.send("Input.dispatchTouchEvent", {"type": kind, "touchPoints": [{"x": x, "y": y} for x, y in points]})
+
+    def down(self, x, y):
+        self.x, self.y = x, y
+        self._send("touchStart", (x, y))
+
+    def move(self, x, y, steps=10):
+        for i in range(1, steps + 1):
+            self._send("touchMove", (self.x + (x - self.x) * i / steps, self.y + (y - self.y) * i / steps))
+            self.page.wait_for_timeout(16)
+        self.x, self.y = x, y
+
+    def up(self):
+        self._send("touchEnd")
+
+
+def middle(page, selector):
+    box = page.locator(selector).first.bounding_box()
+    return box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+
+
+def card_order(page):
+    return page.locator(f"{WINDOWS} .popup-name").evaluate_all("els => els.map(e => e.textContent)")
+
+
+def sheet_height(page):
+    page.wait_for_selector(".stage:not(.sheet-moving)")
+    return 700 - page.locator("#ph-sheet").bounding_box()["y"]
+
+
+def test_phone_starts_with_the_globe_and_opens_the_sheet(open_app):
+    page = open_app(charts=False, **PHONE)
+    assert not page.is_visible(".top-bar") and not page.is_visible("#ph-sheet")
+    globe = page.locator(".globe-group path").first.bounding_box()
+    assert globe["width"] > 340
+    page.tap("#ph-search")
+    page.fill(".ph-search-input", "ital")
+    page.tap(".ph-search-list .ph-row")
+    page.wait_for_selector(f"{WINDOWS} .series-line")
+    assert 300 < sheet_height(page) < 450
+    assert page.locator(".popup-chart-box").bounding_box()["height"] > 230
+    page.tap(".popup-add")
+    page.tap(".ph-chip:text('France')")
+    page.wait_for_function("document.querySelectorAll('.series-line').length === 2")
+    page.tap(f"{WINDOWS} .popup-close")
+    page.wait_for_selector("#ph-sheet", state="hidden")
+
+
+def test_phone_fits_small_screens(open_app):
+    page = open_app("#m=u5mr&w=ITA,KOR;FRA&b=fertility,gdppc,1,0&k=top",
+                    **{**PHONE, "viewport": {"width": 360, "height": 560}})
+    page.wait_for_selector(".stage:not(.sheet-moving)")
+    for button in ("#ph-metric", "#ph-level", "#ph-menu", ".ph-handle .ph-add"):
+        page.tap(button)
+        page.wait_for_timeout(250)
+        for selector in (".ph-top > *", ".ph-strip", ".ph-panel", ".ph-panel *"):
+            for box in (b.bounding_box() for b in page.locator(selector).all() if b.is_visible()):
+                assert box["x"] >= 0 and box["x"] + box["width"] <= 360, (button, selector)
+        page.touchscreen.tap(180, 555)
+        page.wait_for_timeout(250)
+
+
+def test_phone_sheet_follows_the_handle(open_app):
+    page = open_app("#m=gdp&w=ITA", **PHONE)
+    finger = Finger(page)
+    start = sheet_height(page)
+    x, y = middle(page, "#ph-handle")
+    finger.down(x, y)
+    finger.move(x, y - 120)
+    finger.up()
+    page.wait_for_timeout(300)
+    assert abs(sheet_height(page) - start - 120) < 6
+    x, y = middle(page, "#ph-handle")
+    finger.down(x, y)
+    finger.move(x, 690, steps=25)
+    finger.up()
+    page.wait_for_timeout(400)
+    assert sheet_height(page) == 40 and page.inner_text("#ph-dots") == "1 chart"
+    page.touchscreen.tap(*middle(page, "#ph-handle"))
+    page.wait_for_timeout(500)
+    assert abs(sheet_height(page) - start - 120) < 6
+
+
+def test_phone_hold_to_move_merge_and_undo(open_app):
+    page = open_app("#m=gdp&w=ITA;FRA;DEU", **PHONE)
+    finger = Finger(page)
+    sheet_height(page)
+
+    def hold_first_and_drop(target, offset):
+        finger.down(*middle(page, f"{WINDOWS} .popup-title"))
+        page.wait_for_timeout(750)
+        x, y = page.evaluate("""([i, dx]) => {
+            const r = [...document.querySelectorAll('.popup-win:not(.lifted)')][i].getBoundingClientRect();
+            return [r.left + r.width / 2 + dx * r.width, r.top + r.height / 2];
+        }""", [target, offset])
+        finger.move(x, y)
+        page.wait_for_timeout(100)
+        finger.up()
+        page.wait_for_selector(".stage:not(.lifting)")
+        page.wait_for_timeout(100)
+
+    hold_first_and_drop(0, 0.5)  # just right of France
+    assert card_order(page) == ["France", "Italy", "Germany"]
+    page.evaluate("document.querySelector('#popups-layer').scrollTo({ left: 0, behavior: 'instant' })")
+    page.wait_for_timeout(200)
+    hold_first_and_drop(0, 0)  # onto Italy
+    assert card_order(page) == ["Italy · France", "Germany"]
+    page.tap(".toast button")
+    page.wait_for_timeout(300)
+    assert card_order(page) == ["France", "Italy", "Germany"]
+
+
+def test_turning_the_phone_shows_only_the_chart(open_app):
+    page = open_app("#m=gdp&w=ITA", **PHONE)
+    sheet_height(page)
+    page.set_viewport_size({"width": 740, "height": 350})
+    page.wait_for_selector(".stage.sideways:not(.sheet-moving)")
+    page.wait_for_timeout(200)
+    assert page.locator(".popup-chart-box").bounding_box()["height"] > 270
+    page.set_viewport_size({"width": 1280, "height": 800})  # and the desktop layout comes back
+    page.wait_for_selector(".top-bar")
+    assert page.locator(".stage > #popups-layer").count() == 1
+    assert page.locator(".legend-card .timeline").count() == 1
 
 
 def test_owid_indicator_from_picker(open_app):
@@ -171,7 +300,7 @@ def test_regions_level(open_app):
 
 def test_regions_are_restored_from_link(open_app):
     page = open_app("#m=eu_life&y=2010&w=ITH5,ITA&b=eu_unemployment,eu_gdp_pps,1,0,1&k=top")
-    page.wait_for_selector(".tool-bubble circle")
+    page.wait_for_selector(".tool-bubble .popup-chart-box circle")
     page.wait_for_selector(".tool-rank g.rk")
     assert page.inner_text("#legend-title") == "Life expectancy"
     assert page.inner_text("#legend-year") == "2010"

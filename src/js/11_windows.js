@@ -28,6 +28,12 @@ function bringToFront(winEl) {
   winEl.style.zIndex = topZ;
 }
 
+// Bring a window to the user's attention: on top, or on phones into view in the sheet
+function showWindow(winEl) {
+  bringToFront(winEl);
+  if (phone.on) revealCard(winEl);
+}
+
 function frontWindow() {
   let best = null;
   openWindows.forEach(st => {

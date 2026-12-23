@@ -4,6 +4,10 @@ function setPopupMetric(state, m, animate) {
 }
 
 function flashFooter(state, msg) {
+  if (phone.on) {
+    showToast(msg);
+    return;
+  }
   state.footLeftEl.textContent = msg;
   state.footLeftEl.classList.add("flash");
   clearTimeout(state.flashTimer);
@@ -44,6 +48,7 @@ function closeWindow(state) {
   if (gi >= 0) measureGroups.splice(gi, 1);
   state.el.remove();
   openWindows.delete(state.id);
+  windowsChanged();
   updateCountryFills();
   scheduleArcs();
 }
@@ -56,7 +61,7 @@ function mergeWindows(source, target) {
   });
   const skipped = source.countries.filter(c => !target.countries.includes(c)).length;
   closeWindow(source);
-  bringToFront(target.el);
+  showWindow(target.el);
   if (added) renderPopup(target, true);
   updateCountryFills();
   if (skipped) flashFooter(target, `Max ${MAX_COMPARE} ${level.many} — ${skipped} not added`);
@@ -69,7 +74,7 @@ function addToFrontWindow(iso3) {
     openCountryWindow(iso3);
     return;
   }
-  bringToFront(st.el);
+  showWindow(st.el);
   addCountryToWindow(st, iso3);
 }
 
@@ -115,6 +120,10 @@ function setupAddBar(state) {
   }
 
   addBtn.addEventListener("click", () => {
+    if (phone.on) {
+      openPhoneSearch(state);
+      return;
+    }
     if (state.el.classList.contains("adding")) {
       close();
     } else {

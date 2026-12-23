@@ -53,11 +53,7 @@ function drawRegionMap(map) {
   features.forEach(f => countryAnchor.set(f.id, mainLandmassCentroid(f)));
   interactive(regionsG.selectAll("path").data(features).enter().append("path")
     .attr("class", "country-path region-path region-map"))
-    .on("click", (event, d) => {
-      if (wasDragged) return;
-      if (event.shiftKey) addToFrontWindow(d.id);
-      else openCountryWindow(d.id);
-    });
+    .on("click", (event, d) => pickPlace(event, d.id));
 
   // National borders stand out from the borders between regions
   bordersG.append("path").attr("class", "national-border region-map")
@@ -104,7 +100,7 @@ function buildRegionLevel(file) {
     sizeKey: "eu_population", sizeMax: 1.6e7,
     bubble: { yKey: "eu_unemployment", xKey: "eu_gdp_pps", xLog: true, yLog: false },
     featured: ["ITH5", "ITC4", "ITG1", "FR10", "DE21", "ES30", "ES51", "PL91", "AT13", "EL42", "SE11", "TR10"],
-    starters: { left: ["ITH5"], right: ["ITC4", "ITG1", "ITA"], phone: ["ITC4", "ITG1", "ITA"] },
+    starters: { left: ["ITH5"], right: ["ITC4", "ITG1", "ITA"] },
     home: { rotate: [-12, -51, 0], zoom: 3 }, maxZoom: 30
   };
 }
@@ -117,7 +113,7 @@ function leaveLevel() {
   levelViews.set(level.id, {
     metric: activeMetric,
     year: viewYear,
-    ...(flight || { rotate: projection.rotate(), scale: projection.scale() }),
+    ...(flight || { rotate: projection.rotate(), zoom: projection.scale() / baseScale }),
     windows: Array.from(openWindows.values()),
     tools: Array.from(toolWindows.values())
   });
@@ -157,12 +153,13 @@ function enterLevel(id, restoring) {
   buildFeatured();
   viewYear = view ? view.year : null;
   setMetric(view ? view.metric : level.metrics[0]);
+  windowsChanged();
   redrawGlobe();
   if (restoring) return;
   if (view) {
-    flyTo(view.rotate, view.scale);
+    flyTo(view.rotate, view.zoom);
   } else {
-    flyTo(level.home.rotate, baseScale * level.home.zoom);
+    resetCamera();
     openDefaultWindows();
   }
 }

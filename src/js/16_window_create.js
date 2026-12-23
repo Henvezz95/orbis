@@ -1,3 +1,5 @@
+const OPTIONS_ICON = `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 5h7M13 5h1M2 11h1M7 11h7"/><circle cx="11" cy="5" r="2"/><circle cx="5" cy="11" r="2"/></svg>`;
+
 function createWindow(countries, pos) {
   const id = ++windowUid;
   const winEl = document.createElement("div");
@@ -11,10 +13,12 @@ function createWindow(countries, pos) {
       <div class="popup-title">
         <span class="popup-iso"></span>
         <span class="popup-name"></span>
+        <span class="popup-metric"></span>
       </div>
       <div class="popup-actions">
         <button class="popup-dl" title="Download as PNG image or CSV data">&#10515;</button>
         <button class="popup-add" title="Add a ${level.one} to compare (or Shift+click it on the globe)">+</button>
+        <button class="popup-opts" title="Chart options" aria-label="Chart options">${OPTIONS_ICON}</button>
         <button class="popup-close" title="Close">×</button>
       </div>
     </div>
@@ -70,6 +74,7 @@ function createWindow(countries, pos) {
     headerEl: winEl.querySelector(".popup-header"),
     isoEl: winEl.querySelector(".popup-iso"),
     nameEl: winEl.querySelector(".popup-name"),
+    metricEl: winEl.querySelector(".popup-metric"),
     cmpListEl: winEl.querySelector(".cmp-list"),
     chartBox: winEl.querySelector(".popup-chart-box"),
     bigEl: winEl.querySelector(".stat-big"),
@@ -122,7 +127,10 @@ function createWindow(countries, pos) {
   setupAddBar(state);
   winEl.querySelector(".popup-close").addEventListener("click", () => closeWindow(state));
   winEl.querySelector(".popup-dl").addEventListener("click", (e) => openExportMenu(state, e.currentTarget));
+  winEl.querySelector(".popup-opts").addEventListener("click", () => openChartOptions(state));
   updateCountryFills();
+  windowsChanged();
+  if (phone.on) revealCard(winEl);
 
   // Render on next frame so clientWidth/Height are measured
   requestAnimationFrame(() => renderPopup(state, true));
@@ -133,7 +141,7 @@ function openCountryWindow(iso3, preferredSide = null) {
   if (!hasAnyData(iso3)) return;
   const existing = findSingleWindow(iso3);
   if (existing) {
-    bringToFront(existing.el);
+    showWindow(existing.el);
     return;
   }
   createWindow([iso3], computePopupPosition(preferredSide));

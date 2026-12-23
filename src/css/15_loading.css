@@ -1,0 +1,19 @@
+/* Loading overlay (only while topology loads, <1s) */
+#init-banner {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  background: var(--win-bg);
+  border: 2px solid var(--border);
+  box-shadow: 6px 6px 0 rgba(31, 36, 43, 0.35);
+  padding: 16px 22px;
+  z-index: 1500;
+  font-size: 12px;
+  text-align: center;
+  display: none;
+}
+
+@media (max-width: 1250px) {
+  .brand-sub { display: none; }
+}

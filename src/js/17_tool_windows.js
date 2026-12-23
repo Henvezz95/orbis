@@ -41,6 +41,7 @@ function createToolWindow(kind, { badge, width, chartH, controlsHTML, legendHTML
       </div>
       <div class="popup-actions">
         <button class="popup-dl" title="Download as PNG image or CSV data">&#10515;</button>
+        <button class="popup-opts" title="Chart options" aria-label="Chart options">${OPTIONS_ICON}</button>
         <button class="popup-close" title="Close">×</button>
       </div>
     </div>
@@ -73,6 +74,9 @@ function createToolWindow(kind, { badge, width, chartH, controlsHTML, legendHTML
   makeResizable(st);
   winEl.querySelector(".popup-close").addEventListener("click", () => closeToolWindow(st));
   winEl.querySelector(".popup-dl").addEventListener("click", (e) => openExportMenu(st, e.currentTarget));
+  winEl.querySelector(".popup-opts").addEventListener("click", () => openChartOptions(st));
+  windowsChanged();
+  if (phone.on) revealCard(winEl);
   return st;
 }
 
@@ -81,6 +85,7 @@ function closeToolWindow(st) {
   if (gi >= 0) measureGroups.splice(gi, 1);
   st.el.remove();
   toolWindows.delete(st.id);
+  windowsChanged();
 }
 
 function centredPos(width, height) {
@@ -118,7 +123,9 @@ function toolHover(st, html, x, y) {
   const boxW = st.chartBox.clientWidth;
   const tagW = tag.offsetWidth || 140;
   tag.style.left = `${Math.max(4, Math.min(boxW - tagW - 4, x + 14))}px`;
-  tag.style.top = `${Math.max(4, y - 10)}px`;
+  // On phones above the finger, or below it when there is no room
+  const above = y - tag.offsetHeight - 14;
+  tag.style.top = `${phone.on ? (above >= 0 ? above : y + 16) : Math.max(4, y - 10)}px`;
 }
 
 // ---- shared helpers for value lookups and robust axis extents ----
