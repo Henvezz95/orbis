@@ -8,12 +8,8 @@ import csv
 import json
 import math
 from collections import defaultdict
-from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
-RAW, DATA = ROOT / "raw", ROOT / "data"
-YEAR_MIN, YEAR_MAX = 1960, 2025
-OWID_CODE_FIX = {"OWID_KOS": "XKX", "OWID_WRL": "WLD"}
+from common import DATA, OWID_CODE_FIX, RAW, YEAR_MAX, YEAR_MIN, clean_citation
 
 NAME_CLEANUP = {
     "Hong Kong SAR, China": "Hong Kong", "Macao SAR, China": "Macao",
@@ -33,9 +29,9 @@ REGION_SHORT = {
     "Middle East, North Africa, Afghanistan & Pakistan": "Middle East, N. Africa, Afg. & Pak.",
 }
 
-# Shown in the app as data credits; update the report years after a refresh
+# Shown in the app as data credits; {chart-name} becomes that chart's current citation
 SOURCES = {
-    "fertility": "World Bank WDI SP.DYN.TFRT.IN (UN WPP); Taiwan: UN WPP 2024 via OWID",
+    "fertility": "World Bank WDI SP.DYN.TFRT.IN (UN WPP); Taiwan: UN WPP via OWID",
     "population": "World Bank WDI SP.POP.TOTL; Taiwan: UN WPP via OWID",
     "gdp": "World Bank WDI NY.GDP.MKTP.CD (current US$)",
     "gdp_real": "World Bank WDI NY.GDP.MKTP.KD (constant 2015 US$)",
@@ -43,10 +39,10 @@ SOURCES = {
     "gdppc": "World Bank WDI NY.GDP.PCAP.KD (constant 2015 US$)",
     "gdppc_nom": "World Bank WDI NY.GDP.PCAP.CD (current US$)",
     "gdppc_ppp": "World Bank WDI NY.GDP.PCAP.PP.KD (PPP, constant 2021 int'l $)",
-    "u5mr": "UN IGME (2025) via Our World in Data",
+    "u5mr": "{child-mortality} via Our World in Data",
     "lifeexp": "World Bank WDI SP.DYN.LE00.IN; Taiwan: UN WPP via OWID",
-    "hdi": "UNDP Human Development Report 2026 via Our World in Data",
-    "medage": "UN World Population Prospects 2024 via Our World in Data",
+    "hdi": "{human-development-index} via Our World in Data",
+    "medage": "{median-age} via Our World in Data",
 }
 
 
@@ -157,6 +153,15 @@ def load_catalogue() -> dict:
     return {"topics": topics, "list": sorted(rows, key=lambda r: r[1].lower())}
 
 
+def credits() -> dict:
+    def citation(chart):
+        meta = json.loads((RAW / f"owid_{chart}.json").read_text(encoding="utf-8"))
+        return clean_citation(next(iter(meta["columns"].values()))["citationShort"])
+
+    charts = {c: citation(c) for c in ("child-mortality", "human-development-index", "median-age")}
+    return {key: text.format(**charts) for key, text in SOURCES.items()}
+
+
 def main() -> None:
     wb_countries = [c for c in read_wb("countries") if c["region"]["id"] != "NA"]
     names = load_names(wb_countries)
@@ -170,7 +175,7 @@ def main() -> None:
     bundle = {
         "regions": [REGION_SHORT.get(r, r) for r in REGIONS],
         "wdi": load_catalogue(),
-        "meta": {"built": (RAW / "fetched_on.txt").read_text().strip(), "sources": SOURCES},
+        "meta": {"built": (RAW / "fetched_on.txt").read_text().strip(), "sources": credits()},
         "names": {iso3: names[iso3] for iso3 in used},
         "regionOf": {iso3: region_of[iso3] for iso3 in used if iso3 in region_of},
         "metrics": metrics,

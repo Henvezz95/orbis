@@ -11,11 +11,11 @@ function updateStatus() {
   const st = liveState.get(m.dataKey);
   statusLed.classList.toggle("live", st === "live");
   statusLed.classList.toggle("pending", st === "pending");
-  if (st === "live") statusText.textContent = "Live World Bank API";
+  if (st === "live") statusText.textContent = m.liveLabel || "Live World Bank API";
   else if (st === "pending") statusText.textContent = "Syncing World Bank…";
   else statusText.textContent = `Snapshot ${BUNDLE.meta.built}`;
   statusEl.title = `${m.label}: ${m.sourceText || BUNDLE.meta.sources[m.dataKey] || ""}` +
-    (m.wbCode ? "\nEmbedded snapshot loads instantly; the World Bank API is queried in the background." : "\nEmbedded snapshot (no live API for this indicator).");
+    (st === "live" ? "" : m.wbCode ? "\nEmbedded snapshot loads instantly; the World Bank API is queried in the background." : "\nEmbedded snapshot (no live API for this indicator).");
 }
 
 async function syncMetricLive(m) {
@@ -27,7 +27,7 @@ async function syncMetricLive(m) {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), 12000);
   try {
-    const url = `https://api.worldbank.org/v2/country/all/indicator/${wbCode}?format=json&per_page=20000&date=1960:2025`;
+    const url = `https://api.worldbank.org/v2/country/all/indicator/${wbCode}?format=json&per_page=20000&date=${FIRST_DATA_YEAR}:${LAST_DATA_YEAR}`;
     const resp = await fetch(url, { signal: controller.signal });
     if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
     const json = await resp.json();

@@ -4,9 +4,9 @@ An interactive 3D globe of world indicators since 1960. **[Open the app](https:/
 
 ![orbis.exe](site/og-image.png)
 
-- GDP, GDP per capita, fertility, child mortality, life expectancy, HDI and median age, plus any of about 1,500 World Bank indicators
+- GDP, GDP per capita, fertility, child mortality, life expectancy, HDI and median age, plus about 1,500 World Bank indicators and a checked selection of Our World in Data charts (CO₂, energy, democracy, happiness and more)
 - Compare up to 8 countries, with 3D arcs linking each one to its chart
-- Gapminder-style bubble chart and bar chart race, animated over time
+- Gapminder-style bubble chart with trend line and R², and a bar chart race, animated over time
 - Wars, famines and economic crises marked on the charts
 - PNG and CSV export, and links that restore the exact view
 
@@ -29,7 +29,8 @@ and the map geometry from a CDN. Every push to `main` is tested and deployed to 
 | `src/css/`, `src/js/` | Styles and code by feature, joined in file-name order |
 | `data/events.json` | Wars, crises and other events (edit by hand) |
 | `data/countries.json` | Map ids, country codes and display names (edit by hand) |
-| `data/indicators.json` | Data snapshot (generated) |
+| `data/owid_charts.json` | Our World in Data charts offered in the picker (edit by hand) |
+| `data/indicators.json`, `data/owid_catalogue.json` | Data snapshot and chart details (generated) |
 | `scripts/` | Build, download and data preparation |
 
 The JS files share one scope, so there are no imports. To add a built-in metric, add its
@@ -46,9 +47,13 @@ pytest
 
 ### Refreshing the data
 
+The `Refresh data` workflow does this on the 3rd of every month. It publishes only if the
+new data is consistent with the old and all tests pass. To run it by hand:
+
 ```sh
 python scripts/fetch_data.py      # downloads to raw/, takes a few minutes
 python scripts/prepare_data.py    # rewrites data/indicators.json
+python scripts/prepare_owid.py    # checks every chart, rewrites data/owid_catalogue.json
 ```
 
 ## Data and credits

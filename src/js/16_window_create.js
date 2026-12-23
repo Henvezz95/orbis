@@ -39,7 +39,7 @@ function createWindow(countries, pos) {
     <div class="custom-bar">
       <span class="measure-label">INDICATOR</span>
       <span class="cb-name"></span>
-      <button class="custom-change" title="Choose another World Bank indicator">Change&hellip;</button>
+      <button class="custom-change" title="Choose another indicator">Change&hellip;</button>
     </div>
     <div class="popup-chart-box">
       <div class="chart-hover-tag"></div>

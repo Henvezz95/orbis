@@ -1,0 +1,44 @@
+name: Refresh data
+
+on:
+  schedule:
+    - cron: "23 4 3 * *" # 3rd of each month, 04:23 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency: refresh-data
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: pip install -r requirements-dev.txt
+      - run: playwright install --with-deps chromium
+      - run: cp data/indicators.json "$RUNNER_TEMP/previous.json"
+      - run: python scripts/fetch_data.py
+      - run: python scripts/prepare_data.py
+      - run: python scripts/check_refresh.py "$RUNNER_TEMP/previous.json"
+      - run: python scripts/prepare_owid.py
+      - run: pytest
+      - name: Commit and deploy
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/indicators.json data/owid_catalogue.json
+          if git diff --cached --quiet; then
+            echo "No changes in the data"
+            exit 0
+          fi
+          git commit -m "Refresh data ($(cat raw/fetched_on.txt))"
+          git push
+          # A push made with the workflow token does not start other workflows
+          gh workflow run deploy.yml --ref main

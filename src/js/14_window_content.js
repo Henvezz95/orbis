@@ -12,15 +12,21 @@ function footerParts(m, entry) {
   const l = entry.latest;
   let right;
   let dir;
-  if (m.color.type === "log") {
+  // A percentage change needs two positive values; otherwise show the difference
+  if (m.color.type === "log" && f.value > 0 && l.value > 0) {
     const ratio = l.value / f.value;
     right = ratio >= 10
       ? `×${ratio.toFixed(ratio >= 100 ? 0 : 1)}`
       : `${ratio >= 1 ? "+" : ""}${((ratio - 1) * 100).toFixed(1)}%`;
     dir = ratio > 1 ? 1 : ratio < 1 ? -1 : 0;
-  } else {
+  } else if (m.color.type === "log") {
     const d = l.value - f.value;
-    right = `${d >= 0 ? "+" : ""}${d.toFixed(m.deltaDigits ?? 2)}${m.deltaUnit || ""}`;
+    right = `${d >= 0 ? "+" : "−"}${m.fmtShort(Math.abs(d))}`;
+    dir = d > 0 ? 1 : d < 0 ? -1 : 0;
+  } else {
+    const digits = m.deltaDigits ?? 2;
+    const d = +(l.value - f.value).toFixed(digits) || 0; // "|| 0" also turns -0 into 0
+    right = `${d >= 0 ? "+" : ""}${Math.abs(d) >= 1e4 ? fmtCompact(d) : d.toFixed(digits)}${m.deltaUnit || ""}`;
     dir = d > 0 ? 1 : d < 0 ? -1 : 0;
   }
   return {

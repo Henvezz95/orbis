@@ -14,6 +14,15 @@ from build import build  # noqa: E402
 WINDOWS = ".popup-win:not(.tool-win)"
 
 
+def fake_owid(route):
+    """A tiny chart: blank and future values must be ignored, zeros kept."""
+    column = "emissions_total_per_capita"
+    rows = [f"entity,code,year,{column}"]
+    for i, code in enumerate(["ITA", "KOR", "FRA", "DEU", "ESP", "USA", "CHN", "OWID_KOS", "OWID_WRL"], start=1):
+        rows += [f"x,{code},1990,{i}", f"x,{code},2000,", f"x,{code},2010,0", f"x,{code},2020,{i * 2}", f"x,{code},2099,999"]
+    route.fulfill(body="\n".join(rows), content_type="text/csv", headers={"Access-Control-Allow-Origin": "*"})
+
+
 @pytest.fixture(scope="session")
 def page_url():
     return build().as_uri()
@@ -42,6 +51,7 @@ def open_app(browser, page_url):
         page = context.new_page()
         page.on("pageerror", lambda e: errors.append(str(e)))
         page.route("**/api.worldbank.org/**", lambda route: route.abort())
+        page.route("**/ourworldindata.org/**", fake_owid)
         page.goto(page_url + view)
         page.wait_for_selector("path.country-path", state="attached")
         page.wait_for_selector(f"{WINDOWS} svg")
@@ -96,3 +106,33 @@ def test_phone_layout(open_app):
     assert page.locator(f"{WINDOWS} .popup-name").all_inner_texts() == ["Italy · South Korea"]
     for box in (b.bounding_box() for b in page.locator(".top-bar .btn").all()):
         assert box["x"] >= 0 and box["x"] + box["width"] <= 390
+
+
+def test_owid_indicator_from_picker(open_app):
+    page = open_app("#m=custom&w=ITA")
+    page.click(".custom-tab")
+    page.select_option("#picker-source", "owid")
+    page.fill("#picker-search", "co2 emissions per capita")
+    page.click(".pk-row[data-code='owid:co-emissions-per-capita']")
+    page.wait_for_selector("#picker:not(.open)", state="attached")
+    assert page.inner_text("#legend-coverage") == "8 countries · 1990–2020 · latest values all from 2020"
+    assert page.inner_text(".stat-big") == "2.00"
+    assert "Our World in Data" in page.text_content("#legend-source")
+    page.evaluate("el => { el.value = 2010; el.dispatchEvent(new Event('input')); }", page.query_selector("#tl-range"))
+    assert page.inner_text(".stat-big") == "0"
+    page.evaluate("el => { el.value = 2001; el.dispatchEvent(new Event('input')); }", page.query_selector("#tl-range"))
+    assert page.inner_text(".stat-big") == "N/A"
+
+
+def test_owid_indicator_from_link(open_app):
+    page = open_app("#m=custom&c=owid%3Aco-emissions-per-capita&w=ITA")
+    page.wait_for_selector("#legend-title:text('CO₂ emissions per capita')")
+
+
+def test_bubble_trend(open_app):
+    page = open_app("#m=gdp&w=ITA&b=fertility,gdppc,1,0")
+    page.wait_for_selector(".bx-stats b")
+    assert "r −0." in page.inner_text(".bx-stats")
+    page.click(".bx-trend")
+    assert not page.is_visible(".bx-stats")
+    assert not page.is_visible(".trend-line")

@@ -5,7 +5,6 @@
 //     matched to a listed event (local first, then global) when one covers
 //     that year (or the year before); otherwise they are flagged as unexplained.
 // =========================================================================
-const LAST_DATA_YEAR = 2025;
 
 // Edit these lists in data/events.json (end: null = still ongoing at the end of the data)
 const GLOBAL_EVENTS = BUNDLE.events.global;

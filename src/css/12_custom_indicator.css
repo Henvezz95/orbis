@@ -115,7 +115,7 @@
 
 .picker-topic {
   height: 28px;
-  max-width: 42%;
+  max-width: 30%;
   border: 2px solid #000;
   background: #fafaf6;
   font-family: var(--font-mono);
@@ -176,4 +176,18 @@
 
 @media (max-width: 720px) {
   .picker { top: 8px; max-height: calc(100vh - 16px); }
+}
+
+.legend-coverage {
+  margin-top: 2px;
+  font-size: 9.5px;
+  color: var(--muted);
+}
+
+.legend-coverage:empty { display: none; }
+
+@media (max-width: 720px) {
+  .picker-controls { flex-wrap: wrap; }
+  .picker-controls .search-input { flex: 1 1 100%; }
+  .picker-topic { flex: 1 1 0; min-width: 0; max-width: none; }
 }

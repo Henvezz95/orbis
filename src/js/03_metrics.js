@@ -146,7 +146,7 @@ const METRICS = [
     minSpan: 5, deltaDigits: 1, deltaUnit: " yrs",
     footer: "since", goodDir: null, worldLine: true, worldLabel: "World"
   },
-  // Slot 8: any World Bank indicator. Its fields come from customDef (see custom_indicator.js).
+  // Slot 8: any indicator in the catalogue. Its fields come from customDef (see custom_indicator.js).
   { key: "custom", custom: true }
 ];
 const METRIC_BY_KEY = new Map(METRICS.map(m => [m.key, m]));
@@ -168,7 +168,7 @@ const CUSTOM_METRIC = METRIC_BY_KEY.get("custom");
 ["dataKey", "scale", "wbCode", "tab", "label", "short", "cmpShort", "unit", "unitShort", "color",
   "legendTicks", "fmt", "fmtShort", "fmtAxis", "chartModes", "refLines", "minSpan", "hoverExtra",
   "note", "footer", "goodDir", "worldLine", "worldLabel", "deltaDigits", "deltaUnit",
-  "sourceText", "allowNegative"].forEach(prop => {
+  "sourceText", "liveLabel", "allowNegative"].forEach(prop => {
   Object.defineProperty(CUSTOM_METRIC, prop, { get: () => customDef[prop] });
 });
 

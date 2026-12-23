@@ -43,6 +43,7 @@ def build_bundle() -> dict:
         **load_json("indicators.json"),
         "isoCountries": load_json("countries.json"),
         "events": load_json("events.json"),
+        "owid": load_json("owid_catalogue.json"),
     }
 
 
@@ -53,6 +54,7 @@ def render_page() -> str:
     page = (SRC / "index.html").read_text(encoding="utf-8")
     replacements = {
         "{{SITE_URL}}": SITE_URL,
+        "{{LAST_YEAR}}": str(built.year - 1),
         "{{SNAPSHOT_DATE}}": f"{built.day} {built:%b %Y}",
         "{{CSS}}": join_sources(SRC / "css", "*.css", 4),
         "{{JS}}": join_sources(SRC / "js", "*.js", 6),

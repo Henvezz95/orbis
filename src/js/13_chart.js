@@ -41,6 +41,15 @@ function yTicksFor(yScale, isLog) {
   return ticks;
 }
 
+// Dashed bridges over missing years, so sparse survey data still reads as one series
+function gapBridges(points, xScale, yScale) {
+  return points.slice(1)
+    .map((p, i) => [points[i], p])
+    .filter(([a, b]) => b.year - a.year > 1 && a.value !== null && b.value !== null)
+    .map(([a, b]) => `M${xScale(a.year)},${yScale(a.value)}L${xScale(b.year)},${yScale(b.value)}`)
+    .join("");
+}
+
 // Insert null points across missing years so d3.line() shows real gaps
 function withGaps(points) {
   const out = [];
@@ -212,6 +221,9 @@ function renderChart(state, animate) {
       .text(ref.label);
   });
 
+  // Zero and negative values have no place on a log axis: treat them as gaps there
+  const drawable = points => (isLog ? points.map(p => (p.value > 0 ? p : { year: p.year, value: null })) : points);
+
   const lineGen = d3.line()
     .defined(d => d.value !== null)
     .x(d => xScale(d.year))
@@ -221,7 +233,7 @@ function renderChart(state, animate) {
   if (world) {
     g.append("g").attr("clip-path", `url(#${uid}-plot)`)
       .append("path")
-      .datum(withGaps(world.points))
+      .datum(withGaps(drawable(world.points)))
       .attr("fill", "none")
       .attr("stroke", "#6b7380")
       .attr("stroke-width", 1.3)
@@ -253,7 +265,7 @@ function renderChart(state, animate) {
     const s = seriesList[0];
     const baseY = isLog ? innerH : yScale(Math.max(yLo, 0));
     plotG.append("path")
-      .datum(withGaps(s.entry.points))
+      .datum(withGaps(drawable(s.entry.points)))
       .attr("fill", s.color)
       .attr("fill-opacity", 0.08)
       .attr("d", d3.area().defined(d => d.value !== null)
@@ -262,7 +274,16 @@ function renderChart(state, animate) {
 
   seriesList.forEach(s => {
     plotG.append("path")
-      .datum(withGaps(s.entry.points))
+      .attr("class", "series-gap")
+      .attr("fill", "none")
+      .attr("stroke", s.color)
+      .attr("stroke-width", 1.2)
+      .attr("stroke-dasharray", "2,3")
+      .attr("opacity", 0.5)
+      .attr("d", gapBridges(drawable(s.entry.points), xScale, yScale));
+
+    plotG.append("path")
+      .datum(withGaps(drawable(s.entry.points)))
       .attr("class", "series-line")
       .attr("data-iso", s.iso3)
       .attr("fill", "none")
@@ -272,6 +293,7 @@ function renderChart(state, animate) {
       .attr("stroke-linecap", "round")
       .attr("d", lineGen);
 
+    if (isLog && s.entry.latest.value <= 0) return;
     seriesG.append("circle")
       .attr("class", "series-end")
       .attr("data-iso", s.iso3)
@@ -404,7 +426,7 @@ function renderChart(state, animate) {
         const idx = bisectYear(series, xScale.invert(mx));
         const pt = series[Math.max(0, Math.min(series.length - 1, idx))];
         const cx = xScale(pt.year);
-        const cy = yScale(pt.value);
+        const cy = isLog && pt.value <= 0 ? innerH : yScale(pt.value);
         vLine.attr("x1", cx).attr("x2", cx);
         hLine.attr("y1", cy).attr("y2", cy);
         dots[0].attr("cx", cx).attr("cy", cy);
@@ -446,7 +468,7 @@ function renderChart(state, animate) {
           dots[i].style("display", "none");
           return;
         }
-        dots[i].style("display", null).attr("cx", cx).attr("cy", yScale(v));
+        dots[i].style("display", null).attr("cx", cx).attr("cy", isLog && v <= 0 ? innerH : yScale(v));
         rows.push([s, v]);
       });
       rows.sort((a, b) => b[1] - a[1]);

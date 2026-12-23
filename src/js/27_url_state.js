@@ -13,7 +13,7 @@ function serializeView() {
   if (customDef.code !== POPULATION_DEF.code) put("c", customDef.code);
   put("w", Array.from(openWindows.values()).map(st => st.countries.join(",")).join(";"));
   toolWindows.forEach(st => {
-    if (st.kind === "bubble") put("b", [st.yKey, st.xKey, st.xLog ? 1 : 0, st.yLog ? 1 : 0].join(","));
+    if (st.kind === "bubble") put("b", [st.yKey, st.xKey, st.xLog ? 1 : 0, st.yLog ? 1 : 0, st.trend ? 1 : 0].join(","));
     if (st.kind === "rank") put("k", st.mode);
   });
   const [lon, lat] = projection.rotate();
@@ -87,21 +87,18 @@ async function applyView(v) {
     if (countries.length) createWindow(countries, computePopupPosition(i === 0 ? "left" : i === 1 ? "right" : null));
   });
   if (v.b) {
-    const [yKey, xKey, xl, yl] = v.b.split(",");
+    const [yKey, xKey, xl, yl, trend] = v.b.split(",");
     if (METRIC_BY_KEY.has(yKey) && METRIC_BY_KEY.has(xKey)) {
-      openBubbleChart({ yKey, xKey, xLog: xl === "1", yLog: yl === "1" });
+      openBubbleChart({ yKey, xKey, xLog: xl === "1", yLog: yl === "1", trend: trend !== "0" });
     }
   }
   if (v.k === "top" || v.k === "bottom") openRankings({ mode: v.k });
   redrawGlobe();
 
   // Custom indicator last: it needs a download
-  if (v.c && v.c !== POPULATION_DEF.code && WDI_BY_CODE.has(v.c)) {
+  if (v.c && v.c !== POPULATION_DEF.code && CATALOGUE_BY_CODE.has(v.c)) {
     try {
-      const { rows, meta } = await fetchIndicator(v.c);
-      const def = buildCustomDef(v.c, rows, meta);
-      customDefs.set(v.c, def);
-      setCustomIndicator(def, v.m === "custom");
+      setCustomIndicator(await loadCustomDef(v.c), v.m === "custom");
     } catch (err) {
       showToast(`Couldn't load custom indicator ${v.c}: ${err.message}`);
     }

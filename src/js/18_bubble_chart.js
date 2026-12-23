@@ -12,9 +12,10 @@ function openBubbleChart(opts = {}) {
       <button class="tool-toggle bx-ylog" title="Logarithmic Y axis">log</button>
       <label class="tc-label">X <select class="tc-select bx-x"></select></label>
       <button class="tool-toggle bx-xlog" title="Logarithmic X axis">log</button>
+      <button class="tool-toggle bx-trend" title="Trend line and correlation across the countries shown. Correlation is not causation.">trend</button>
       <span class="bx-measure"><span class="measure-label">GDP</span><span class="measure-group"></span></span>
       <button class="tool-play" title="Play the timeline">&#9654; Play</button>`,
-    legendHTML: `<div class="region-key"></div>`,
+    legendHTML: `<div class="bx-stats"></div><div class="region-key"></div>`,
     footerHTML: `<span class="foot-left">Bubble size = population · click a bubble to open its chart</span><span class="delta-pill bx-year"></span>`
   });
   Object.assign(st, {
@@ -22,6 +23,7 @@ function openBubbleChart(opts = {}) {
     xKey: opts.xKey || "gdppc",
     xLog: opts.xLog !== undefined ? opts.xLog : true,
     yLog: opts.yLog !== undefined ? opts.yLog : false,
+    trend: opts.trend !== undefined ? opts.trend : true,
     regionFocus: null,
     render: () => renderBubble(st),
     onYear: () => updateBubbles(st, playTimer ? 300 : 450),
@@ -29,7 +31,7 @@ function openBubbleChart(opts = {}) {
     onSelection: () => updateBubbles(st, 0),
     csv: () => bubbleCsv(st),
     pngTitle: () => st.nameEl.textContent,
-    pngSubtitle: () => `${bubbleYear(st)} · bubble size = population · colors = World Bank regions`,
+    pngSubtitle: () => `${bubbleYear(st)} · bubble size = population · colors = World Bank regions${st.trend && st.fit ? ` · R² ${st.fit.r2.toFixed(2)}, n = ${st.fit.n}` : ""}`,
     pngSource: () => {
       const mX = METRIC_BY_KEY.get(st.xKey);
       const mY = METRIC_BY_KEY.get(st.yKey);
@@ -45,6 +47,7 @@ function openBubbleChart(opts = {}) {
   xSel.addEventListener("change", () => { st.xKey = xSel.value; st.xLog = METRIC_BY_KEY.get(st.xKey).color.type === "log"; renderBubble(st); });
   st.el.querySelector(".bx-xlog").addEventListener("click", () => { st.xLog = !st.xLog; renderBubble(st); });
   st.el.querySelector(".bx-ylog").addEventListener("click", () => { st.yLog = !st.yLog; renderBubble(st); });
+  st.el.querySelector(".bx-trend").addEventListener("click", () => { st.trend = !st.trend; updateBubbles(st, 0); });
   st.el.querySelector(".tool-play").addEventListener("click", togglePlay);
 
   const key = st.el.querySelector(".region-key");
@@ -71,6 +74,14 @@ function bubbleYear(st) {
   const mX = METRIC_BY_KEY.get(st.xKey);
   const mY = METRIC_BY_KEY.get(st.yKey);
   return Math.min(yearRange.get(mX.dataKey)[1], yearRange.get(mY.dataKey)[1]);
+}
+
+// Axis title that fits: drop the unit first, then shorten the name (6.1 px per monospace character)
+function axisTitle(m, isLog, space, before, after) {
+  const maxChars = Math.floor(space / 6.1);
+  const end = `${isLog ? " · log" : ""}${after}`;
+  const full = `${before}${m.label} (${m.unitShort})${end}`;
+  return full.length <= maxChars ? full : `${before}${shorten(m.label, maxChars - before.length - end.length)}${end}`;
 }
 
 function renderBubble(st) {
@@ -147,12 +158,12 @@ function renderBubble(st) {
   g.append("text")
     .attr("x", innerW).attr("y", innerH + 29).attr("text-anchor", "end")
     .attr("font-size", "10px").attr("font-weight", "700").attr("fill", "#1f242b")
-    .text(`${mX.label} (${mX.unitShort})${xLog ? " · log" : ""} →`);
+    .text(axisTitle(mX, xLog, innerW, "", " →"));
   g.append("text")
     .attr("transform", `translate(${-40},0) rotate(-90)`)
     .attr("text-anchor", "end")
     .attr("font-size", "10px").attr("font-weight", "700").attr("fill", "#1f242b")
-    .text(`↑ ${mY.label} (${mY.unitShort})${yLog ? " · log" : ""}`);
+    .text(axisTitle(mY, yLog, innerH, "↑ ", ""));
   (mY.refLines || []).forEach(ref => {
     const d = yScale.domain();
     if (ref.value < Math.min(...d) || ref.value > Math.max(...d)) return;
@@ -167,6 +178,8 @@ function renderBubble(st) {
   const plot = g.append("g").attr("clip-path", `url(#${uid}-plot)`);
   st.view = {
     mX, mY, xLog, yLog, xScale, yScale, rScale, innerW, innerH, margin, watermark,
+    trendLine: plot.append("path").attr("class", "trend-line").attr("fill", "none")
+      .attr("stroke", "#1f242b").attr("stroke-width", 1.6).attr("stroke-dasharray", "6,4").attr("opacity", 0.7),
     trailsG: plot.append("g"),
     bubblesG: plot.append("g"),
     labelsG: plot.append("g").attr("pointer-events", "none")
@@ -193,6 +206,7 @@ function updateBubbles(st, duration) {
   });
   rows.sort((a, b) => b.pop - a.pop); // big bubbles first, small ones on top
   st.lastRows = rows;
+  updateTrend(st, duration);
   const selected = windowCountryColors();
   const focusOpacity = d => (st.regionFocus === null || st.regionFocus === d.region ? 0.86 : 0.1);
 
@@ -278,6 +292,54 @@ function updateBubbles(st, duration) {
     dots.enter().append("circle").attr("r", 1.7).merge(dots)
       .attr("cx", p => p[0]).attr("cy", p => p[1]).attr("fill", d.color).attr("opacity", 0.6);
   });
+}
+
+// Least-squares fit of y on x. Each country counts once, whatever its population.
+function linearFit(points) {
+  const n = points.length;
+  const mx = d3.mean(points, p => p[0]);
+  const my = d3.mean(points, p => p[1]);
+  const sxx = d3.sum(points, p => (p[0] - mx) ** 2);
+  const syy = d3.sum(points, p => (p[1] - my) ** 2);
+  const sxy = d3.sum(points, p => (p[0] - mx) * (p[1] - my));
+  if (n < MIN_TREND_COUNTRIES || !(sxx > 0) || !(syy > 0)) return null;
+  const slope = sxy / sxx;
+  const r = sxy / Math.sqrt(sxx * syy);
+  return { n, slope, intercept: my - slope * mx, r, r2: r * r };
+}
+const MIN_TREND_COUNTRIES = 8;
+
+// Fitted on what is on screen: log axes use log values, and a highlighted region only its countries
+function updateTrend(st, duration) {
+  const v = st.view;
+  const statsEl = st.el.querySelector(".bx-stats");
+  st.el.querySelector(".bx-trend").classList.toggle("active", st.trend);
+  const rows = st.lastRows.filter(r => st.regionFocus === null || r.region === st.regionFocus);
+  const tx = v.xLog ? Math.log10 : Number;
+  const ty = v.yLog ? Math.log10 : Number;
+  const fit = st.trend ? linearFit(rows.map(r => [tx(r.x), ty(r.y)])) : null;
+  st.fit = fit;
+  v.trendLine.style("display", fit ? null : "none");
+  statsEl.style.display = st.trend ? "" : "none";
+  if (!st.trend) return;
+  const where = st.regionFocus === null ? "" : ` · ${REGIONS[st.regionFocus]}`;
+  if (!fit) {
+    statsEl.textContent = `Trend needs at least ${MIN_TREND_COUNTRIES} countries with different values (${rows.length} here)${where}`;
+    return;
+  }
+  const strength = Math.abs(fit.r) >= 0.7 ? "strong" : Math.abs(fit.r) >= 0.4 ? "moderate" : Math.abs(fit.r) >= 0.2 ? "weak" : "little or no";
+  const scales = [v.xLog && "X", v.yLog && "Y"].filter(Boolean).join(" and ");
+  statsEl.innerHTML = `<b>R² ${fit.r2.toFixed(2)}</b> · r ${fit.r < 0 ? "−" : ""}${Math.abs(fit.r).toFixed(2)} · ${strength} ` +
+    `correlation · ${fit.n} countries${scales ? ` · log ${scales}` : ""}${where} · <i>not proof of cause</i>`;
+  // Straight in plot space, because the fit uses the same log/linear values as the axes
+  const [x0, x1] = d3.extent(rows, r => r.x);
+  const toY = x => {
+    const y = fit.intercept + fit.slope * tx(x);
+    return v.yLog ? 10 ** y : y;
+  };
+  const unclampedY = v.yScale.copy().clamp(false);
+  v.trendLine.transition().duration(duration)
+    .attr("d", `M${v.xScale(x0)},${unclampedY(toY(x0))}L${v.xScale(x1)},${unclampedY(toY(x1))}`);
 }
 
 function bubbleCsv(st) {

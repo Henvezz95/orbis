@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>orbis.exe — Orbis Terrarum · World Indicators Atlas (1960–2025)</title>
-  <meta name="description" content="Interactive 3D globe of world indicators since 1960: GDP, fertility, child mortality, life expectancy, HDI and any World Bank indicator." />
+  <title>orbis.exe — Orbis Terrarum · World Indicators Atlas (1960–{{LAST_YEAR}})</title>
+  <meta name="description" content="Interactive 3D globe of world indicators since 1960: GDP, fertility, child mortality, life expectancy, HDI emissions, energy, democracy and ~1,600 more indicators." />
   <meta property="og:type" content="website" />
   <meta property="og:title" content="orbis.exe — World Indicators Atlas" />
   <meta property="og:description" content="Explore, compare and animate world indicators since 1960 on an interactive globe." />
@@ -92,19 +92,20 @@
         <div class="legend-custom" id="legend-custom">
           <span class="measure-label">INDICATOR</span>
           <span class="cc-code" id="legend-custom-code"></span>
-          <button class="custom-change" id="legend-custom-btn" title="Choose another World Bank indicator">Change&hellip;</button>
+          <button class="custom-change" id="legend-custom-btn" title="Choose another indicator">Change&hellip;</button>
         </div>
         <div class="legend-bar" id="legend-bar"></div>
         <div class="legend-ticks" id="legend-ticks"></div>
         <div class="legend-world" id="legend-world"></div>
+        <div class="legend-coverage" id="legend-coverage"></div>
         <div class="legend-event" id="legend-event"></div>
         <div class="timeline">
           <button id="tl-play" class="tl-btn" title="Play through the years">&#9654;</button>
-          <input id="tl-range" type="range" min="1960" max="2025" step="1" value="2025" aria-label="Year" />
+          <input id="tl-range" type="range" min="1960" max="{{LAST_YEAR}}" step="1" value="{{LAST_YEAR}}" aria-label="Year" />
           <button id="tl-latest" class="tl-btn active" title="Show each country's most recent value">Latest</button>
         </div>
         <div class="legend-note">
-          Drag to rotate · Scroll or pinch to zoom · Click a country for a chart window · <b>Shift+click</b> adds it to the front window · Drag a window onto another to compare · Drag window corners to resize · ◆ crisis markers (see Events) · Keys 1–8 metric (8 = Custom: any World Bank indicator), &larr;/&rarr; year, Space play · press <b>?</b> for all shortcuts.
+          Drag to rotate · Scroll or pinch to zoom · Click a country for a chart window · <b>Shift+click</b> adds it to the front window · Drag a window onto another to compare · Drag window corners to resize · ◆ crisis markers (see Events) · Keys 1–8 metric (8 = Custom: pick from ~1,600 indicators), &larr;/&rarr; year, Space play · press <b>?</b> for all shortcuts.
         </div>
         <div class="legend-source" id="legend-source"></div>
       </div>
@@ -113,13 +114,14 @@
     </main>
   </div>
 
-  <div class="picker" id="picker" role="dialog" aria-label="Choose a World Bank indicator">
+  <div class="picker" id="picker" role="dialog" aria-label="Choose an indicator">
     <div class="picker-head">
-      <span>Custom indicator · World Bank WDI</span>
+      <span>Custom indicator</span>
       <button class="popup-close" id="picker-close" title="Close">×</button>
     </div>
     <div class="picker-controls">
-      <input id="picker-search" class="search-input" type="text" autocomplete="off" placeholder="Search indicators: CO2, internet, unemployment…" />
+      <input id="picker-search" class="search-input" type="text" autocomplete="off" placeholder="Search: CO2, democracy, unemployment…" />
+      <select id="picker-source" class="picker-topic" aria-label="Source"></select>
       <select id="picker-topic" class="picker-topic" aria-label="Topic"></select>
     </div>
     <div class="picker-status" id="picker-status"></div>
@@ -134,7 +136,7 @@
       </div>
       <div class="help-body">
         <table>
-          <tr><td><kbd>1</kbd>–<kbd>8</kbd></td><td>Switch metric (8 = Custom World Bank indicator)</td></tr>
+          <tr><td><kbd>1</kbd>–<kbd>8</kbd></td><td>Switch metric (8 = Custom indicator)</td></tr>
           <tr><td><kbd>&larr;</kbd> <kbd>&rarr;</kbd></td><td>Previous / next year</td></tr>
           <tr><td><kbd>Space</kbd></td><td>Play / pause the timeline</td></tr>
           <tr><td><kbd>L</kbd></td><td>Back to latest values</td></tr>
@@ -149,7 +151,7 @@
           <tr><td>Corners</td><td>Resize a window · double-click the grip to reset</td></tr>
           <tr><td>&#10515;</td><td>Download a window as PNG or CSV</td></tr>
         </table>
-        <p class="help-about"><b>orbis.exe</b> takes its name from <i>Theatrum Orbis Terrarum</i> (&ldquo;Theatre of the World&rdquo;), Abraham Ortelius&rsquo;s 1570 atlas, considered the first modern atlas. Data: World Bank, UN, UNDP and Our World in Data, snapshot of {{SNAPSHOT_DATE}}, plus live World Bank downloads.</p>
+        <p class="help-about"><b>orbis.exe</b> takes its name from <i>Theatrum Orbis Terrarum</i> (&ldquo;Theatre of the World&rdquo;), Abraham Ortelius&rsquo;s 1570 atlas, considered the first modern atlas. Data: World Bank, UN, UNDP and Our World in Data, snapshot of {{SNAPSHOT_DATE}}, plus live World Bank and Our World in Data downloads.</p>
       </div>
     </div>
   </div>

@@ -141,10 +141,18 @@ function seriesExtent(dataKey) {
   });
   vals.sort(d3.ascending);
   const pos = vals.filter(v => v > 0);
+  // Show every value at its true position, unless a few outliers would squash all the others
+  const trim = (sorted, transform) => {
+    const full = [sorted[0], sorted[sorted.length - 1]];
+    const core = [d3.quantileSorted(sorted, 0.002), d3.quantileSorted(sorted, 0.998)];
+    const span = ([a, b]) => transform(b) - transform(a);
+    return span(full) <= 1.6 * span(core) ? full : core;
+  };
+  const [lo, hi] = trim(vals, Number);
   const out = {
-    lo: d3.quantileSorted(vals, 0.002),
-    hi: d3.quantileSorted(vals, 0.998),
-    loPos: pos.length ? d3.quantileSorted(pos, 0.002) : null,
+    lo,
+    hi,
+    loPos: pos.length ? trim(pos, Math.log)[0] : null,
     allPositive: vals.length > 0 && vals[0] > 0
   };
   extentCache.set(dataKey, out);

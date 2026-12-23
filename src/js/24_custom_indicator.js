@@ -1,36 +1,21 @@
 // =========================================================================
-// CUSTOM INDICATOR — any World Development Indicator, downloaded live
-//     The catalogue (code, name, topics) is embedded; data and source credits
-//     come from the World Bank API when an indicator is picked.
+// CUSTOM INDICATOR — picker window, and turning loaded values into a metric
 // =========================================================================
-const WDI_TOPICS = BUNDLE.wdi.topics;
-const WDI = BUNDLE.wdi.list.map(([code, name, topics]) => ({
-  code, name, topics, search: `${name} ${code}`.toLowerCase()
-}));
-const WDI_BY_CODE = new Map(WDI.map(d => [d.code, d]));
-const PICKER_PRESETS = [
-  "SP.POP.TOTL", "SP.POP.GROW", "SP.URB.TOTL.IN.ZS", "SP.POP.65UP.TO.ZS", "SM.POP.NETM",
-  "SP.DYN.CBRT.IN", "SP.DYN.IMRT.IN", "SH.STA.MMRT", "SP.ADO.TFRT", "SP.DYN.LE00.FE.IN",
-  "SL.TLF.CACT.FE.ZS", "SL.UEM.TOTL.ZS", "FP.CPI.TOTL.ZG", "NY.GDP.MKTP.KD.ZG", "SI.POV.GINI",
-  "SI.POV.DDAY", "IT.NET.USER.ZS", "EG.ELC.ACCS.ZS", "EN.GHG.CO2.PC.CE.AR5", "SH.XPD.CHEX.PC.CD",
-  "SG.GEN.PARL.ZS", "SE.TER.ENRR"
-].filter(code => WDI_BY_CODE.has(code));
 const customDefs = new Map([[POPULATION_DEF.code, POPULATION_DEF]]); // loaded indicators
 
 const pickerEl = document.getElementById("picker");
 const pickerSearch = document.getElementById("picker-search");
 const pickerTopic = document.getElementById("picker-topic");
+const pickerSource = document.getElementById("picker-source");
 const pickerStatus = document.getElementById("picker-status");
 const pickerList = document.getElementById("picker-list");
 let pickerBusy = false;
 let pickerKbIndex = -1;
 
 pickerTopic.innerHTML = `<option value="">All topics</option>` +
-  WDI_TOPICS.map((t, i) => `<option value="${i}">${t}</option>`).join("");
-
-function topicText(d) {
-  return d.topics.map(i => WDI_TOPICS[i]).join(", ") || "Other";
-}
+  TOPICS.map(t => `<option>${t}</option>`).join("");
+pickerSource.innerHTML = `<option value="">All sources</option>` +
+  Object.entries(SOURCES).map(([key, src]) => `<option value="${key}">${src.name}</option>`).join("");
 
 function setPickerStatus(text, kind = "") {
   pickerStatus.textContent = text;
@@ -46,7 +31,7 @@ function pickerRow(d) {
   name.textContent = d.name;
   const meta = document.createElement("div");
   meta.className = "pk-meta";
-  meta.textContent = `${d.code} · ${topicText(d)}${customDefs.has(d.code) ? " · loaded" : ""}`;
+  meta.textContent = `${d.detail}${customDefs.has(d.code) ? " · loaded" : ""}`;
   row.append(name, meta);
   row.addEventListener("click", () => chooseIndicator(d.code));
   return row;
@@ -61,37 +46,38 @@ function section(text) {
 
 function renderPickerList() {
   const q = pickerSearch.value.trim().toLowerCase();
-  const topic = pickerTopic.value === "" ? null : +pickerTopic.value;
   const tokens = q.split(/\s+/).filter(Boolean);
+  const topic = pickerTopic.value;
+  const source = pickerSource.value;
   pickerList.innerHTML = "";
   pickerKbIndex = -1;
 
-  if (!tokens.length && topic === null) {
-    pickerList.appendChild(section("POPULAR"));
-    PICKER_PRESETS.forEach(code => pickerList.appendChild(pickerRow(WDI_BY_CODE.get(code))));
-    if (!pickerBusy) setPickerStatus(`${WDI.length.toLocaleString("en-US")} indicators · type to search, or pick a topic`);
+  if (!tokens.length && !topic) {
+    Object.entries(SOURCES).filter(([key]) => !source || key === source).forEach(([key, src]) => {
+      const popular = CATALOGUE.filter(d => d.source === key && d.popular);
+      pickerList.appendChild(section(`POPULAR · ${src.name.toUpperCase()}`));
+      popular.forEach(d => pickerList.appendChild(pickerRow(d)));
+    });
+    const count = CATALOGUE.filter(d => !source || d.source === source).length;
+    if (!pickerBusy) setPickerStatus(`${count.toLocaleString("en-US")} indicators · type to search, or pick a topic`);
     return;
   }
-  let matches = WDI.filter(d => (topic === null || d.topics.includes(topic)) &&
+  const matches = CATALOGUE.filter(d => (!topic || d.topics.includes(topic)) && (!source || d.source === source) &&
     tokens.every(t => d.search.includes(t)));
-  if (q) {
-    // Rank: name starts with the query, then popular indicators, then alphabetical (stable)
-    const rank = d => (d.name.toLowerCase().startsWith(q) ? 0 : 2) + (PICKER_PRESETS.includes(d.code) ? 0 : 1);
-    matches.sort((a, b) => rank(a) - rank(b));
-  }
+  // Rank: name starts with the query, then popular, then the curated source, then alphabetical (stable)
+  const rank = d => (q && d.name.toLowerCase().startsWith(q) ? 0 : 4) + (d.popular ? 0 : 2) + (d.source === "owid" ? 0 : 1);
+  matches.sort((a, b) => rank(a) - rank(b));
   const LIMIT = 200;
   pickerList.appendChild(section(`${matches.length} MATCH${matches.length === 1 ? "" : "ES"}${matches.length > LIMIT ? ` · FIRST ${LIMIT}` : ""}`));
   matches.slice(0, LIMIT).forEach(d => pickerList.appendChild(pickerRow(d)));
-  if (!matches.length) {
-    const empty = section("No indicator matches — try fewer or different words");
-    pickerList.appendChild(empty);
-  }
+  if (!matches.length) pickerList.appendChild(section("No indicator matches — try fewer or different words"));
   if (!pickerBusy) setPickerStatus("Click an indicator to load it on the globe and in every window");
 }
 
 function openPicker() {
-  // Start fresh each time: popular list, all topics
+  // Start fresh each time: popular list, all sources and topics
   pickerSearch.value = "";
+  pickerSource.value = "";
   pickerTopic.value = "";
   pickerEl.classList.add("open");
   renderPickerList();
@@ -104,13 +90,6 @@ function closePicker() {
 }
 
 // ---- Turning downloaded values into a displayable metric ----
-function splitNameUnit(name) {
-  const idx = name.indexOf(" (");
-  if (idx < 0) return { label: name, unit: "" };
-  const unit = name.slice(idx + 1).trim().replace(/^\(/, "").replace(/\)$/, "").replace(/\)\s*\(/g, "; ");
-  return { label: name.slice(0, idx), unit };
-}
-
 function plainNumber(v) {
   const a = Math.abs(v);
   if (a >= 1e4) return fmtCompact(v);
@@ -124,9 +103,10 @@ function axisNumber(v) {
   return Math.abs(v) >= 1e4 ? fmtCompactAxis(v) : fmtTrim(+v.toPrecision(3));
 }
 
-function inferDisplay(unit, values) {
-  const isPct = /%/.test(unit);
-  const isUsd = /US\$/.test(unit);
+// format: "percent", "dollar" or "number"
+function inferDisplay(format, values) {
+  const isPct = format === "percent";
+  const isUsd = format === "dollar";
   const sorted = values.slice().sort(d3.ascending);
   const lo = d3.quantileSorted(sorted, 0.05);
   const hi = d3.quantileSorted(sorted, 0.95);
@@ -138,11 +118,13 @@ function inferDisplay(unit, values) {
     const m = Math.max(-lo, hi);
     color = { type: "diverging", domain: [-m, 0, m], interpolator: d3.interpolateRdBu, t0: 0 };
     legendTicks = d3.scaleLinear().domain([-m, m]).ticks(4);
-  } else if (lo > 0 && hi / lo > 30) {
+  } else if (min >= 0 && lo > 0 && hi / lo > 30) {
     color = { type: "log", domain: [lo, hi], interpolator: d3.interpolatePuBuGn, t0: 0.1 };
     legendTicks = yTicksFor(d3.scaleLog().domain([lo, hi]), true).slice(0, 6);
   } else {
-    const d = lo === hi ? [lo - 1, hi + 1] : [lo, hi];
+    const max = sorted[sorted.length - 1];
+    // Mostly identical values (often zeros): fall back to the full range
+    const d = lo !== hi ? [lo, hi] : min !== max ? [min, max] : [min, min + 1];
     color = { type: "linear", domain: d, interpolator: d3.interpolatePuBuGn, t0: 0.1 };
     legendTicks = d3.scaleLinear().domain(d).ticks(4);
   }
@@ -164,71 +146,30 @@ function inferDisplay(unit, values) {
   };
 }
 
-async function fetchIndicator(code) {
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 30000);
-  const base = "https://api.worldbank.org/v2";
-  try {
-    const [dataResp, metaResp] = await Promise.all([
-      fetch(`${base}/country/all/indicator/${encodeURIComponent(code)}?format=json&per_page=20000&date=1960:2025`, { signal: controller.signal }),
-      fetch(`${base}/indicator/${encodeURIComponent(code)}?format=json`, { signal: controller.signal }).catch(() => null)
-    ]);
-    if (!dataResp.ok) throw new Error(`the World Bank API answered HTTP ${dataResp.status}`);
-    const json = await dataResp.json();
-    if (!Array.isArray(json) || !Array.isArray(json[1])) {
-      const msg = json && json[0] && json[0].message && json[0].message[0] && json[0].message[0].value;
-      throw new Error(msg || "the World Bank API returned no data");
-    }
-    let meta = null;
-    try {
-      if (metaResp && metaResp.ok) meta = ((await metaResp.json())[1] || [])[0] || null;
-    } catch (_) {
-      meta = null;
-    }
-    return { rows: json[1], meta };
-  } catch (err) {
-    if (err.name === "AbortError") throw new Error("the request timed out");
-    if (err instanceof TypeError) throw new Error("the World Bank API could not be reached (offline or blocked)");
-    throw err;
-  } finally {
-    clearTimeout(timeoutId);
-  }
-}
+async function loadCustomDef(code) {
+  if (customDefs.has(code)) return customDefs.get(code);
+  const entry = CATALOGUE_BY_CODE.get(code);
+  const source = SOURCES[entry.source];
+  const { points, label, unit, format, credit } = await source.load(entry);
 
-function buildCustomDef(code, rows, meta) {
-  const grouped = new Map();
-  rows.forEach(row => {
-    const iso3 = row.countryiso3code;
-    if (!iso3 || row.value === null || row.value === undefined || !countryNames.has(iso3)) return;
-    const year = parseInt(row.date, 10);
-    if (isNaN(year)) return;
-    if (!grouped.has(iso3)) grouped.set(iso3, []);
-    grouped.get(iso3).push({ year, value: Number(row.value) });
-  });
   const map = new Map();
-  grouped.forEach((pts, iso3) => {
-    const entry = buildEntry(iso3, pts, "live");
-    if (entry) map.set(iso3, entry);
+  points.forEach((pts, iso3) => {
+    const series = buildEntry(iso3, pts, "live");
+    if (series) map.set(iso3, series);
   });
-  const countryCount = Array.from(map.keys()).filter(k => k !== WORLD).length;
-  if (countryCount < 5) throw new Error(`only ${countryCount} countries have data for this indicator`);
-
-  const catalogueName = (WDI_BY_CODE.get(code) || {}).name;
-  const name = (meta && meta.name) || catalogueName || code;
-  const { label, unit } = splitNameUnit(name);
   const latestValues = Array.from(map.entries()).filter(([k]) => k !== WORLD).map(([, e]) => e.latest.value);
-  const display = inferDisplay(unit, latestValues);
-  const org = meta && meta.sourceOrganization
-    ? meta.sourceOrganization.replace(/\s*,?\s*uri:\s*\S+/gi, "").replace(/\s+/g, " ").replace(/[,;\s]+$/, "").trim()
-    : "";
-  const dataKey = `wb:${code}`;
+  if (latestValues.length < 5) throw new Error(`only ${latestValues.length} countries have data for this indicator`);
 
+  const display = inferDisplay(format, latestValues);
+  // The full history may go below zero even if the latest values do not
+  display.allowNegative = Array.from(map.values()).some(e => e.min.value < 0);
+  const dataKey = `custom:${code}`;
   store.set(dataKey, map);
   recomputeYearRange(dataKey);
   colorScales.set(dataKey, makeColorScale(display.color));
   liveState.set(dataKey, "live");
 
-  return {
+  const def = {
     code,
     embedded: false,
     dataKey,
@@ -246,9 +187,11 @@ function buildCustomDef(code, rows, meta) {
     goodDir: null,
     worldLine: map.has(WORLD),
     worldLabel: "World",
-    sourceText: `World Bank WDI ${code}${org ? ` — ${org.length > 90 ? `${org.slice(0, 89)}…` : org}` : ""}`,
-    countryCount
+    sourceText: credit,
+    liveLabel: `Live ${source.name}`
   };
+  customDefs.set(code, def);
+  return def;
 }
 
 function setCustomIndicator(def, activate = true) {
@@ -277,32 +220,26 @@ function setCustomIndicator(def, activate = true) {
 
 async function chooseIndicator(code) {
   if (pickerBusy) return;
-  if (customDefs.has(code)) {
-    setCustomIndicator(customDefs.get(code));
-    closePicker();
-    return;
-  }
-  const entry = WDI_BY_CODE.get(code);
+  const entry = CATALOGUE_BY_CODE.get(code);
   pickerBusy = true;
   pickerEl.classList.add("busy");
-  setPickerStatus(`Loading “${entry ? entry.name : code}” from the World Bank…`, "loading");
+  setPickerStatus(`Loading “${entry.name}” from ${SOURCES[entry.source].name}…`, "loading");
+  let def = null;
   try {
-    const { rows, meta } = await fetchIndicator(code);
-    const def = buildCustomDef(code, rows, meta);
-    customDefs.set(code, def);
-    pickerBusy = false;
-    pickerEl.classList.remove("busy");
-    setCustomIndicator(def);
-    closePicker();
+    def = await loadCustomDef(code);
   } catch (err) {
-    pickerBusy = false;
-    pickerEl.classList.remove("busy");
     setPickerStatus(`Couldn't load this indicator: ${err.message}.`, "error");
   }
+  pickerBusy = false;
+  pickerEl.classList.remove("busy");
+  if (!def) return;
+  setCustomIndicator(def);
+  closePicker();
 }
 
 pickerSearch.addEventListener("input", renderPickerList);
 pickerTopic.addEventListener("change", renderPickerList);
+pickerSource.addEventListener("change", renderPickerList);
 pickerSearch.addEventListener("keydown", e => {
   const rows = Array.from(pickerList.querySelectorAll(".pk-row"));
   if (e.key === "ArrowDown" || e.key === "ArrowUp") {

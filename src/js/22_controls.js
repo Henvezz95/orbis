@@ -10,6 +10,7 @@ const legendYearEl = document.getElementById("legend-year");
 const legendSourceEl = document.getElementById("legend-source");
 const legendMeasureEl = document.getElementById("legend-measure");
 const legendEventEl = document.getElementById("legend-event");
+const legendCoverageEl = document.getElementById("legend-coverage");
 const legendCustomEl = document.getElementById("legend-custom");
 const legendCustomCodeEl = document.getElementById("legend-custom-code");
 document.getElementById("legend-custom-btn").addEventListener("click", () => openPicker());
@@ -24,7 +25,7 @@ METRICS.forEach((m, i) => {
   const b = document.createElement("button");
   b.className = "metric-tab" + (m.custom ? " custom-tab" : "");
   b.innerHTML = m.custom
-    ? `<span class="kbd">${i + 1}</span>Custom: <b class="ct-name"></b><span class="caret" title="Choose another World Bank indicator">&#9662;</span>`
+    ? `<span class="kbd">${i + 1}</span>Custom: <b class="ct-name"></b><span class="caret" title="Choose another indicator">&#9662;</span>`
     : `<span class="kbd">${i + 1}</span>${m.tab}`;
   b.title = `${m.label} — ${m.unit} (key ${i + 1})`;
   b.addEventListener("click", (e) => {
@@ -39,7 +40,7 @@ METRICS.forEach((m, i) => {
 function refreshCustomTab() {
   const b = tabByKey.get("custom");
   b.querySelector(".ct-name").textContent = customDef.label;
-  b.title = `Custom: ${customDef.label} (${customDef.code}) — key 8. Click again to choose another World Bank indicator.`;
+  b.title = `Custom: ${customDef.label} (${customDef.code}) — key 8. Click again to choose another indicator.`;
 }
 refreshCustomTab();
 
@@ -72,7 +73,17 @@ function renderLegend() {
   });
 
   legendSourceEl.textContent = `Source: ${m.sourceText || BUNDLE.meta.sources[m.dataKey] || "—"}`;
+  legendCoverageEl.textContent = m.custom ? coverageText(m.dataKey) : "";
   renderLegendWorld();
+}
+
+// How complete the data is; "Latest" can mix years when countries report at different times
+function coverageText(dataKey) {
+  const latest = Array.from(store.get(dataKey).entries()).filter(([iso3]) => iso3 !== WORLD).map(([, e]) => e.latest.year);
+  const [first, last] = yearRange.get(dataKey);
+  const oldest = Math.min(...latest);
+  const range = oldest === last ? `all from ${last}` : `from ${oldest} to ${last}`;
+  return `${latest.length} countries · ${first}–${last} · latest values ${range}`;
 }
 
 function renderLegendWorld() {

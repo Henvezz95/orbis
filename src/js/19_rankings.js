@@ -149,11 +149,11 @@ function updateRank(st, duration) {
     .attr("font-weight", d => (selected.has(d.iso3) ? 800 : 400))
     .attr("fill", d => selected.get(d.iso3) || "#1c2026");
   merged.select(".rk-val")
-    .text(d => `${m.fmtShort(d.value)}${viewYear !== null && d.year !== year ? "*" : ""}`)
+    .text(d => `${m.fmtShort(d.value)}${viewYear !== null ? (d.year !== year ? "*" : "") : year - d.year > CARRY_YEARS ? ` (${d.year})` : ""}`)
     .transition().duration(duration).ease(ease)
     .attr("x", d => x(Math.max(0, d.value)) + 4);
   st.el.querySelector(".rk-foot").textContent = viewYear === null
-    ? "Latest value per country · click a bar to open its chart"
+    ? "Latest value per country (older ones show the year) · click a bar to open its chart"
     : `${year} · * = carried from an earlier year · click a bar to open its chart`;
 }
 
