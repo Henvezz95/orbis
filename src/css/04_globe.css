@@ -82,3 +82,30 @@
   color: var(--muted);
   line-height: 1.4;
 }
+
+/* European regions */
+.region-path {
+  stroke: rgba(42, 47, 54, 0.55);
+  stroke-width: 0.4px;
+}
+
+.neighbour-path {
+  stroke: #8b929a;
+  stroke-width: 0.5px;
+  stroke-linejoin: round;
+}
+
+.national-border {
+  fill: none;
+  stroke: #1f242b;
+  stroke-width: 1.3px;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+.regions .world-only { display: none; }
+.regions .countries-layer .country-path {
+  stroke: #8b929a;
+  cursor: default;
+  filter: none;
+}

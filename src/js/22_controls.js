@@ -21,28 +21,34 @@ const tlLatest = document.getElementById("tl-latest");
 
 const tabsEl = document.getElementById("metric-tabs");
 const tabByKey = new Map();
-METRICS.forEach((m, i) => {
-  const b = document.createElement("button");
-  b.className = "metric-tab" + (m.custom ? " custom-tab" : "");
-  b.innerHTML = m.custom
-    ? `<span class="kbd">${i + 1}</span>Custom: <b class="ct-name"></b><span class="caret" title="Choose another indicator">&#9662;</span>`
-    : `<span class="kbd">${i + 1}</span>${m.tab}`;
-  b.title = `${m.label} — ${m.unit} (key ${i + 1})`;
-  b.addEventListener("click", (e) => {
-    // Custom tab: first click activates it, a click on the active tab (or its caret) opens the picker
-    if (m.custom && (activeMetric === m || e.target.closest(".caret"))) openPicker();
-    else setMetric(m);
+function buildMetricTabs() {
+  tabsEl.innerHTML = "";
+  tabByKey.clear();
+  level.metrics.forEach((m, i) => {
+    const b = document.createElement("button");
+    b.className = "metric-tab" + (m.custom ? " custom-tab" : "");
+    b.innerHTML = m.custom
+      ? `<span class="kbd">${i + 1}</span>Custom: <b class="ct-name"></b><span class="caret" title="Choose another indicator">&#9662;</span>`
+      : `${i < 9 ? `<span class="kbd">${i + 1}</span>` : ""}${m.tab}`;
+    b.title = `${m.label} — ${m.unit} ${i < 9 ? ` (key ${i + 1})` : ""}`;
+    b.addEventListener("click", (e) => {
+      // Custom tab: first click activates it, a click on the active tab (or its caret) opens the picker
+      if (m.custom && (activeMetric === m || e.target.closest(".caret"))) openPicker();
+      else setMetric(m);
+    });
+    tabsEl.appendChild(b);
+    tabByKey.set(m.key, b);
   });
-  tabsEl.appendChild(b);
-  tabByKey.set(m.key, b);
-});
+  refreshCustomTab();
+}
 
 function refreshCustomTab() {
   const b = tabByKey.get("custom");
+  if (!b) return;
   b.querySelector(".ct-name").textContent = customDef.label;
   b.title = `Custom: ${customDef.label} (${customDef.code}) — key 8. Click again to choose another indicator.`;
 }
-refreshCustomTab();
+buildMetricTabs();
 
 function renderLegend() {
   const m = activeMetric;
@@ -73,27 +79,27 @@ function renderLegend() {
   });
 
   legendSourceEl.textContent = `Source: ${m.sourceText || BUNDLE.meta.sources[m.dataKey] || "—"}`;
-  legendCoverageEl.textContent = m.custom ? coverageText(m.dataKey) : "";
+  legendCoverageEl.textContent = m.custom || level.isRegions ? coverageText(m.dataKey) : "";
   renderLegendWorld();
 }
 
 // How complete the data is; "Latest" can mix years when countries report at different times
 function coverageText(dataKey) {
-  const latest = Array.from(store.get(dataKey).entries()).filter(([iso3]) => iso3 !== WORLD).map(([, e]) => e.latest.year);
+  const latest = Array.from(store.get(dataKey).entries()).filter(([id]) => level.isPlace(id)).map(([, e]) => e.latest.year);
   const [first, last] = yearRange.get(dataKey);
   const oldest = Math.min(...latest);
   const range = oldest === last ? `all from ${last}` : `from ${oldest} to ${last}`;
-  return `${latest.length} countries · ${first}–${last} · latest values ${range}`;
+  return `${latest.length} ${level.many} · ${first}–${last} · latest values ${range}`;
 }
 
 function renderLegendWorld() {
   const evs = eventsGlobal && viewYear !== null ? globalEventsAt(viewYear) : [];
   legendEventEl.innerHTML = evs.map(ev => `&#9632; ${viewYear}: ${ev.name}`).join("<br>");
   const m = activeMetric;
-  const pt = pointAt(m, WORLD, viewYear);
+  const pt = pointAt(m, level.aggregate, viewYear);
   legendWorldEl.innerHTML = pt
     ? `${m.worldLabel} (${pt.year}): <strong>${m.fmt(pt.value)}</strong>`
-    : `${m.worldLabel}: n/a`;
+    : m.worldLabel ? `${m.worldLabel}: n/a` : "";
 }
 
 function syncTimelineControls() {
@@ -203,9 +209,10 @@ document.addEventListener("keydown", e => {
   if (e.key === "?") { openHelp(); return; }
   if (e.key === "l" || e.key === "L") { stopPlay(); setViewYear(null); return; }
   if (e.key === "b" || e.key === "B") { openBubbleChart(); return; }
+  if (e.key === "e" || e.key === "E") { toggleLevel(); return; }
   if (e.key === "r" || e.key === "R") { openRankings(); return; }
   if (/^[1-9]$/.test(e.key)) {
-    const m = METRICS[parseInt(e.key, 10) - 1];
+    const m = level.metrics[parseInt(e.key, 10) - 1];
     if (m) setMetric(m);
   } else if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
     e.preventDefault();

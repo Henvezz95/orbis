@@ -267,3 +267,8 @@
   background: transparent;
   border: 1px dashed #aeb6c0;
 }
+
+/* Regions have 12 indicators: two even rows */
+.regions .cmp-tabs {
+  grid-template-columns: repeat(6, 1fr);
+}

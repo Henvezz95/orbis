@@ -81,7 +81,8 @@ function computeArc(lonlat, anchor, edgeDir, rotate, cx, cy, R) {
     dot = p[0] * q[0] + p[1] * q[1] + p[2] * q[2];
   }
   const omega = Math.acos(Math.max(-1, Math.min(1, dot)));
-  const peak = 0.06 + 0.26 * (omega / Math.PI); // altitude (in globe radii) reached at the end
+  // Altitude (in globe radii) reached at the end; lower when zoomed in, so arcs stay on screen
+  const peak = (0.06 + 0.26 * (omega / Math.PI)) * Math.min(1, baseScale / R);
 
   const N = 44;
   const pts = [];
@@ -134,7 +135,7 @@ function computeArc(lonlat, anchor, edgeDir, rotate, cx, cy, R) {
   tx /= tl;
   ty /= tl;
   const dist = Math.hypot(anchor[0] - E.x, anchor[1] - E.y);
-  const k = Math.max(24, dist * 0.42);
+  const k = Math.max(Math.min(24, dist * 0.6), dist * 0.42);
   const tail = `C${(E.x + tx * k).toFixed(1)},${(E.y + ty * k).toFixed(1)} ` +
     `${(anchor[0] + edgeDir * k).toFixed(1)},${anchor[1].toFixed(1)} ` +
     `${anchor[0].toFixed(1)},${anchor[1].toFixed(1)}`;

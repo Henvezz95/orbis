@@ -84,7 +84,7 @@
     {"countries": ["LKA"], "start": 2022, "end": 2022, "type": "economic", "name": "Sri Lankan economic crisis"},
     {"countries": ["SDN"], "start": 2023, "end": null, "type": "war", "name": "Sudanese civil war"},
     {"countries": ["PSE"], "start": 2023, "end": null, "type": "war", "name": "Gaza war"},
-    {"countries": ["TUR", "SYR"], "start": 2023, "end": 2023, "type": "disaster", "name": "Turkey–Syria earthquake"},
+    {"countries": ["TUR", "SYR", "TR63", "TRC1", "TRB1"], "start": 2023, "end": 2023, "type": "disaster", "name": "Turkey–Syria earthquake"},
     {"countries": ["DZA"], "start": 1954, "end": 1962, "type": "war", "name": "Algerian War of Independence"},
     {"countries": ["ERI"], "start": 1961, "end": 1991, "type": "war", "name": "Eritrean War of Independence"},
     {"countries": ["BLZ"], "start": 1961, "end": 1961, "type": "disaster", "name": "Hurricane Hattie"},

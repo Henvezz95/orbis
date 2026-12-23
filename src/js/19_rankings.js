@@ -30,7 +30,7 @@ function openRankings(opts = {}) {
     pngTitle: () => `${st.mode === "top" ? "Highest" : "Lowest"} ${activeMetric.label}`,
     pngSubtitle: () => `${rankYear()} · ${activeMetric.unit}`,
     pngSource: () => `Source: ${activeMetric.sourceText || BUNDLE.meta.sources[activeMetric.dataKey]}`,
-    pngLegend: () => REGIONS.map((r, i) => ({ color: REGION_COLORS[i], text: r }))
+    pngLegend: () => level.groups.map((r, i) => ({ color: level.groupColors[i], text: r }))
   });
   st.el.querySelectorAll(".rk-mode .scale-btn").forEach(b => {
     b.classList.toggle("active", b.dataset.mode === st.mode);
@@ -86,7 +86,7 @@ function updateRank(st, duration) {
   v.watermark.text(year);
   const all = [];
   store.get(m.dataKey).forEach((_, iso3) => {
-    if (!REGION_OF.has(iso3)) return;
+    if (!level.groupOf.has(iso3)) return;
     const pt = pointAtKey(m.dataKey, iso3, viewYear === null ? null : year);
     if (pt) all.push({ iso3, value: pt.value, year: pt.year });
   });
@@ -94,7 +94,7 @@ function updateRank(st, duration) {
   all.forEach((d, i) => { d.rank = i + 1; });
   st.allRows = all;
   const rows = all.slice(0, v.n);
-  st.el.querySelector(".rk-count").textContent = `${all.length} countries`;
+  st.el.querySelector(".rk-count").textContent = `${all.length} ${level.many}`;
   const selected = windowCountryColors();
 
   const lo = Math.min(0, d3.min(rows, d => d.value) ?? 0);
@@ -103,7 +103,7 @@ function updateRank(st, duration) {
   const ease = playTimer ? d3.easeLinear : d3.easeCubicOut;
 
   // World reference line (for averages / rates)
-  const world = m.worldLine ? pointAtKey(m.dataKey, WORLD, viewYear === null ? null : year) : null;
+  const world = m.worldLine ? pointAtKey(m.dataKey, level.aggregate, viewYear === null ? null : year) : null;
   const ref = v.refG.selectAll("g.wref").data(world && world.value >= lo && world.value <= hi ? [world.value] : []);
   ref.exit().remove();
   const refEnter = ref.enter().append("g").attr("class", "wref");
@@ -112,7 +112,7 @@ function updateRank(st, duration) {
   const refAll = refEnter.merge(ref);
   refAll.select("line").attr("y2", rows.length * v.rowH)
     .transition().duration(duration).ease(ease).attr("x1", d => x(d)).attr("x2", d => x(d));
-  refAll.select("text").attr("y", rows.length * v.rowH + 10).text(d => `World ${m.fmtShort(d)}`)
+  refAll.select("text").attr("y", rows.length * v.rowH + 10).text(d => `${level.aggregateName} ${m.fmtShort(d)}`)
     .transition().duration(duration).ease(ease).attr("x", d => x(d));
 
   const bars = v.barsG.selectAll("g.rk").data(rows, d => d.iso3);
@@ -126,6 +126,7 @@ function updateRank(st, duration) {
       if (event.shiftKey) addToFrontWindow(d.iso3);
       else openCountryWindow(d.iso3);
     });
+  enter.append("title").text(d => [countryNames.get(d.iso3), level.parentName(d.iso3)].filter(Boolean).join(", "));
   enter.append("rect").attr("class", "rk-bar").attr("y", 2).attr("height", v.rowH - 4).attr("x", x(0)).attr("width", 0);
   enter.append("text").attr("class", "rk-rank").attr("x", -132).attr("y", v.rowH / 2 + 3.5)
     .attr("font-size", "9.5px").attr("fill", "#7b838d");
@@ -153,14 +154,14 @@ function updateRank(st, duration) {
     .transition().duration(duration).ease(ease)
     .attr("x", d => x(Math.max(0, d.value)) + 4);
   st.el.querySelector(".rk-foot").textContent = viewYear === null
-    ? "Latest value per country (older ones show the year) · click a bar to open its chart"
-    : `${year} · * = carried from an earlier year · click a bar to open its chart`;
+    ? "Latest values · click a bar for its chart"
+    : `${year} · * = earlier year · click a bar for its chart`;
 }
 
 function rankCsv(st) {
   const m = activeMetric;
   const year = rankYear();
-  const header = ["rank", "iso3", "country", "region", "year", `${m.label} (${m.unit})`];
-  const lines = (st.allRows || []).map(r => [r.rank, r.iso3, countryNames.get(r.iso3) || r.iso3, REGIONS[REGION_OF.get(r.iso3)], r.year, r.value]);
+  const header = ["rank", level.codeHeader, level.one, level.isRegions ? "country" : "region", "year", `${m.label} (${m.unit})`];
+  const lines = (st.allRows || []).map(r => [r.rank, r.iso3, countryNames.get(r.iso3) || r.iso3, level.isRegions ? level.parentName(r.iso3) : level.groups[level.groupOf.get(r.iso3)], r.year, r.value]);
   return { header, lines, name: `ranking-${st.mode}-${m.key}-${year}` };
 }

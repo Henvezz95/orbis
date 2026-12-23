@@ -1,7 +1,10 @@
 """Browser smoke tests on the built page. The World Bank API is blocked, so they use the
 embedded snapshot; d3 and the map geometry still come from the CDN."""
+import functools
+import http.server
 import os
 import sys
+import threading
 from pathlib import Path
 
 import pytest
@@ -12,6 +15,11 @@ sys.path.insert(0, str(ROOT / "scripts"))
 from build import build  # noqa: E402
 
 WINDOWS = ".popup-win:not(.tool-win)"
+
+
+class QuietHandler(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
 
 
 def fake_owid(route):
@@ -25,14 +33,19 @@ def fake_owid(route):
 
 @pytest.fixture(scope="session")
 def page_url():
-    return build().as_uri()
+    """Served over HTTP, because the page downloads regions.json when needed."""
+    handler = functools.partial(QuietHandler, directory=str(build().parent))
+    server = http.server.ThreadingHTTPServer(("localhost", 0), handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    yield f"http://localhost:{server.server_port}/index.html"
+    server.shutdown()
 
 
 @pytest.fixture(scope="session")
 def browser():
     options = {}
     if os.environ.get("HTTPS_PROXY"):
-        options["proxy"] = {"server": os.environ["HTTPS_PROXY"]}
+        options["proxy"] = {"server": os.environ["HTTPS_PROXY"], "bypass": "localhost"}
     if os.environ.get("BROWSER_CHANNEL"):
         options["channel"] = os.environ["BROWSER_CHANNEL"]
     with sync_playwright() as p:
@@ -136,3 +149,40 @@ def test_bubble_trend(open_app):
     page.click(".bx-trend")
     assert not page.is_visible(".bx-stats")
     assert not page.is_visible(".trend-line")
+
+
+def test_regions_level(open_app):
+    page = open_app()
+    page.click("[data-level=regions]")
+    page.wait_for_selector(".region-path", state="attached")
+    names = page.locator(f"{WINDOWS}:visible .popup-name")
+    assert names.all_inner_texts() == ["Emilia-Romagna", "Lombardia · Sicilia · Italy"]
+    for i in range(12):
+        page.locator("#metric-tabs button").nth(i).click()
+        assert page.locator(f"{WINDOWS}:visible .series-line").count() == 4
+        assert "NaN" not in page.inner_text("body") and "undefined" not in page.inner_text("body")
+    page.fill("#country-search", "tuscany")
+    page.press("#country-search", "Enter")
+    page.wait_for_selector(".popup-name:text('Toscana')")
+    page.keyboard.press("e")
+    assert names.all_inner_texts() == ["Italy", "South Korea"]
+    assert page.locator("#metric-tabs button").count() == 8
+
+
+def test_regions_are_restored_from_link(open_app):
+    page = open_app("#m=eu_life&y=2010&w=ITH5,ITA&b=eu_unemployment,eu_gdp_pps,1,0,1&k=top")
+    page.wait_for_selector(".tool-bubble circle")
+    page.wait_for_selector(".tool-rank g.rk")
+    assert page.inner_text("#legend-title") == "Life expectancy"
+    assert page.inner_text("#legend-year") == "2010"
+    assert page.locator(f"{WINDOWS} .popup-name").all_inner_texts() == ["Emilia-Romagna · Italy"]
+    page.click("[data-level=countries]")
+    page.wait_for_selector(".popup-name:text('South Korea')")
+
+
+def test_missing_regions_file_keeps_the_world_view(open_app):
+    page = open_app()
+    page.route("**/regions.json", lambda route: route.abort())
+    page.click("[data-level=regions]")
+    page.wait_for_selector(".toast.show")
+    assert page.locator(f"{WINDOWS}:visible .popup-name").all_inner_texts() == ["Italy", "South Korea"]

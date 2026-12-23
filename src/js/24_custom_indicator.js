@@ -196,6 +196,7 @@ async function loadCustomDef(code) {
 
 function setCustomIndicator(def, activate = true) {
   customDef = def;
+  if (activate) setLevel("countries");
   refreshCustomTab();
   if (activeMetric !== CUSTOM_METRIC) {
     if (activate) setMetric(CUSTOM_METRIC);

@@ -16,7 +16,7 @@ function flashFooter(state, msg) {
 function addCountryToWindow(state, iso3, render = true) {
   if (!hasAnyData(iso3) || state.countries.includes(iso3)) return false;
   if (state.countries.length >= MAX_COMPARE) {
-    flashFooter(state, `Max ${MAX_COMPARE} countries per window`);
+    flashFooter(state, `Max ${MAX_COMPARE} ${level.many} per window`);
     return false;
   }
   assignColor(state, iso3);
@@ -59,7 +59,7 @@ function mergeWindows(source, target) {
   bringToFront(target.el);
   if (added) renderPopup(target, true);
   updateCountryFills();
-  if (skipped) flashFooter(target, `Max ${MAX_COMPARE} countries — ${skipped} not added`);
+  if (skipped) flashFooter(target, `Max ${MAX_COMPARE} ${level.many} — ${skipped} not added`);
 }
 
 // Shift+click on the globe / pills / search: add to the front-most window
@@ -96,13 +96,13 @@ function setupAddBar(state) {
     const matches = searchCountries(q, 10).filter(c => !state.countries.includes(c.iso3));
     results.innerHTML = "";
     if (!matches.length) {
-      results.innerHTML = `<div class="search-item" style="cursor:default;opacity:0.6;">No matching country</div>`;
+      results.innerHTML = `<div class="search-item" style="cursor:default;opacity:0.6;">No matching ${level.one}</div>`;
     }
     matches.forEach(c => {
       const pt = pointAt(state.metric, c.iso3, viewYear);
       const row = document.createElement("div");
       row.className = "search-item";
-      row.innerHTML = `<span>${c.name}</span><span class="val">${pt ? state.metric.fmtShort(pt.value) : "—"}</span>`;
+      row.innerHTML = `<span>${c.name}${level.isRegions ? ` <i>${level.parentName(c.iso3)}</i>` : ""}</span><span class="val">${pt ? state.metric.fmtShort(pt.value) : "—"}</span>`;
       row.addEventListener("click", () => {
         addCountryToWindow(state, c.iso3);
         input.value = "";

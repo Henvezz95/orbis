@@ -91,7 +91,7 @@ function updatePopupValues(state) {
   }
 
   const iso3 = state.countries[0];
-  METRICS.forEach(mm => {
+  level.metrics.forEach(mm => {
     const cell = state.cells.get(mm.key);
     const pt = pointAt(mm, iso3, viewYear);
     cell.querySelector(".k").textContent = mm.variants
@@ -141,17 +141,17 @@ function buildCompareList(state) {
   const list = state.cmpListEl;
   list.innerHTML = `
     <div class="cmp-row cmp-head">
-      <span></span><span>COUNTRY</span><span class="r">VALUE</span><span class="r dh">Δ</span><span></span>
+      <span></span><span>${level.one.toUpperCase()}</span><span class="r">VALUE</span><span class="r dh">Δ</span><span></span>
     </div>`;
   state.cmpHeadDelta = list.querySelector(".dh");
   state.rowEls = new Map();
   state.countries.forEach(iso3 => {
     const row = document.createElement("div");
     row.className = "cmp-row";
-    row.title = "Click to rotate the globe to this country";
+    row.title = `Click to rotate the globe to this ${level.one}`;
     row.innerHTML = `
       <span class="sw" style="background:${seriesColor(state, iso3)}"></span>
-      <span class="nm">${countryNames.get(iso3) || iso3}</span>
+      <span class="nm" title="${level.parentName(iso3)}">${countryNames.get(iso3) || iso3}</span>
       <span class="vl"></span>
       <span class="dl"></span>
       <button class="rm" title="Remove from comparison">×</button>`;

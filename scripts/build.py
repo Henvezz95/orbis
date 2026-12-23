@@ -1,4 +1,4 @@
-"""Assemble the app into one self-contained page: dist/index.html.
+"""Assemble the app into dist/: one page (index.html) plus the regions file it loads on demand.
 
 Usage:
     python scripts/build.py            # build once
@@ -67,10 +67,17 @@ def render_page() -> str:
     return page
 
 
+def write_regions(path: Path) -> None:
+    """European regions: a separate file, downloaded only when that view is opened."""
+    regions = {**load_json("regions.json"), "map": load_json("region_map.json")}
+    path.write_text(json.dumps(regions, separators=(",", ":"), ensure_ascii=False), encoding="utf-8")
+
+
 def build() -> Path:
     DIST.mkdir(exist_ok=True)
     out = DIST / "index.html"
     out.write_text(render_page(), encoding="utf-8")
+    write_regions(DIST / "regions.json")
     shutil.copytree(SITE, DIST, dirs_exist_ok=True)
     print(f"Built {out.relative_to(ROOT)} ({out.stat().st_size / 1e6:.2f} MB)")
     return out

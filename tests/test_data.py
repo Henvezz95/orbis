@@ -9,6 +9,7 @@ import pytest
 DATA = Path(__file__).resolve().parent.parent / "data"
 sys.path.insert(0, str(DATA.parent / "scripts"))
 from check_refresh import find_problems  # noqa: E402
+from prepare_regions import prepare, read_table  # noqa: E402
 from prepare_owid import Unusable, read_columns  # noqa: E402
 
 EVENT_TYPES = {"war", "famine", "disaster", "economic", "political", "epidemic", "demographic"}
@@ -19,7 +20,7 @@ def load(name):
 
 
 def test_local_events_are_valid():
-    names = load("indicators.json")["names"]
+    names = {**load("indicators.json")["names"], **load("regions.json")["regions"]}
     for event in load("events.json")["local"]:
         assert event["name"] and event["type"] in EVENT_TYPES, event
         assert event["countries"] and all(c in names for c in event["countries"]), event
@@ -62,6 +63,38 @@ World,OWID_WRL,2000,7,
 def test_contradictory_owid_values_are_rejected():
     with pytest.raises(Unusable):
         read_columns("entity,code,year,v\nItaly,ITA,2000,1\nItaly,ITA,2000,2\n", {"ITA"})
+
+
+def test_regions_match_map_and_countries():
+    data, shapes = load("regions.json"), load("region_map.json")["regions"]["objects"]["regions"]["geometries"]
+    names = load("indicators.json")["names"]
+    assert {shape["id"] for shape in shapes} == set(data["regions"])
+    assert {region["country"] for region in data["regions"].values()} <= set(names)
+    places = set(data["regions"]) | set(names) | {"EU27"}
+    for key, series in data["metrics"].items():
+        assert data["meta"]["sources"][key]
+        assert sum(place in data["regions"] for place in series) > 200, key
+        assert set(series) <= places, key
+        assert all(values[1] is not None and values[-1] is not None for values in series.values()), key
+
+
+def test_regional_values_are_read_strictly():
+    table = {"id": ["unit", "geo", "time"], "size": [1, 2, 3], "value": {"0": 0, "2": 1.5, "4": 1.2, "5": 9},
+             "dimension": {"geo": {"category": {"index": {"SI03": 0, "ITH5": 1}}},
+                           "time": {"category": {"index": {"2020": 0, "2021": 1, "2099": 2}}}}}
+    assert read_table(table) == {"SI03": {2020: 0}, "ITH5": {2021: 1.2}}  # blanks and future years are left out
+    with pytest.raises(ValueError):
+        read_table({**table, "size": [2, 2, 3]})
+
+
+def test_implausible_regional_values_are_dropped():
+    series = {f"A{i:03}": {year: 1.5 for year in range(2000, 2010)} for i in range(300)}
+    series["A000"][2005] = 0.0
+    ids = {code: code for code in series}
+    packed = prepare("eu_fertility", series, (0.3, 10), ids)
+    assert packed["A000"][6] is None and packed["A001"][6] == 1.5
+    with pytest.raises(ValueError):
+        prepare("eu_fertility", {code: {2000: 0.0} for code in series}, (0.3, 10), ids)
 
 
 def test_refresh_guard():

@@ -1,6 +1,6 @@
-"""Compare refreshed indicators with the committed ones; fail if they look wrong.
+"""Compare refreshed indicators and regions with the committed ones; fail if they look wrong.
 
-Usage: python scripts/check_refresh.py old_indicators.json
+Usage: python scripts/check_refresh.py folder_with_the_previous_files
 Guards the automatic refresh against partial downloads and silent changes such as a
 new base year, which would make the labels in the app wrong.
 """
@@ -11,6 +11,7 @@ from pathlib import Path
 
 from common import DATA
 
+FILES = ("indicators.json", "regions.json")
 MAX_LOST_COUNTRIES = 0.03
 MAX_MEDIAN_CHANGE = 0.05  # typical revision of values both versions have
 
@@ -26,7 +27,7 @@ def find_problems(old: dict, new: dict) -> list:
         new_countries = new["metrics"].get(key, {})
         lost = sorted(set(old_countries) - set(new_countries))
         if len(lost) > MAX_LOST_COUNTRIES * len(old_countries):
-            problems.append(f"{key}: {len(lost)} countries disappeared ({', '.join(lost[:8])})")
+            problems.append(f"{key}: {len(lost)} places disappeared ({', '.join(lost[:8])})")
             continue
         old_last, new_last = (max(s[0] + len(s) - 2 for s in c.values()) for c in (old_countries, new_countries))
         if new_last < old_last:
@@ -41,9 +42,10 @@ def find_problems(old: dict, new: dict) -> list:
 
 
 def main() -> None:
-    old = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
-    new = json.loads((DATA / "indicators.json").read_text(encoding="utf-8"))
-    problems = find_problems(old, new)
+    problems = []
+    for name in FILES:
+        old, new = (json.loads((folder / name).read_text(encoding="utf-8")) for folder in (Path(sys.argv[1]), DATA))
+        problems += find_problems(old, new)
     for problem in problems:
         print(f"::error::{problem}")
     if problems:

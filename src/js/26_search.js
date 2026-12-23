@@ -1,32 +1,36 @@
 // =========================================================================
 // QUICK-JUMP BAR & SEARCH AUTOCOMPLETE
 // =========================================================================
-const FEATURED_COUNTRIES = ["ITA", "KOR", "USA", "CHN", "IND", "JPN", "CHL", "URY", "ARG", "KAZ", "NER", "FRA"];
 const featuredEl = document.getElementById("featured");
-FEATURED_COUNTRIES.forEach(iso3 => {
-  if (!hasAnyData(iso3)) return;
-  const btn = document.createElement("button");
-  btn.className = "pill";
-  btn.textContent = countryNames.get(iso3) || iso3;
-  btn.title = "Click to open · Shift+click to add to the front window";
-  btn.addEventListener("click", (e) => {
-    focusCountry(iso3);
-    if (e.shiftKey) addToFrontWindow(iso3);
-    else openCountryWindow(iso3);
+function buildFeatured() {
+  featuredEl.innerHTML = "";
+  level.featured.filter(hasAnyData).forEach(iso3 => {
+    const btn = document.createElement("button");
+    btn.className = "pill";
+    btn.textContent = countryNames.get(iso3) || iso3;
+    btn.title = "Click to open · Shift+click to add to the front window";
+    btn.addEventListener("click", (e) => {
+      focusCountry(iso3);
+      if (e.shiftKey) addToFrontWindow(iso3);
+      else openCountryWindow(iso3);
+    });
+    featuredEl.appendChild(btn);
   });
-  featuredEl.appendChild(btn);
-});
+}
+buildFeatured();
 
 const searchInput = document.getElementById("country-search");
 const searchResults = document.getElementById("search-results");
-const searchable = Array.from(countryNames.keys()).filter(hasAnyData);
+// Lower-case text that also finds a place, e.g. a region's English name or its country
+const searchExtra = id => (level.searchText ? level.searchText.get(id) || "" : "");
 
 function searchCountries(query, limit) {
   const q = query.trim().toLowerCase();
   if (!q) return [];
-  return searchable
+  return Array.from(countryNames.keys())
+    .filter(hasAnyData)
     .map(iso3 => ({ iso3, name: countryNames.get(iso3) }))
-    .filter(c => c.name.toLowerCase().includes(q) || c.iso3.toLowerCase().includes(q))
+    .filter(c => c.name.toLowerCase().includes(q) || c.iso3.toLowerCase().includes(q) || searchExtra(c.iso3).includes(q))
     .sort((a, b) => {
       const aStarts = a.name.toLowerCase().startsWith(q) ? 0 : 1;
       const bStarts = b.name.toLowerCase().startsWith(q) ? 0 : 1;
@@ -37,6 +41,7 @@ function searchCountries(query, limit) {
 
 function pickSearchResult(iso3, addToFront) {
   searchInput.value = "";
+  searchInput.blur(); // so that keyboard shortcuts work again
   searchResults.classList.remove("open");
   focusCountry(iso3);
   if (addToFront) addToFrontWindow(iso3);
@@ -52,7 +57,7 @@ function renderSearchDropdown(query) {
   const matches = searchCountries(query, 12);
 
   if (!matches.length) {
-    searchResults.innerHTML = `<div class="search-item" style="cursor:default;opacity:0.6;">No matching country</div>`;
+    searchResults.innerHTML = `<div class="search-item" style="cursor:default;opacity:0.6;">No matching ${level.one}</div>`;
     searchResults.classList.add("open");
     return;
   }
@@ -64,7 +69,7 @@ function renderSearchDropdown(query) {
     row.className = "search-item";
     row.dataset.iso = item.iso3;
     row.title = "Click to open · Shift+click to add to the front window";
-    row.innerHTML = `<span>${item.name}</span><span class="val">${pt ? `${activeMetric.fmtShort(pt.value)} (${pt.year})` : "—"}</span>`;
+    row.innerHTML = `<span>${item.name}${level.isRegions ? ` <i>${level.parentName(item.iso3)}</i>` : ""}</span><span class="val">${pt ? `${activeMetric.fmtShort(pt.value)} (${pt.year})` : "—"}</span>`;
     row.addEventListener("click", (e) => pickSearchResult(item.iso3, e.shiftKey));
     searchResults.appendChild(row);
   });
@@ -90,14 +95,17 @@ document.addEventListener("click", e => {
   });
 });
 
-document.getElementById("btn-reset").addEventListener("click", () => {
-  const interpR = d3.interpolate(projection.rotate(), [-14, -36, 0]);
-  const interpS = d3.interpolate(projection.scale(), baseScale);
+let flight = null; // destination while the camera is moving
+function flyTo(rotate, scale) {
+  flight = { rotate, scale };
+  const interpR = d3.interpolate(projection.rotate(), rotate);
+  const interpS = d3.interpolate(projection.scale(), scale);
   d3.transition().duration(550).ease(d3.easeCubicInOut).tween("reset", () => t => {
     projection.rotate(interpR(t)).scale(interpS(t));
     redrawGlobe();
-  });
-});
+  }).on("end", () => { flight = null; });
+}
+document.getElementById("btn-reset").addEventListener("click", () => flyTo(level.home.rotate, baseScale * level.home.zoom));
 
 document.getElementById("btn-close-all").addEventListener("click", () => {
   openWindows.forEach(s => {

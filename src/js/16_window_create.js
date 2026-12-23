@@ -14,12 +14,12 @@ function createWindow(countries, pos) {
       </div>
       <div class="popup-actions">
         <button class="popup-dl" title="Download as PNG image or CSV data">&#10515;</button>
-        <button class="popup-add" title="Add a country to compare (or Shift+click it on the globe)">+</button>
+        <button class="popup-add" title="Add a ${level.one} to compare (or Shift+click it on the globe)">+</button>
         <button class="popup-close" title="Close">×</button>
       </div>
     </div>
     <div class="add-bar">
-      <input class="add-input" type="text" placeholder="Add country to compare..." autocomplete="off" />
+      <input class="add-input" type="text" placeholder="Add ${level.one} to compare..." autocomplete="off" />
       <div class="add-results search-results"></div>
     </div>
     <div class="stat-grid"></div>
@@ -88,7 +88,7 @@ function createWindow(countries, pos) {
 
   // Single-country view: grid of all indicators (click a cell to chart it)
   const grid = winEl.querySelector(".stat-grid");
-  METRICS.forEach(m => {
+  level.metrics.forEach(m => {
     const cell = document.createElement("button");
     cell.className = "stat-cell";
     cell.innerHTML = `<span class="k">${m.short}</span><span class="v"></span>`;
@@ -101,7 +101,7 @@ function createWindow(countries, pos) {
 
   // Comparison view: compact metric tabs
   const tabs = winEl.querySelector(".cmp-tabs");
-  METRICS.forEach(m => {
+  level.metrics.forEach(m => {
     const tab = document.createElement("button");
     tab.className = "cmp-tab";
     tab.textContent = m.cmpShort || m.short;

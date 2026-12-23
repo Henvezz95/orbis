@@ -50,7 +50,7 @@ function csvCell(v) {
 function countryWindowCsv(st) {
   const m = st.metric;
   const cols = st.countries.filter(iso3 => store.get(m.dataKey).has(iso3));
-  if (m.worldLine && store.get(m.dataKey).has(WORLD) && !cols.includes(WORLD)) cols.push(WORLD);
+  if (m.worldLine && store.get(m.dataKey).has(level.aggregate) && !cols.includes(level.aggregate)) cols.push(level.aggregate);
   const years = new Set();
   cols.forEach(iso3 => store.get(m.dataKey).get(iso3).points.forEach(p => years.add(p.year)));
   const header = ["year", ...cols.map(iso3 => `${countryNames.get(iso3) || iso3} (${iso3})`)];

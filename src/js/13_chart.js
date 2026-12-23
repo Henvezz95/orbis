@@ -79,7 +79,7 @@ function renderChart(state, animate) {
     const empty = document.createElement("div");
     empty.className = "chart-empty";
     empty.textContent = multi
-      ? `No data for ${m.label} in these countries.`
+      ? `No data for ${m.label} in these ${level.many}.`
       : `${countryNames.get(state.countries[0]) || state.countries[0]}: no data for ${m.label}.`;
     box.appendChild(empty);
     return;
@@ -90,7 +90,7 @@ function renderChart(state, animate) {
     min: { value: d3.min(seriesList, s => s.entry.min.value) },
     peak: { value: d3.max(seriesList, s => s.entry.peak.value) }
   };
-  const world = m.worldLine && !state.countries.includes(WORLD) ? store.get(m.dataKey).get(WORLD) : null;
+  const world = m.worldLine && !state.countries.includes(level.aggregate) ? store.get(m.dataKey).get(level.aggregate) : null;
   const boxW = box.clientWidth || 332;
   const boxH = box.clientHeight || 182;
   const margin = { top: 14, right: 16, bottom: 24, left: 42 };
@@ -435,7 +435,7 @@ function renderChart(state, animate) {
         if (m.hoverExtra) {
           extra = m.hoverExtra(pt.value);
         } else if (world && world.byYear.has(pt.year)) {
-          extra = ` · World ${m.fmtShort(world.byYear.get(pt.year))}`;
+          extra = ` · ${level.aggregateName} ${m.fmtShort(world.byYear.get(pt.year))}`;
         }
         const evLines = eventLinesAt(seriesList[0].iso3, m.key, pt.year);
         const globLines = eventsGlobal ? globalEventsAt(pt.year).map(ev => ev.name) : [];
@@ -474,16 +474,16 @@ function renderChart(state, animate) {
       rows.sort((a, b) => b[1] - a[1]);
       let html = `<div class="ht-year">${year}</div>`;
       html += rows.length
-        ? rows.map(([s, v]) => `<div class="ht-row"><i style="background:${s.color}"></i>${s.iso3}<b>${m.fmtShort(v)}</b></div>`).join("")
+        ? rows.map(([s, v]) => `<div class="ht-row"><i style="background:${s.color}"></i>${placeCode(s.iso3)}<b>${m.fmtShort(v)}</b></div>`).join("")
         : `<div class="ht-row">no data</div>`;
       if (world && world.byYear.has(year)) {
-        html += `<div class="ht-row ht-world"><i></i>World<b>${m.fmtShort(world.byYear.get(year))}</b></div>`;
+        html += `<div class="ht-row ht-world"><i></i>${level.aggregateName}<b>${m.fmtShort(world.byYear.get(year))}</b></div>`;
       }
       if (eventsGlobal) {
         globalEventsAt(year).forEach(ev => { html += `<div class="ht-event glob">&#9632; ${ev.name}</div>`; });
       }
       const cmpEvents = [];
-      seriesList.forEach(s => eventLinesAt(s.iso3, m.key, year).forEach(t => cmpEvents.push(`${s.iso3}: ${t}`)));
+      seriesList.forEach(s => eventLinesAt(s.iso3, m.key, year).forEach(t => cmpEvents.push(`${placeCode(s.iso3)}: ${t}`)));
       cmpEvents.slice(0, 6).forEach(t => { html += `<div class="ht-event">&#9873; ${t}</div>`; });
       if (cmpEvents.length > 6) html += `<div class="ht-event">+${cmpEvents.length - 6} more</div>`;
       hoverTag.classList.add("multi");

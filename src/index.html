@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>orbis.exe — Orbis Terrarum · World Indicators Atlas (1960–{{LAST_YEAR}})</title>
-  <meta name="description" content="Interactive 3D globe of world indicators since 1960: GDP, fertility, child mortality, life expectancy, HDI emissions, energy, democracy and ~1,600 more indicators." />
+  <meta name="description" content="Interactive 3D globe of world indicators since 1960: GDP, fertility, child mortality, life expectancy, HDI, emissions, energy, democracy and ~1,600 more indicators." />
   <meta property="og:type" content="website" />
   <meta property="og:title" content="orbis.exe — World Indicators Atlas" />
   <meta property="og:description" content="Explore, compare and animate world indicators since 1960 on an interactive globe." />
@@ -66,6 +66,10 @@
     </header>
 
     <div class="quick-bar" id="quick-bar">
+      <div class="metric-tabs level-tabs" id="level-tabs">
+        <button class="metric-tab active" data-level="countries" title="Countries of the world (E switches)">World</button>
+        <button class="metric-tab" data-level="regions" title="European regions, from Eurostat (E switches)">Europe&rsquo;s regions</button>
+      </div>
       <span class="quick-label">METRIC:</span>
       <div class="metric-tabs" id="metric-tabs"></div>
       <span class="quick-sep"></span>
@@ -105,7 +109,7 @@
           <button id="tl-latest" class="tl-btn active" title="Show each country's most recent value">Latest</button>
         </div>
         <div class="legend-note">
-          Drag to rotate · Scroll or pinch to zoom · Click a country for a chart window · <b>Shift+click</b> adds it to the front window · Drag a window onto another to compare · Drag window corners to resize · ◆ crisis markers (see Events) · Keys 1–8 metric (8 = Custom: pick from ~1,600 indicators), &larr;/&rarr; year, Space play · press <b>?</b> for all shortcuts.
+          Drag to rotate · Scroll or pinch to zoom · Click a place for a chart window · <b>Shift+click</b> adds it to the front window · Drag a window onto another to compare · Drag window corners to resize · ◆ crisis markers (see Events) · <span class="world-only">Keys 1–8 metric (8 = Custom: pick from ~1,600 indicators), </span><b>E</b> switches between the world and Europe&rsquo;s regions, &larr;/&rarr; year, Space play · press <b>?</b> for all shortcuts.
         </div>
         <div class="legend-source" id="legend-source"></div>
       </div>
@@ -142,6 +146,7 @@
           <tr><td><kbd>L</kbd></td><td>Back to latest values</td></tr>
           <tr><td><kbd>B</kbd></td><td>Open a bubble chart</td></tr>
           <tr><td><kbd>R</kbd></td><td>Open rankings (bar chart race)</td></tr>
+          <tr><td><kbd>E</kbd></td><td>Switch between countries and Europe&rsquo;s regions</td></tr>
           <tr><td><kbd>Esc</kbd></td><td>Close menus, picker and this help</td></tr>
           <tr><td><kbd>?</kbd></td><td>Show this help</td></tr>
           <tr class="sep"><td>Drag</td><td>Rotate the globe · two fingers or scroll to zoom</td></tr>
@@ -151,7 +156,7 @@
           <tr><td>Corners</td><td>Resize a window · double-click the grip to reset</td></tr>
           <tr><td>&#10515;</td><td>Download a window as PNG or CSV</td></tr>
         </table>
-        <p class="help-about"><b>orbis.exe</b> takes its name from <i>Theatrum Orbis Terrarum</i> (&ldquo;Theatre of the World&rdquo;), Abraham Ortelius&rsquo;s 1570 atlas, considered the first modern atlas. Data: World Bank, UN, UNDP and Our World in Data, snapshot of {{SNAPSHOT_DATE}}, plus live World Bank and Our World in Data downloads.</p>
+        <p class="help-about"><b>orbis.exe</b> takes its name from <i>Theatrum Orbis Terrarum</i> (&ldquo;Theatre of the World&rdquo;), Abraham Ortelius&rsquo;s 1570 atlas, considered the first modern atlas. Data: World Bank, UN, UNDP, Eurostat and Our World in Data, snapshot of {{SNAPSHOT_DATE}}, plus live World Bank and Our World in Data downloads. Region boundaries: &copy; EuroGeographics.</p>
       </div>
     </div>
   </div>

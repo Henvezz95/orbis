@@ -1,7 +1,30 @@
 // =========================================================================
 // VIEW STATE, COLOR SCALES & RANKS
 // =========================================================================
-let activeMetric = METRICS[0];
+// The app shows one level at a time: countries, or European regions (added by 31_regions.js
+// when first opened). Everything that depends on the kind of place is read from here.
+const isRegionKey = dataKey => dataKey.startsWith("eu_");
+const LEVELS = {
+  countries: {
+    id: "countries", isRegions: false,
+    one: "country", many: "countries", codeHeader: "iso3",
+    metrics: METRICS,
+    aggregate: WORLD, aggregateName: "World",
+    isPlace: id => id !== WORLD,
+    parentName: () => "",
+    groups: BUNDLE.regions,
+    groupOf: new Map(Object.entries(BUNDLE.regionOf)),
+    groupColors: ["#e5484d", "#f2b134", "#4caf50", "#14a3a3", "#7e57c2", "#ec6d2b", "#2f80d1"],
+    groupNote: "World Bank regions",
+    sizeKey: "population", sizeMax: 1.45e9,
+    bubble: { yKey: "fertility", xKey: "gdppc", xLog: true, yLog: false },
+    featured: ["ITA", "KOR", "USA", "CHN", "IND", "JPN", "CHL", "URY", "ARG", "KAZ", "NER", "FRA"],
+    starters: { left: ["ITA"], right: ["KOR"], phone: ["ITA", "KOR"] },
+    home: { rotate: [-14, -36, 0], zoom: 1 }, maxZoom: 5.2
+  }
+};
+let level = LEVELS.countries;
+let activeMetric = level.metrics[0];
 let viewYear = null; // null = each country's latest value
 
 function makeColorScale(color) {
@@ -26,7 +49,7 @@ let rankInfo = { ranks: new Map(), total: 0 };
 function recomputeRanks() {
   const rows = [];
   store.get(activeMetric.dataKey).forEach((_, iso3) => {
-    if (iso3 === WORLD) return;
+    if (!level.isPlace(iso3)) return;
     const pt = pointAt(activeMetric, iso3, viewYear);
     if (pt) rows.push([iso3, pt.value]);
   });

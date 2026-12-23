@@ -4,10 +4,7 @@
 //     but kept in their own registry: they never merge or draw arcs.
 // =========================================================================
 const toolWindows = new Map(); // id -> state
-const REGIONS = BUNDLE.regions;
-const REGION_OF = new Map(Object.entries(BUNDLE.regionOf));
-const REGION_COLORS = ["#e5484d", "#f2b134", "#4caf50", "#14a3a3", "#7e57c2", "#ec6d2b", "#2f80d1"];
-const regionColor = iso3 => (REGION_OF.has(iso3) ? REGION_COLORS[REGION_OF.get(iso3)] : "#9aa1a9");
+const regionColor = iso3 => (level.groupOf.has(iso3) ? level.groupColors[level.groupOf.get(iso3)] : "#9aa1a9");
 
 // Countries shown in country windows, with their series color (front window wins)
 function windowCountryColors() {
@@ -21,6 +18,11 @@ function windowCountryColors() {
 function shortName(iso3, max = 18) {
   const n = countryNames.get(iso3) || iso3;
   return n.length > max ? `${n.slice(0, max - 1)}…` : n;
+}
+
+// Short label for tight spots: the ISO code of a country, the name of a region
+function placeCode(id) {
+  return level.groupOf.has(id) && level.isRegions ? shortName(id, 14) : id;
 }
 
 function createToolWindow(kind, { badge, width, chartH, controlsHTML, legendHTML = "", footerHTML, pos }) {
@@ -91,7 +93,7 @@ function centredPos(width, height) {
 }
 
 function metricOptionsHTML(selected) {
-  return METRICS.map(m => {
+  return level.metrics.map(m => {
     const text = m.custom ? `Custom: ${m.label}` : m.tab;
     return `<option value="${m.key}"${m.key === selected ? " selected" : ""}>${text}</option>`;
   }).join("");
@@ -136,7 +138,7 @@ function seriesExtent(dataKey) {
   if (extentCache.has(dataKey)) return extentCache.get(dataKey);
   const vals = [];
   store.get(dataKey).forEach((e, iso3) => {
-    if (iso3 === WORLD || !REGION_OF.has(iso3)) return;
+    if (!level.groupOf.has(iso3)) return;
     e.points.forEach(p => vals.push(p.value));
   });
   vals.sort(d3.ascending);

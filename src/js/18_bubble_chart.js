@@ -12,17 +12,17 @@ function openBubbleChart(opts = {}) {
       <button class="tool-toggle bx-ylog" title="Logarithmic Y axis">log</button>
       <label class="tc-label">X <select class="tc-select bx-x"></select></label>
       <button class="tool-toggle bx-xlog" title="Logarithmic X axis">log</button>
-      <button class="tool-toggle bx-trend" title="Trend line and correlation across the countries shown. Correlation is not causation.">trend</button>
+      <button class="tool-toggle bx-trend" title="Trend line and correlation across the ${level.many} shown. Correlation is not causation.">trend</button>
       <span class="bx-measure"><span class="measure-label">GDP</span><span class="measure-group"></span></span>
       <button class="tool-play" title="Play the timeline">&#9654; Play</button>`,
     legendHTML: `<div class="bx-stats"></div><div class="region-key"></div>`,
     footerHTML: `<span class="foot-left">Bubble size = population · click a bubble to open its chart</span><span class="delta-pill bx-year"></span>`
   });
   Object.assign(st, {
-    yKey: opts.yKey || "fertility",
-    xKey: opts.xKey || "gdppc",
-    xLog: opts.xLog !== undefined ? opts.xLog : true,
-    yLog: opts.yLog !== undefined ? opts.yLog : false,
+    yKey: opts.yKey || level.bubble.yKey,
+    xKey: opts.xKey || level.bubble.xKey,
+    xLog: opts.xLog !== undefined ? opts.xLog : level.bubble.xLog,
+    yLog: opts.yLog !== undefined ? opts.yLog : level.bubble.yLog,
     trend: opts.trend !== undefined ? opts.trend : true,
     regionFocus: null,
     render: () => renderBubble(st),
@@ -31,13 +31,13 @@ function openBubbleChart(opts = {}) {
     onSelection: () => updateBubbles(st, 0),
     csv: () => bubbleCsv(st),
     pngTitle: () => st.nameEl.textContent,
-    pngSubtitle: () => `${bubbleYear(st)} · bubble size = population · colors = World Bank regions${st.trend && st.fit ? ` · R² ${st.fit.r2.toFixed(2)}, n = ${st.fit.n}` : ""}`,
+    pngSubtitle: () => `${bubbleYear(st)} · bubble size = population · colors = ${level.groupNote}${st.trend && st.fit ? ` · R² ${st.fit.r2.toFixed(2)}, n = ${st.fit.n}` : ""}`,
     pngSource: () => {
       const mX = METRIC_BY_KEY.get(st.xKey);
       const mY = METRIC_BY_KEY.get(st.yKey);
       return `Sources: ${mY.sourceText || BUNDLE.meta.sources[mY.dataKey]}; ${mX.sourceText || BUNDLE.meta.sources[mX.dataKey]}`;
     },
-    pngLegend: () => REGIONS.map((r, i) => ({ color: REGION_COLORS[i], text: r }))
+    pngLegend: () => level.groups.map((r, i) => ({ color: level.groupColors[i], text: r }))
   });
 
   st.measureBtns = buildMeasureGroup(st.el.querySelector(".bx-measure .measure-group"));
@@ -51,10 +51,10 @@ function openBubbleChart(opts = {}) {
   st.el.querySelector(".tool-play").addEventListener("click", togglePlay);
 
   const key = st.el.querySelector(".region-key");
-  REGIONS.forEach((r, i) => {
+  level.groups.forEach((r, i) => {
     const b = document.createElement("button");
     b.className = "rk-item";
-    b.innerHTML = `<i style="background:${REGION_COLORS[i]}"></i>${r}`;
+    b.innerHTML = `<i style="background:${level.groupColors[i]}"></i>${r}`;
     b.title = "Click to highlight this region (click again to show all)";
     b.addEventListener("click", () => {
       st.regionFocus = st.regionFocus === i ? null : i;
@@ -120,7 +120,7 @@ function renderBubble(st) {
   const xScale = mkScale(exX, xLog, [0, innerW]);
   const yScale = mkScale(exY, yLog, [innerH, 0]);
   const rMax = Math.max(14, Math.min(innerW, innerH) * 0.085);
-  const rScale = d3.scaleSqrt().domain([0, 1.45e9]).range([0, rMax]);
+  const rScale = d3.scaleSqrt().domain([0, level.sizeMax]).range([0, rMax]);
 
   const svgSel = d3.select(box).append("svg")
     .attr("viewBox", `0 0 ${boxW} ${boxH}`)
@@ -196,13 +196,13 @@ function updateBubbles(st, duration) {
 
   const rows = [];
   store.get(v.mX.dataKey).forEach((_, iso3) => {
-    if (!REGION_OF.has(iso3)) return;
+    if (!level.groupOf.has(iso3)) return;
     const px = pointAtKey(v.mX.dataKey, iso3, year);
     const py = pointAtKey(v.mY.dataKey, iso3, year);
     if (!px || !py) return;
     if ((v.xLog && px.value <= 0) || (v.yLog && py.value <= 0)) return;
-    const pop = pointAtKey("population", iso3, year);
-    rows.push({ iso3, x: px.value, y: py.value, pop: pop ? pop.value : 2e5, region: REGION_OF.get(iso3) });
+    const pop = pointAtKey(level.sizeKey, iso3, year);
+    rows.push({ iso3, x: px.value, y: py.value, pop: pop ? pop.value : 2e5, region: level.groupOf.get(iso3) });
   });
   rows.sort((a, b) => b.pop - a.pop); // big bubbles first, small ones on top
   st.lastRows = rows;
@@ -216,18 +216,18 @@ function updateBubbles(st, duration) {
     .attr("cx", d => v.xScale(d.x))
     .attr("cy", d => v.yScale(d.y))
     .attr("r", 0)
-    .attr("fill", d => REGION_COLORS[d.region])
+    .attr("fill", d => level.groupColors[d.region])
     .style("cursor", "pointer")
     .on("pointerenter", function (event, d) {
       d3.select(this).attr("stroke-width", 2.2);
       const [px, py] = d3.pointer(event, st.chartBox);
       const cur = st.lastRows.find(r => r.iso3 === d.iso3) || d;
       toolHover(st,
-        `<div><b>${countryNames.get(d.iso3) || d.iso3}</b> · ${bubbleYear(st)}</div>` +
+        `<div><b>${countryNames.get(d.iso3) || d.iso3}</b>${level.isRegions ? `, ${level.parentName(d.iso3)}` : ""} · ${bubbleYear(st)}</div>` +
         `<div class="ht-row">${v.mY.tab}<b>${v.mY.fmt(cur.y)}</b></div>` +
         `<div class="ht-row">${v.mX.tab}<b>${v.mX.fmt(cur.x)}</b></div>` +
         `<div class="ht-row">Population<b>${fmtCompact(cur.pop)}</b></div>` +
-        `<div class="ht-event glob">${REGIONS[d.region]} · click: chart · shift: compare</div>`, px, py);
+        `<div class="ht-event glob">${level.groups[d.region]} · click: chart · shift: compare</div>`, px, py);
     })
     .on("pointerleave", function (event, d) {
       d3.select(this).attr("stroke-width", windowCountryColors().has(d.iso3) ? 2.2 : 0.7);
@@ -322,15 +322,15 @@ function updateTrend(st, duration) {
   v.trendLine.style("display", fit ? null : "none");
   statsEl.style.display = st.trend ? "" : "none";
   if (!st.trend) return;
-  const where = st.regionFocus === null ? "" : ` · ${REGIONS[st.regionFocus]}`;
+  const where = st.regionFocus === null ? "" : ` · ${level.groups[st.regionFocus]}`;
   if (!fit) {
-    statsEl.textContent = `Trend needs at least ${MIN_TREND_COUNTRIES} countries with different values (${rows.length} here)${where}`;
+    statsEl.textContent = `Trend needs at least ${MIN_TREND_COUNTRIES} ${level.many} with different values (${rows.length} here)${where}`;
     return;
   }
   const strength = Math.abs(fit.r) >= 0.7 ? "strong" : Math.abs(fit.r) >= 0.4 ? "moderate" : Math.abs(fit.r) >= 0.2 ? "weak" : "little or no";
   const scales = [v.xLog && "X", v.yLog && "Y"].filter(Boolean).join(" and ");
   statsEl.innerHTML = `<b>R² ${fit.r2.toFixed(2)}</b> · r ${fit.r < 0 ? "−" : ""}${Math.abs(fit.r).toFixed(2)} · ${strength} ` +
-    `correlation · ${fit.n} countries${scales ? ` · log ${scales}` : ""}${where} · <i>not proof of cause</i>`;
+    `correlation · ${fit.n} ${level.many}${scales ? ` · log ${scales}` : ""}${where} · <i>not proof of cause</i>`;
   // Straight in plot space, because the fit uses the same log/linear values as the axes
   const [x0, x1] = d3.extent(rows, r => r.x);
   const toY = x => {
@@ -346,7 +346,7 @@ function bubbleCsv(st) {
   const v = st.view;
   if (!v) return null;
   const year = bubbleYear(st);
-  const header = ["iso3", "country", "region", "year", `${v.mY.label} (${v.mY.unit})`, `${v.mX.label} (${v.mX.unit})`, "population"];
-  const lines = (st.lastRows || []).map(r => [r.iso3, countryNames.get(r.iso3) || r.iso3, REGIONS[r.region], year, r.y, r.x, Math.round(r.pop)]);
+  const header = [level.codeHeader, level.one, level.isRegions ? "country" : "region", "year", `${v.mY.label} (${v.mY.unit})`, `${v.mX.label} (${v.mX.unit})`, "population"];
+  const lines = (st.lastRows || []).map(r => [r.iso3, countryNames.get(r.iso3) || r.iso3, level.isRegions ? level.parentName(r.iso3) : level.groups[r.region], year, r.y, r.x, Math.round(r.pop)]);
   return { header, lines, name: `bubbles-${v.mY.key}-vs-${v.mX.key}-${year}` };
 }

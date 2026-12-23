@@ -1,6 +1,6 @@
 // =========================================================================
 // VIEW STATE IN THE ADDRESS (#hash) — restored on load; "Copy link"
-//      m metric · g GDP measure · y year · c custom indicator · w windows
+//      m metric (its level, countries or regions, follows) · g GDP measure · y year · c custom indicator · w windows
 //      (countries, ";" between windows) · b bubble chart · k rankings ·
 //      r globe lon,lat,zoom · ev events flags · arcs
 // =========================================================================
@@ -56,6 +56,10 @@ function writeViewHash() {
 }
 
 async function applyView(v) {
+  if (isRegionKey(v.m) && !(await setLevel("regions", { restoring: true }))) {
+    openDefaultWindows();
+    return;
+  }
   if (v.g && GDP_MEASURES.some(x => x.id === v.g)) {
     gdpMeasure = v.g;
     syncMeasureButtons();
@@ -76,10 +80,11 @@ async function applyView(v) {
     const [lon, lat, zoom] = v.r.split(",").map(Number);
     if ([lon, lat, zoom].every(Number.isFinite)) {
       projection.rotate([lon, Math.max(-85, Math.min(85, lat)), 0]);
-      projection.scale(baseScale * Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, zoom)));
+      projection.scale(baseScale * Math.max(MIN_ZOOM, Math.min(level.maxZoom, zoom)));
     }
   }
-  setMetric(METRIC_BY_KEY.get(v.m) || METRICS[0]);
+  if (!v.r) projection.rotate(level.home.rotate).scale(baseScale * level.home.zoom);
+  setMetric(level.metrics.find(m => m.key === v.m) || level.metrics[0]);
   if (v.y && /^\d{4}$/.test(v.y)) setViewYear(+v.y);
 
   (v.w || "").split(";").filter(Boolean).forEach((set, i) => {
@@ -88,7 +93,7 @@ async function applyView(v) {
   });
   if (v.b) {
     const [yKey, xKey, xl, yl, trend] = v.b.split(",");
-    if (METRIC_BY_KEY.has(yKey) && METRIC_BY_KEY.has(xKey)) {
+    if ([yKey, xKey].every(key => level.metrics.some(m => m.key === key))) {
       openBubbleChart({ yKey, xKey, xLog: xl === "1", yLog: yl === "1", trend: trend !== "0" });
     }
   }

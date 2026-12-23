@@ -19,7 +19,7 @@ const projection = d3.geoOrthographic()
   .rotate([-14, -36, 0]) // Centered nicely on Europe/Mediterranean at load
   .clipAngle(90);
 
-const pathGen = d3.geoPath(projection);
+const pathGen = d3.geoPath(projection).digits(1); // 0.1 px is enough, and faster to draw
 const graticule = d3.geoGraticule10();
 
 const defs = svg.append("defs");
@@ -52,11 +52,26 @@ const countriesG = globeG.append("g").attr("class", "countries-layer");
 let worldFeatures = [];
 const featureByIso3 = new Map();
 
+// Shapes coloured by the metric, and every shape visible at the current level
+const placePaths = () => (level.isRegions ? regionsG.selectAll("path.country-path") : countriesG.selectAll("path.country-path"));
+const mapPaths = () => (level.isRegions ? globeG.selectAll("path.region-map") : placePaths());
+
 function redrawGlobe() {
   spherePath.attr("d", pathGen);
   gratPath.attr("d", pathGen);
-  countriesG.selectAll("path.country-path").attr("d", pathGen);
+  mapPaths().attr("d", pathGen);
   updateArcs();
+}
+
+// At most one redraw per frame while dragging or zooming
+let redrawQueued = false;
+function scheduleRedraw() {
+  if (redrawQueued) return;
+  redrawQueued = true;
+  requestAnimationFrame(() => {
+    redrawQueued = false;
+    redrawGlobe();
+  });
 }
 
 function updateCountryFills() {
@@ -65,7 +80,7 @@ function updateCountryFills() {
   Array.from(openWindows.values())
     .sort((a, b) => (+a.el.style.zIndex || 0) - (+b.el.style.zIndex || 0))
     .forEach(st => st.countries.forEach(iso3 => outline.set(iso3, seriesColor(st, iso3))));
-  countriesG.selectAll("path.country-path")
+  placePaths()
     .attr("fill", d => getCountryFill(d.properties.iso3))
     .classed("selected", d => outline.has(d.properties.iso3))
     .style("stroke", d => outline.get(d.properties.iso3) || null);
@@ -80,15 +95,14 @@ let lastSelectionSignature = "";
 // Globe gestures: one pointer (mouse or finger) rotates, two fingers pinch-zoom.
 // Listeners for move/up go on window (no pointer capture) so clicks still reach countries.
 const MIN_ZOOM = 0.6;
-const MAX_ZOOM = 5.2;
 const activePointers = new Map(); // pointerId -> [clientX, clientY]
 let rotateStart = null;           // { rot, pos } while one pointer is down
 let pinchStart = null;            // { dist, scale } while two pointers are down
 let wasDragged = false;
 
 function setZoom(scale) {
-  projection.scale(Math.max(baseScale * MIN_ZOOM, Math.min(baseScale * MAX_ZOOM, scale)));
-  redrawGlobe();
+  projection.scale(Math.max(baseScale * MIN_ZOOM, Math.min(baseScale * level.maxZoom, scale)));
+  scheduleRedraw();
 }
 
 function pointerDistance() {
@@ -123,7 +137,7 @@ function onGlobePointerMove(e) {
       Math.max(-85, Math.min(85, rotateStart.rot[1] - dy * k)),
       0
     ]);
-    redrawGlobe();
+    scheduleRedraw();
   }
 }
 
@@ -202,6 +216,7 @@ function showTooltip(event, d) {
     ttYear.textContent = `${m.unitShort} · ${pt.year}`;
     const rank = rankInfo.ranks.get(iso3);
     const lines = [];
+    if (level.isRegions) lines.push(level.parentName(iso3));
     if (m.note) lines.push(m.note(pt.value));
     if (rank) lines.push(`#${rank} of ${rankInfo.total} (highest first)`);
     if (eventsLocal && viewYear !== null) {
@@ -212,9 +227,10 @@ function showTooltip(event, d) {
   } else {
     ttVal.textContent = "N/A";
     ttYear.textContent = viewYear === null ? "" : String(viewYear);
-    ttHint.innerHTML = hasAnyData(iso3)
+    const parent = level.parentName(iso3);
+    ttHint.innerHTML = (parent ? `${parent}<br>` : "") + (hasAnyData(iso3)
       ? `No ${m.label} data${viewYear === null ? "" : " for this year"}<br>Click: chart · Shift+click: compare`
-      : "No data available";
+      : level.noDataText || "No data available");
   }
   tooltipEl.style.display = "block";
   const w = tooltipEl.offsetWidth || 190;

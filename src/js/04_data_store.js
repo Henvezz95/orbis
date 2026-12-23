@@ -32,16 +32,16 @@ function recomputeYearRange(dataKey) {
   let lo = Infinity;
   let hi = -Infinity;
   store.get(dataKey).forEach((e, iso3) => {
-    if (iso3 === WORLD) return;
+    if (AGGREGATES.has(iso3)) return;
     lo = Math.min(lo, e.first.year);
     hi = Math.max(hi, e.latest.year);
   });
   yearRange.set(dataKey, [lo, hi]);
 }
 
-DATA_SERIES.forEach(({ dataKey, scale }) => {
+// Series are packed as { place: [firstYear, value, value, null, ...] }
+function loadPackedSeries(dataKey, raw, scale) {
   const map = new Map();
-  const raw = BUNDLE.metrics[dataKey] || {};
   for (const [iso3, arr] of Object.entries(raw)) {
     const y0 = arr[0];
     const pts = [];
@@ -53,11 +53,13 @@ DATA_SERIES.forEach(({ dataKey, scale }) => {
   }
   store.set(dataKey, map);
   recomputeYearRange(dataKey);
-});
+}
+DATA_SERIES.forEach(({ dataKey, scale }) => loadPackedSeries(dataKey, BUNDLE.metrics[dataKey] || {}, scale));
 
+// Does the current level (countries or regions) have anything to show for this place?
 function hasAnyData(iso3) {
-  for (const map of store.values()) {
-    if (map.has(iso3)) return true;
+  for (const [dataKey, map] of store) {
+    if (isRegionKey(dataKey) === level.isRegions && map.has(iso3)) return true;
   }
   return false;
 }

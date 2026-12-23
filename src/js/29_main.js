@@ -29,6 +29,16 @@ recomputeRanks();
 syncTimelineControls();
 updateStatus();
 
+// Something to look at straight away; small screens get one comparison instead of two windows
+function openDefaultWindows() {
+  if (stageEl.clientWidth < 720) {
+    createWindow(level.starters.phone, { x: 8, y: 8 });
+  } else {
+    createWindow(level.starters.left, computePopupPosition("left"));
+    createWindow(level.starters.right, computePopupPosition("right"));
+  }
+}
+
 loadWorldTopology()
   .then(world => {
     initBanner.style.display = "none";
@@ -68,17 +78,9 @@ loadWorldTopology()
     redrawGlobe();
 
     const savedView = parseViewHash();
-    if (savedView) {
-      applyView(savedView);
-    } else if (stageEl.clientWidth < 720) {
-      // Small screens get one comparison window instead of two overlapping ones
-      createWindow(["ITA", "KOR"], { x: 8, y: 8 });
-    } else {
-      // Open Italy and South Korea by default so user immediately sees the charts
-      openCountryWindow("ITA", "left");
-      openCountryWindow("KOR", "right");
-    }
-    setInterval(writeViewHash, 700);
+    if (!savedView) openDefaultWindows();
+    // The address is rewritten only once a saved view is fully restored
+    Promise.resolve(savedView && applyView(savedView)).finally(() => setInterval(writeViewHash, 700));
 
     // Non-blocking background refresh of the active metric
     syncMetricLive(activeMetric);

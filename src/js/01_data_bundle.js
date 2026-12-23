@@ -7,6 +7,8 @@ const ISO_NUM_MAP = BUNDLE.isoCountries;
 // Features in countries-110m that carry no numeric id
 const NAME_TO_ISO3 = { "Kosovo": "XKX" };
 const WORLD = "WLD";
+const EU = "EU27";
+const AGGREGATES = new Set([WORLD, EU]);
 const FIRST_DATA_YEAR = 1960;
 const LAST_DATA_YEAR = new Date().getFullYear() - 1; // the current year is incomplete or a projection
 const CARRY_YEARS = 3; // in year mode, reuse a country's value from up to N years earlier
