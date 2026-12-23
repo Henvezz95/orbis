@@ -1,7 +1,6 @@
 // =========================================================================
 // METRIC SWITCHER, LEGEND & TIMELINE
 // =========================================================================
-const brandSubEl = document.getElementById("brand-sub");
 const legendTitleEl = document.getElementById("legend-title");
 const legendUnitEl = document.getElementById("legend-unit");
 const legendBarEl = document.getElementById("legend-bar");
@@ -73,7 +72,6 @@ function renderLegend() {
   });
 
   legendSourceEl.textContent = `Source: ${m.sourceText || BUNDLE.meta.sources[m.dataKey] || "—"}`;
-  brandSubEl.textContent = `— ${m.label} (${yearRange.get(m.dataKey).join("–")})`;
   renderLegendWorld();
 }
 

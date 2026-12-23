@@ -33,20 +33,6 @@ let gdpMeasure = "nominal";
 
 const METRICS = [
   {
-    key: "fertility", tab: "Fertility", label: "Fertility rate", short: "TFR",
-    unit: "children per woman (total fertility rate)", unitShort: "children / woman",
-    scale: 1, wbCode: "SP.DYN.TFRT.IN",
-    color: { type: "linear", domain: [0.8, 6.5], interpolator: d3.interpolateYlOrRd, t0: 0 },
-    legendTicks: [1, 2.1, 3.5, 5, 6.5],
-    fmt: v => v.toFixed(2), fmtShort: v => v.toFixed(2), fmtAxis: fmtTrim,
-    refLines: [{ value: 2.1, label: "2.1 repl.", forceVisible: true }],
-    chartModes: [{ id: "auto", label: "Auto" }, { id: "fixed", label: "0–8", domain: [0, 8] }],
-    minSpan: 1.5,
-    hoverExtra: v => { const d = v - 2.1; return ` (${d >= 0 ? "+" : ""}${d.toFixed(2)} vs 2.1)`; },
-    note: v => (v < 2.1 ? "Below 2.1 replacement" : "Above 2.1 replacement"),
-    footer: "peak", goodDir: "up", worldLine: true, worldLabel: "World avg"
-  },
-  {
     key: "gdp", tab: "GDP", label: "GDP", short: "GDP",
     // unit, unitShort, color, legendTicks, wbCode and dataKey come from the selected GDP measure
     variants: {
@@ -98,6 +84,20 @@ const METRICS = [
     fmt: fmtUsd, fmtShort: v => fmtCompact(v, "$"), fmtAxis: v => fmtCompactAxis(v, "$"),
     chartModes: [{ id: "lin", label: "Lin" }, { id: "log", label: "Log" }],
     footer: "since", goodDir: "up", worldLine: true, worldLabel: "World avg"
+  },
+  {
+    key: "fertility", tab: "Fertility", label: "Fertility rate", short: "TFR",
+    unit: "children per woman (total fertility rate)", unitShort: "children / woman",
+    scale: 1, wbCode: "SP.DYN.TFRT.IN",
+    color: { type: "linear", domain: [0.8, 6.5], interpolator: d3.interpolateYlOrRd, t0: 0 },
+    legendTicks: [1, 2.1, 3.5, 5, 6.5],
+    fmt: v => v.toFixed(2), fmtShort: v => v.toFixed(2), fmtAxis: fmtTrim,
+    refLines: [{ value: 2.1, label: "2.1 repl.", forceVisible: true }],
+    chartModes: [{ id: "auto", label: "Auto" }, { id: "fixed", label: "0–8", domain: [0, 8] }],
+    minSpan: 1.5,
+    hoverExtra: v => { const d = v - 2.1; return ` (${d >= 0 ? "+" : ""}${d.toFixed(2)} vs 2.1)`; },
+    note: v => (v < 2.1 ? "Below 2.1 replacement" : "Above 2.1 replacement"),
+    footer: "peak", goodDir: "up", worldLine: true, worldLabel: "World avg"
   },
   {
     key: "u5mr", tab: "Child mortality", label: "Under-5 mortality", short: "U5MR",

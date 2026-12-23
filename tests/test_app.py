@@ -57,6 +57,8 @@ def test_default_view(open_app):
     page = open_app()
     assert page.locator(f"{WINDOWS} .popup-name").all_inner_texts() == ["Italy", "South Korea"]
     assert page.locator("g.arc").count() == 2
+    assert page.inner_text("#legend-title") == "GDP"
+    assert "World Indicators Atlas" in page.inner_text(".brand")
 
 
 def test_every_metric_and_gdp_measure_renders(open_app):
@@ -64,7 +66,7 @@ def test_every_metric_and_gdp_measure_renders(open_app):
     for key in "12345678":
         page.keyboard.press(key)
         assert page.locator(f"{WINDOWS} .series-line").count() >= 2
-    page.keyboard.press("3")
+    page.keyboard.press("2")
     values = set()
     for measure in ("Nominal", "Real", "PPP"):
         page.click(f"#legend-measure-group >> text={measure}")

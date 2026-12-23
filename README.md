@@ -4,7 +4,7 @@ An interactive 3D globe of world indicators since 1960. **[Open the app](https:/
 
 ![orbis.exe](site/og-image.png)
 
-- Fertility, GDP, child mortality, life expectancy, HDI and median age, plus any of about 1,500 World Bank indicators
+- GDP, GDP per capita, fertility, child mortality, life expectancy, HDI and median age, plus any of about 1,500 World Bank indicators
 - Compare up to 8 countries, with 3D arcs linking each one to its chart
 - Gapminder-style bubble chart and bar chart race, animated over time
 - Wars, famines and economic crises marked on the charts
