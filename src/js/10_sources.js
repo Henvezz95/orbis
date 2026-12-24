@@ -3,6 +3,7 @@
 //     in the legend and in every export. Full list with licences: src/index.html (help).
 // =========================================================================
 const OWID_PAGE = "https://ourworldindata.org/grapher/";
+const OECD_EXPLORER = "https://data-explorer.oecd.org/vis?lc=en&df%5Bds%5D=dsDisseminateFinalDMZ&df%5Bag%5D=OECD.CFE.EDS";
 const VIA_OWID = "via Our World in Data";
 const BUILT_IN_SOURCES = {
   u5mr: { name: `Gapminder and UN IGME, ${VIA_OWID}`, url: `${OWID_PAGE}child-mortality` },
@@ -18,6 +19,8 @@ function sourceOf(m) {
   if (eurostat) {
     return { name: "Eurostat", detail, url: `https://ec.europa.eu/eurostat/databrowser/view/${eurostat[1]}/default/table` };
   }
+  const oecd = detail.match(/^OECD .*, table ([\w@]+)/);
+  if (oecd) return { name: "OECD", detail, url: `${OECD_EXPLORER}&df%5Bid%5D=${encodeURIComponent(oecd[1])}` };
   const builtIn = BUILT_IN_SOURCES[m.key];
   const isLive = m.wbCode && liveState.get(m.dataKey) === "live";
   if (builtIn && !isLive) return { ...builtIn, detail };

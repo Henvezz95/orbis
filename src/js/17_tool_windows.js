@@ -169,7 +169,8 @@ function seriesExtent(dataKey) {
   const out = {
     lo,
     hi,
-    loPos: pos.length ? trim(pos, Math.log)[0] : null,
+    loPos: pos.length ? trim(pos, Math.log)[0] : null, // ends of a log axis
+    hiPos: pos.length ? trim(pos, Math.log)[1] : null,
     allPositive: vals.length > 0 && vals[0] > 0
   };
   extentCache.set(dataKey, out);

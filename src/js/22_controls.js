@@ -209,7 +209,8 @@ document.addEventListener("keydown", e => {
   if (e.key === "?") { openHelp(); return; }
   if (e.key === "l" || e.key === "L") { stopPlay(); setViewYear(null); return; }
   if (e.key === "b" || e.key === "B") { openBubbleChart(); return; }
-  if (e.key === "e" || e.key === "E") { toggleLevel(); return; }
+  if (e.key === "e" || e.key === "E") { toggleLevel("regions"); return; }
+  if (e.key === "w" || e.key === "W") { toggleLevel("oecd"); return; }
   if (e.key === "r" || e.key === "R") { openRankings(); return; }
   if (e.key === "i" || e.key === "I") { e.preventDefault(); openIndicatorList(); return; }
   if (e.key === "/") { e.preventDefault(); ACTIONS.place(); return; }

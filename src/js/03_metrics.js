@@ -13,9 +13,9 @@ const GDP_MEASURES = [
   { id: "nominal", label: "Nominal", short: "NOM",
     title: "Current US$ at market exchange rates — the headline figure (includes inflation)" },
   { id: "real", label: "Real", short: "REAL",
-    title: "Constant 2015 US$ — inflation removed, so the chart shows real growth" },
+    title: "Constant prices — inflation removed, so the chart shows real growth" },
   { id: "ppp", label: "PPP", short: "PPP",
-    title: "Purchasing power parity, constant 2021 international $ — adjusts for price levels and inflation (from 1990)" }
+    title: "Purchasing power parity — adjusted for the different price levels of countries" }
 ];
 let gdpMeasure = "nominal";
 
@@ -149,7 +149,7 @@ const METRICS = [
 const METRIC_BY_KEY = new Map(METRICS.map(m => [m.key, m]));
 
 // Variant metrics resolve these fields from the selected GDP measure; others use their own key
-METRICS.forEach(m => {
+function resolveVariants(m) {
   if (!m.variants) {
     m.dataKey = m.key;
     return;
@@ -157,8 +157,9 @@ METRICS.forEach(m => {
   ["dataKey", "scale", "wbCode", "unit", "unitShort", "color", "legendTicks"].forEach(prop => {
     Object.defineProperty(m, prop, { get: () => m.variants[gdpMeasure][prop] });
   });
-});
+}
+METRICS.forEach(resolveVariants);
 
 // Every data series in the bundle: { dataKey, scale, color }
-const DATA_SERIES = METRICS.flatMap(m => (m.variants ? Object.values(m.variants) : [m])
-  .map(({ dataKey, scale, color }) => ({ dataKey, scale, color })));
+const seriesOf = m => (m.variants ? Object.values(m.variants) : [m]);
+const DATA_SERIES = METRICS.flatMap(seriesOf);

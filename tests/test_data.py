@@ -11,6 +11,8 @@ sys.path.insert(0, str(DATA.parent / "scripts"))
 from check_refresh import find_problems  # noqa: E402
 from prepare_regions import prepare, read_table  # noqa: E402
 from prepare_owid import Unusable, read_columns  # noqa: E402
+from prepare_world_regions import conversion_factors  # noqa: E402
+from build import WORLD_REGIONS_INCLUDED, region_lists  # noqa: E402
 
 EVENT_TYPES = {"war", "famine", "disaster", "economic", "political", "epidemic", "demographic"}
 
@@ -20,7 +22,7 @@ def load(name):
 
 
 def test_local_events_are_valid():
-    names = {**load("indicators.json")["names"], **load("regions.json")["regions"]}
+    names = {**load("indicators.json")["names"], **load("regions.json")["regions"], **load("world_regions.json")["regions"]}
     for event in load("events.json")["local"]:
         assert event["name"] and event["type"] in EVENT_TYPES, event
         assert event["countries"] and all(c in names for c in event["countries"]), event
@@ -76,6 +78,47 @@ def test_regions_match_map_and_countries():
         assert sum(place in data["regions"] for place in series) > 200, key
         assert set(series) <= places, key
         assert all(values[1] is not None and values[-1] is not None for values in series.values()), key
+
+
+def test_world_regions_match_map_and_countries():
+    data, shapes = load("world_regions.json"), load("world_region_map.json")["objects"]
+    names = load("indicators.json")["names"]
+    assert {shape["id"] for shape in shapes["regions"]["geometries"]} == set(data["regions"])
+    countries = {region["country"] for region in data["regions"].values()}
+    assert countries <= set(names)
+    assert countries.isdisjoint(shape["id"] for shape in shapes["neighbours"]["geometries"])
+    for key, series in data["metrics"].items():
+        assert data["meta"]["sources"][key].startswith("OECD (")
+        assert sum(place in data["regions"] for place in series) > 350, key
+        assert set(series) <= set(data["regions"]) | countries, key
+        assert all(values[1] is not None and values[-1] is not None and values[0] + len(values) - 2 < date.today().year
+                   for values in series.values()), key
+    assert set(WORLD_REGIONS_INCLUDED) <= set(data["metrics"])
+
+
+def test_gdp_of_regions_adds_up():
+    """Regional GDP summed over a country is close to the national figure of the same table."""
+    data = load("world_regions.json")
+    gdp, population = data["metrics"]["oe_gdp"], data["metrics"]["oe_population"]
+    value = lambda series, year: series[year - series[0] + 1] if series[0] <= year <= series[0] + len(series) - 2 else None
+    for country in ("USA", "ITA", "JPN", "BRA", "CAN", "AUS", "DEU"):
+        for series in (gdp, population):
+            parts = [value(series[code], 2019) for code, r in data["regions"].items() if r["country"] == country and code in series]
+            assert abs(sum(parts) / value(series[country], 2019) - 1) < 0.02, country
+
+
+def test_conversions_must_agree_within_a_country():
+    nominal, countries = {"A1": {2000: 10.0}, "A2": {2000: 20.0}}, {"A1": "AAA", "A2": "AAA"}
+    assert conversion_factors(nominal, {"A1": {2000: 15.0}, "A2": {2000: 30.0}}, countries) == {"AAA": {2000: 1.5}}
+    with pytest.raises(ValueError):
+        conversion_factors(nominal, {"A1": {2000: 15.0}, "A2": {2000: 32.0}}, countries)
+
+
+def test_regions_in_both_lists_are_found_once():
+    lists = region_lists()
+    europe, world = ({(name, country) for _, name, country, *_ in lists[key]["places"]} for key in ("regions", "oecd"))
+    assert not europe & world
+    assert {("Texas", "USA"), ("Bavaria", "DEU")} <= world
 
 
 def test_regional_values_are_read_strictly():

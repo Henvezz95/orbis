@@ -636,6 +636,7 @@
 .phone .li-link { min-height: 44px; font-size: 12px; }
 
 .phone .li-chips { gap: 6px; padding: 4px 6px 8px; }
+.phone .li-chips-name { padding-left: 5px; }
 .phone .see-through + .ph-panel .li-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } /* keep the map in view */
 .phone .li-chip {
   flex-shrink: 0;

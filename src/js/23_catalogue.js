@@ -1,6 +1,7 @@
 // =========================================================================
 // INDICATOR CATALOGUE — every indicator that can be shown, by place list and theme
-//    Built-in: METRICS (03) and REGION_METRICS (30); their values come with the app.
+//    Built-in: METRICS (03) and REGION_METRICS (30); their values come with the app or
+//    from a small file beside it (31_regions.js).
 //    World Bank: every World Development Indicator (name and code only).
 //    Our World in Data: charts checked by scripts/prepare_owid.py.
 //    World Bank and Our World in Data values are downloaded when an indicator is chosen.
@@ -187,14 +188,16 @@ async function loadOwid(entry) {
   };
 }
 
+// load() returns downloaded values, open() a finished metric
 const PROVIDERS = {
+  regionFile: { name: "orbis.exe", open: entry => openRegionIndicator(entry) },
   owid: { name: "Our World in Data", load: loadOwid },
   wb: { name: "World Bank", load: loadWorldBank }
 };
 
 // One entry per indicator:
 //   key       also used in links; world indicators from the catalogue use their code
-//   level     which places have it: "countries" or "regions"
+//   level     which places have it: "countries" or one of REGION_LISTS (06)
 //   theme, group, popular, builtIn: where it is listed
 //   provider  downloads the values of a catalogue indicator
 //   hidden    same figures as a built-in indicator (still opened by old links)
@@ -209,7 +212,7 @@ function addIndicator(entry, words = "") {
 // Subjects in the order of the tables above, the ones from Our World in Data first
 const GROUP_ORDER = [...new Set([...BUNDLE.owid.map(owidGroup), ...WB_FAMILIES.map(([, , group]) => group)])];
 
-const builtInCodes = new Map(METRICS.flatMap(m => (m.variants ? Object.values(m.variants) : [m])
+const builtInCodes = new Map(METRICS.flatMap(m => seriesOf(m)
   .filter(v => v.wbCode).map(v => [v.wbCode, m.key])));
 const wbWords = new Map(); // built-in key -> World Bank names of the same figures
 BUNDLE.wdi.list.forEach(([code, name]) => {

@@ -58,14 +58,14 @@ const countriesG = globeG.append("g").attr("class", "countries-layer");
 let worldFeatures = [];
 const featureByIso3 = new Map();
 
-// Shapes coloured by the metric, and every shape visible at the current level
-const placePaths = () => (level.isRegions ? regionsG.selectAll("path.country-path") : countriesG.selectAll("path.country-path"));
-const mapPaths = () => (level.isRegions ? globeG.selectAll("path.region-map") : placePaths());
+// Shapes coloured by the metric
+const placePaths = () => (level.isRegions ? level.map.places : countriesG.selectAll("path.country-path"));
 
 function redrawGlobe() {
   spherePath.attr("d", pathGen);
   gratPath.attr("d", pathGen);
-  mapPaths().attr("d", pathGen);
+  if (level.isRegions) level.map.draw(); // see 31_region_map.js
+  else placePaths().attr("d", pathGen);
   updateArcs();
 }
 

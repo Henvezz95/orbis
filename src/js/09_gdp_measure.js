@@ -25,6 +25,7 @@ function syncMeasureButtons() {
 function setGdpMeasure(id) {
   if (id === gdpMeasure) return;
   gdpMeasure = id;
+  arrival = null;
   syncMeasureButtons();
   if (viewYear !== null) {
     const [y0, y1] = yearRange.get(activeMetric.dataKey);

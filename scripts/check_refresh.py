@@ -11,7 +11,7 @@ from pathlib import Path
 
 from common import DATA
 
-FILES = ("indicators.json", "regions.json")
+FILES = ("indicators.json", "regions.json", "world_regions.json")
 MAX_LOST_COUNTRIES = 0.03
 MAX_MEDIAN_CHANGE = 0.05  # typical revision of values both versions have
 

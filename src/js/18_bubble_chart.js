@@ -132,7 +132,7 @@ function renderBubble(st) {
   const innerH = Math.max(120, boxH - margin.top - margin.bottom);
 
   const mkScale = (ex, log, range) => (log
-    ? d3.scaleLog().domain([ex.loPos / 1.15, Math.max(ex.hi * 1.15, ex.loPos * 4)]).range(range).clamp(true)
+    ? d3.scaleLog().domain([ex.loPos / 1.15, Math.max(ex.hiPos * 1.15, ex.loPos * 4)]).range(range).clamp(true)
     : d3.scaleLinear().domain(ex.lo === ex.hi ? [ex.lo - 1, ex.hi + 1] : [ex.lo, ex.hi]).range(range).nice().clamp(true));
   const xScale = mkScale(exX, xLog, [0, innerW]);
   const yScale = mkScale(exY, yLog, [innerH, 0]);

@@ -1,9 +1,16 @@
 // =========================================================================
 // VIEW STATE, COLOR SCALES & RANKS
 // =========================================================================
-// The app shows one level at a time: countries, or European regions (added by 31_regions.js
-// when first opened). Everything that depends on the kind of place is read from here.
-const isRegionKey = dataKey => dataKey.startsWith("eu_");
+// Lists of regions, each with its own file, map and indicators. The start of an indicator's
+// key tells which list it belongs to.
+const REGION_LISTS = [
+  { id: "oecd", prefix: "oe_", name: "World’s regions", shortName: "Regions", inText: "the world’s regions", publisher: "OECD", file: "world-regions.json" },
+  { id: "regions", prefix: "eu_", name: "Europe’s regions", shortName: "Europe", inText: "Europe’s regions", publisher: "Eurostat", file: "regions.json" }
+];
+const levelOfKey = key => (REGION_LISTS.find(list => key.startsWith(list.prefix)) || { id: "countries" }).id;
+
+// The app shows one level at a time: countries, or one of the lists of regions (added by
+// 31_regions.js when first opened). Everything that depends on the kind of place is read from here.
 const LEVELS = {
   countries: {
     id: "countries", isRegions: false, name: "World", shortName: "World",
@@ -26,6 +33,7 @@ const LEVELS = {
 let level = LEVELS.countries;
 let activeMetric = level.metrics[0];
 let viewYear = null; // null = each country's latest value
+let arrival = null; // set on changing the list of places: what was shown first, and the choice behind it (31_regions.js)
 
 // Phones replace the floating windows with a sheet of charts under the globe (files 33-36).
 // "on" follows the screen size; the rest describes the sheet.

@@ -1,6 +1,6 @@
 // =========================================================================
 // VIEW STATE IN THE ADDRESS (#hash) — restored on load; "Copy link"
-//      m metric (its level, countries or regions, follows) · g GDP measure · y year · w windows
+//      m metric (its list of places follows) · g GDP measure · y year · w windows
 //      (countries, ";" between windows) · b bubble chart · k rankings ·
 //      r globe lon,lat,zoom · ev events flags · arcs
 // =========================================================================
@@ -67,7 +67,7 @@ function modernKeys(v) {
 
 async function applyView(saved) {
   const v = modernKeys(saved);
-  if (isRegionKey(v.m) && !(await setLevel("regions", { restoring: true }))) {
+  if (levelOfKey(v.m) !== level.id && !(await setLevel(levelOfKey(v.m), { restoring: true }))) {
     openDefaultWindows();
     return;
   }
@@ -126,7 +126,7 @@ function rememberPlace() {
 }
 window.addEventListener("popstate", () => {
   const v = parseViewHash();
-  setLevel(v && isRegionKey(v.m) ? "regions" : "countries", { fromHistory: true });
+  setLevel(v ? levelOfKey(v.m) : "countries", { fromHistory: true });
 });
 
 async function copyViewLink() {

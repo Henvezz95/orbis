@@ -350,7 +350,7 @@ def test_bubble_trend(open_app):
 
 def go_to(page, place):
     page.click("#btn-place")
-    page.click(f"#drop .li-row:has-text('{place}')")
+    page.click(f"#drop .li-row:has-text('{place}’s regions')")
 
 
 def visible_charts(page):
@@ -390,10 +390,14 @@ def test_indicator_and_year_follow_to_another_place(open_app):
 
 
 def test_from_a_country_to_its_regions(open_app):
-    page = open_app("#m=gdppc&w=FRA;KOR")
-    assert page.locator(".see-regions:visible").all_inner_texts() == ["See 27 regions ›"]
-    page.click(".see-regions:visible")
+    page = open_app("#m=gdppc&w=FRA;USA")
+    assert page.locator(".see-regions:visible").all_inner_texts() == ["See 27 regions ›", "See 51 states ›"]
+    page.click(".see-regions:has-text('51')")
     page.wait_for_selector(".region-path", state="attached")
+    assert visible_charts(page) == ["United States · California · Texas · Florida"]
+    page.click("#place-back")
+    page.click(".see-regions:has-text('27')")
+    page.wait_for_selector("#btn-place:has-text('Europe')")
     assert visible_charts(page) == ["France · Île-de-France · Rhône-Alpes · Provence-Alpes-Côte d’Azur"]
     assert page.inner_text("#legend-title") == "GDP per capita"
 
@@ -421,6 +425,64 @@ def test_regions_are_restored_from_link(open_app):
     assert page.locator(f"{WINDOWS} .popup-name").all_inner_texts() == ["Emilia-Romagna · Italy"]
     page.click("#place-back")
     page.wait_for_selector(".popup-name:text('South Korea')")
+
+
+def test_world_regions(open_app):
+    page = open_app()
+    requests = []
+    page.on("request", lambda r: requests.append(r.url.rsplit("/", 1)[1]) if "localhost" in r.url else None)
+    go_to(page, "World")
+    page.wait_for_selector(".region-path", state="attached")
+    assert visible_charts(page) == ["California", "Lombardia · Bavaria · Guangdong"]
+    assert page.locator("#metric-tabs button").count() == 8
+    for i in range(8):
+        page.locator("#metric-tabs button").nth(i).click()
+        assert page.locator(f"{WINDOWS}:visible .series-line").count() >= 3
+        assert "NaN" not in page.inner_text("body") and "undefined" not in page.inner_text("body")
+    assert requests == ["world-regions.json"]  # what is on screen at first comes in one file
+    for theme in ("Economy", "Work", "Population", "Health", "Education", "Energy", "Society"):
+        page.keyboard.press("i")
+        page.click(f".wh-themes button:has-text('{theme}')")
+        rows = page.locator(".wh-list .li-row").count()
+        page.keyboard.press("Escape")
+        for i in range(rows):
+            page.keyboard.press("i")
+            page.click(f".wh-themes button:has-text('{theme}')")
+            name = page.locator(".wh-list .li-row b").nth(i).inner_text()
+            page.locator(".wh-list .li-row").nth(i).click()
+            page.wait_for_selector(f"#legend-title:text-is('{name}')")
+            assert "OECD" in page.inner_text("#legend-source")
+            assert page.locator("path.region-path").evaluate_all("els => new Set(els.map(e => e.getAttribute('fill'))).size") > 50
+    assert len(requests) == 1 + 9 and len(set(requests)) == len(requests)
+
+
+def test_world_regions_gdp_measures(open_app):
+    page = open_app("#m=oe_gdppc&w=ITC4")
+    values = {}
+    for measure in ("Nominal", "Real", "PPP"):
+        page.click(f"#legend-measure-group >> text={measure}")
+        values[measure] = float(page.locator(".stat-big").first.inner_text().strip("$").replace(",", ""))
+    assert 40_000 < values["Nominal"] < values["Real"] < values["PPP"] < 100_000  # Lombardy, since 2024
+
+
+def test_three_lists_of_places(open_app):
+    """The first choice comes back after visiting lists that lack it."""
+    page = open_app("#m=population&y=2010&w=ITA")
+    page.keyboard.press("w")
+    page.wait_for_selector("#btn-place:has-text('World’s regions')")
+    assert (page.inner_text("#legend-title"), page.inner_text("#legend-year")) == ("Population", "2010")
+    page.keyboard.press("e")
+    page.wait_for_selector(".toast.show:has-text('No “Population”')")
+    page.keyboard.press("w")
+    page.wait_for_selector("#btn-place:has-text('World’s regions')")
+    assert page.inner_text("#legend-title") == "Population"
+    page.fill("#country-search", "texas")
+    page.press("#country-search", "Enter")
+    page.wait_for_selector(".popup-name:text('Texas')")
+    for title in ("Population density", "Population", "Population"):
+        page.go_back()
+        page.wait_for_selector(f"#legend-title:text-is('{title}')")
+    assert visible_charts(page) == ["Italy"]
 
 
 def test_missing_regions_file_keeps_the_world_view(open_app):

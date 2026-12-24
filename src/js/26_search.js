@@ -7,7 +7,7 @@ const searchResults = byId("search-results");
 // Lower-case text that also finds a place, e.g. a region's English name or its country
 const searchExtra = id => (level.searchText ? level.searchText.get(id) || "" : "");
 // What tells two places with the same name apart
-const placeDetail = id => (level.isRegions ? level.parentName(id) || "whole country" : "");
+const placeDetail = id => (level.isRegions ? level.parentName(id) || (id === level.aggregate ? "" : "whole country") : "");
 
 const byNameStart = q => (a, b) => (plain(a.name).startsWith(q) ? 0 : 1) - (plain(b.name).startsWith(q) ? 0 : 1) ||
   a.name.localeCompare(b.name);
@@ -24,17 +24,19 @@ function searchCountries(query, limit) {
     .slice(0, limit);
 }
 
-// Places of the other list: regions from the world view, countries from the regions
+// Places of the other lists: regions from the world view, countries and other regions from a region view
 function searchOtherPlaces(query, limit) {
   const q = plain(query.trim());
   if (!q) return [];
-  const others = level.isRegions
-    ? Object.entries(BUNDLE.names).filter(([id]) => id !== WORLD && BUNDLE.metrics.population[id])
-      .map(([id]) => ({ levelId: "countries", id, name: countryNames.get(id), detail: "opens the world map" }))
-    : BUNDLE.regionIndex.map(([id, name, country, alias]) => ({
-      levelId: "regions", id, name, detail: `${countryNames.get(country) || country} · opens Europe’s regions`, alias: alias || ""
-    }));
-  return others
+  const countries = !level.isRegions ? [] : Object.keys(BUNDLE.names).filter(id => id !== WORLD && BUNDLE.metrics.population[id])
+    .map(id => ({ levelId: "countries", id, name: countryNames.get(id), detail: "opens the world map" }));
+  const regions = REGION_LISTS.filter(list => list.id !== level.id).flatMap(list => BUNDLE.regionLists[list.id].places
+    .map(([id, name, country, alias]) => ({
+      levelId: list.id, id, name, alias: alias || "",
+      detail: `${countryNames.get(country) || country} · opens ${list.inText}`
+    })));
+  return [...countries, ...regions]
+    .filter(p => !level.isRegions || p.levelId === "countries" || !hasAnyData(p.id)) // some regions are in both lists
     .filter(p => plain(p.name).includes(q) || (p.alias && plain(p.alias).includes(q)))
     .sort(byNameStart(q))
     .slice(0, limit);
@@ -55,6 +57,16 @@ function searchIndicators(query, levelId = level.id) {
     .map(d => ({ d, rank: rank(d) }))
     .sort((a, b) => a.rank - b.rank)
     .map(x => x.d);
+}
+
+// What only the other lists of places have: [{ inText, entries }]
+function searchOtherIndicators(query, limit) {
+  return [{ id: "countries", inText: "countries" }, ...REGION_LISTS]
+    .filter(list => list.id !== level.id)
+    .map(({ id, inText }) => ({
+      inText, entries: searchIndicators(query, id).filter(d => !counterpartOf(d.key, level.id).same).slice(0, limit)
+    }))
+    .filter(list => list.entries.length);
 }
 
 async function openPlaceElsewhere(place) {
@@ -107,9 +119,19 @@ function searchSections(query, close) {
       }
     });
   }
+  if (!found.length) {
+    searchOtherIndicators(query, 3).forEach(({ inText, entries }) => indicators.push(...entries.map(d => ({
+      name: d.name,
+      detail: `${d.note} · only for ${inText}`,
+      run: () => {
+        close();
+        showIndicator(d.key);
+      }
+    }))));
+  }
   const sections = [
     { title: level.isRegions ? "Regions" : "Countries", rows: here },
-    { title: level.isRegions ? "Countries" : "Regions of Europe", rows: elsewhere },
+    { title: level.isRegions ? "On other maps" : "Regions", rows: elsewhere },
     { title: "Indicators", rows: indicators }
   ].filter(s => s.rows.length);
   // An indicator goes first when its name matches better than the names of the places
@@ -146,7 +168,7 @@ function renderSearch(container, query, close) {
       });
       chips.append(chip);
     });
-    container.append(chips, makeEl("div", "li-note", "Also finds regions and indicators: try Tuscany, unemployment or CO2"));
+    container.append(chips, makeEl("div", "li-note", "Also finds regions and indicators: try Texas, Tuscany, unemployment or CO2"));
     return;
   }
   const sections = searchSections(query, close);

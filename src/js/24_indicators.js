@@ -61,6 +61,7 @@ function inferDisplay(format, values) {
 
 async function downloadIndicator(entry) {
   const provider = PROVIDERS[entry.provider];
+  if (provider.open) return provider.open(entry);
   const { points, label, unit, format, credit, source } = await provider.load(entry);
 
   const map = new Map();
@@ -130,8 +131,9 @@ async function withBanner(text, work) {
 async function loadWithNotice(key) {
   if (METRIC_BY_KEY.has(key)) return METRIC_BY_KEY.get(key);
   const entry = INDICATOR_BY_KEY.get(key);
+  const from = entry.provider === "regionFile" ? "" : ` from ${PROVIDERS[entry.provider].name}`;
   try {
-    return await withBanner(`Loading “${entry.name}” from ${PROVIDERS[entry.provider].name}…`, loadIndicator(key));
+    return await withBanner(`Loading “${entry.name}”${from}…`, loadIndicator(key));
   } catch (err) {
     showToast(`Couldn’t load “${shorten(entry.name, 40)}”: ${err.message}`);
     return null;
@@ -143,6 +145,7 @@ async function showIndicator(key) {
   const entry = INDICATOR_BY_KEY.get(key);
   if (!entry) return false;
   if (entry.level !== level.id) return setLevel(entry.level, { indicator: key });
+  arrival = null; // chosen by the user, no longer carried over from another list of places
   lastWanted = key;
   const metric = await loadWithNotice(key);
   if (!metric || lastWanted !== key || entry.level !== level.id) return false;
@@ -151,7 +154,7 @@ async function showIndicator(key) {
 }
 
 // ---- Starred indicators: the shortcuts in the bar and the cells of every chart window ----
-//      Kept in this browser, one list for countries and one for regions.
+//      Kept in this browser, one selection for each list of places.
 const MAX_STARRED = 12;
 const STAR_STORE = "orbis.starred";
 const starred = readStarred();
@@ -224,25 +227,52 @@ async function loadStarred() {
 }
 
 // ---- The indicator stays on screen when the place changes ----
-// The same quantity for countries and for regions
+// The same quantity in each list of places; a blank means that the list does not have it
 const COUNTERPARTS = [
-  ["gdppc", "eu_gdp"], ["gdppc", "eu_gdp_pps"], ["fertility", "eu_fertility"], ["lifeexp", "eu_life"],
-  ["medage", "eu_age"], ["SL.UEM.TOTL.ZS", "eu_unemployment"], ["EN.POP.DNST", "eu_density"], ["GB.XPD.RSDV.GD.ZS", "eu_rd"]
-];
+  // countries, world's regions, Europe's regions
+  ["gdp", "oe_gdp", ""],
+  ["gdppc", "oe_gdppc", "eu_gdp"],
+  ["gdppc", "oe_gdppc", "eu_gdp_pps"],
+  ["fertility", "oe_fertility", "eu_fertility"],
+  ["lifeexp", "oe_life", "eu_life"],
+  ["medage", "", "eu_age"],
+  ["population", "oe_population", ""],
+  ["SL.UEM.TOTL.ZS", "oe_unemployment", "eu_unemployment"],
+  ["EN.POP.DNST", "oe_density", "eu_density"],
+  ["GB.XPD.RSDV.GD.ZS", "", "eu_rd"],
+  ["", "oe_income", "eu_income"],
+  ["", "oe_degree", "eu_degree"],
+  ["SP.DYN.IMRT.IN", "oe_infant", ""],
+  ["VC.IHR.PSRC.P5", "oe_homicides", ""],
+  ["SP.POP.65UP.TO.ZS", "oe_elderly", ""],
+  ["EN.ATM.PM25.MC.M3", "oe_pm25", ""],
+  ["EN.GHG.ALL.PC.CE.AR5", "oe_ghg", ""]
+].map(([countries, oecd, regions]) => ({ countries, oecd, regions }));
 // Not the same, but the nearest one
 const NEAREST = {
-  gdp: "eu_gdp", u5mr: "eu_life", population: "eu_density",
-  "SE.TER.CUAT.BA.ZS": "eu_degree", "SI.POV.NAHC": "eu_poverty", "ST.INT.ARVL": "eu_tourism",
-  eu_income: "gdppc", eu_degree: "SE.TER.CUAT.BA.ZS", eu_poverty: "SI.POV.NAHC", eu_tourism: "ST.INT.ARVL"
+  countries: {
+    eu_income: "gdppc", oe_income: "gdppc", eu_degree: "SE.TER.CUAT.BA.ZS", oe_degree: "SE.TER.CUAT.BA.ZS",
+    eu_poverty: "SI.POV.NAHC", eu_tourism: "ST.INT.ARVL", oe_broadband: "IT.NET.USER.ZS", oe_patents: "IP.PAT.RESD"
+  },
+  oecd: {
+    u5mr: "oe_infant", medage: "oe_elderly", eu_age: "oe_elderly", eu_poverty: "oe_income", eu_rd: "oe_patents", eu_tourism: "oe_gdppc",
+    "SE.TER.CUAT.BA.ZS": "oe_degree", "IT.NET.USER.ZS": "oe_broadband", "IP.PAT.RESD": "oe_patents", "EN.GHG.CO2.PC.CE.AR5": "oe_ghg"
+  },
+  regions: {
+    gdp: "eu_gdp", oe_gdp: "eu_gdp", u5mr: "eu_life", oe_infant: "eu_life", population: "eu_density", oe_population: "eu_density",
+    oe_elderly: "eu_age", oe_patents: "eu_rd",
+    "SE.TER.CUAT.BA.ZS": "eu_degree", "SI.POV.NAHC": "eu_poverty", "ST.INT.ARVL": "eu_tourism"
+  }
 };
 
 // { key, same } of the indicator to show in another list of places
 function counterpartOf(key, levelId) {
-  if (levelId === "regions" && key === "gdppc") return { key: gdpMeasure === "ppp" ? "eu_gdp_pps" : "eu_gdp", same: true };
-  const pair = COUNTERPARTS.find(p => p.includes(key));
-  if (pair) return { key: pair[levelId === "regions" ? 1 : 0], same: true };
-  if (NEAREST[key]) return { key: NEAREST[key], same: false };
-  const { theme } = INDICATOR_BY_KEY.get(key);
+  const { level: from, theme } = INDICATOR_BY_KEY.get(key);
+  if (from === levelId) return { key, same: true };
+  const pairs = COUNTERPARTS.filter(p => p[from] === key && p[levelId]);
+  // Europe has two versions of GDP per capita
+  if (pairs.length) return { key: pairs[pairs.length > 1 && gdpMeasure === "ppp" ? 1 : 0][levelId], same: true };
+  if (NEAREST[levelId][key]) return { key: NEAREST[levelId][key], same: false };
   const candidates = INDICATORS.filter(d => d.level === levelId && d.builtIn);
   return { key: (candidates.find(d => d.theme === theme) || candidates[0]).key, same: false };
 }

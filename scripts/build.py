@@ -1,4 +1,4 @@
-"""Assemble the app into dist/: one page (index.html) plus the regions file it loads on demand.
+"""Assemble the app into dist/: one page (index.html) plus the files with regions it loads on demand.
 
 Usage:
     python scripts/build.py            # build once
@@ -22,6 +22,10 @@ ROOT = Path(__file__).resolve().parent.parent
 SRC, DATA, SITE, DIST = ROOT / "src", ROOT / "data", ROOT / "site", ROOT / "dist"
 SITE_URL = "https://henvezz95.github.io/orbis/"
 
+# Indicators downloaded together with the map of the world's regions: the ones starred at first.
+# Each of the others has a small file of its own, so that a visit only downloads what it shows.
+WORLD_REGIONS_INCLUDED = ("oe_gdp", "oe_gdppc", "oe_fertility", "oe_life", "oe_population", "oe_unemployment", "oe_degree", "oe_homicides")
+
 
 def join_sources(folder: Path, pattern: str, indent: int) -> str:
     """Concatenate source files in name order, each under a comment with its path."""
@@ -37,10 +41,21 @@ def load_json(name: str) -> dict:
     return json.loads((DATA / name).read_text(encoding="utf-8"))
 
 
-def region_index() -> list:
-    """[id, name, country, other names]: lets the search find regions before their data is downloaded."""
-    regions = load_json("regions.json")["regions"]
-    return [[code, r["name"], r["country"], *([r["alias"]] if r.get("alias") else [])] for code, r in regions.items()]
+def region_lists() -> dict:
+    """What the page knows about each list of regions before its file is downloaded.
+
+    places: [id, name, country, other names], for the search; regions in both lists appear once.
+    """
+    europe, world = load_json("regions.json"), load_json("world_regions.json")
+    known = {(r["name"], r["country"]) for r in europe["regions"].values()}
+    lists = {}
+    for level, regions, included in (("regions", europe["regions"], list(europe["metrics"])),
+                                     ("oecd", world["regions"], list(WORLD_REGIONS_INCLUDED))):
+        places = [[code, r["name"], r["country"], *([r["alias"]] if r.get("alias") else [])] for code, r in regions.items()
+                  if level == "regions" or not (code in europe["regions"] or (r["name"], r["country"]) in known)]
+        lists[level] = {"places": places, "count": len(regions), "countries": len({r["country"] for r in regions.values()}),
+                        "included": included}
+    return lists
 
 
 def build_bundle() -> dict:
@@ -50,7 +65,7 @@ def build_bundle() -> dict:
         "isoCountries": load_json("countries.json"),
         "events": load_json("events.json"),
         "owid": load_json("owid_catalogue.json"),
-        "regionIndex": region_index(),
+        "regionLists": region_lists(),
     }
 
 
@@ -74,17 +89,32 @@ def render_page() -> str:
     return page
 
 
-def write_regions(path: Path) -> None:
-    """European regions: a separate file, downloaded only when that view is opened."""
-    regions = {**load_json("regions.json"), "map": load_json("region_map.json")}
-    path.write_text(json.dumps(regions, separators=(",", ":"), ensure_ascii=False), encoding="utf-8")
+def write_json(path: Path, content: dict) -> None:
+    path.parent.mkdir(exist_ok=True)
+    path.write_text(json.dumps(content, separators=(",", ":"), ensure_ascii=False), encoding="utf-8")
+
+
+def write_regions() -> None:
+    """The lists of regions: separate files, downloaded only when a list or an indicator is opened."""
+    write_json(DIST / "regions.json", {**load_json("regions.json"), "map": load_json("region_map.json")})
+    world = load_json("world_regions.json")
+    metrics, sources = world.pop("metrics"), world["meta"].pop("sources")
+    write_json(DIST / "world-regions.json", {
+        **world,
+        "meta": {**world["meta"], "sources": {key: sources[key] for key in WORLD_REGIONS_INCLUDED}},
+        "metrics": {key: metrics[key] for key in WORLD_REGIONS_INCLUDED},
+        "map": load_json("world_region_map.json"),
+    })
+    for key in metrics:
+        if key not in WORLD_REGIONS_INCLUDED:
+            write_json(DIST / "world-regions" / f"{key}.json", {"source": sources[key], "series": metrics[key]})
 
 
 def build() -> Path:
     DIST.mkdir(exist_ok=True)
     out = DIST / "index.html"
     out.write_text(render_page(), encoding="utf-8")
-    write_regions(DIST / "regions.json")
+    write_regions()
     shutil.copytree(SITE, DIST, dirs_exist_ok=True)
     print(f"Built {out.relative_to(ROOT)} ({out.stat().st_size / 1e6:.2f} MB)")
     return out

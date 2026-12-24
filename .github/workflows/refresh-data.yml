@@ -21,10 +21,12 @@ jobs:
           python-version: "3.13"
       - run: pip install -r requirements-dev.txt
       - run: playwright install --with-deps chromium
-      - run: mkdir "$RUNNER_TEMP/previous" && cp data/indicators.json data/regions.json "$RUNNER_TEMP/previous"
+      - run: mkdir "$RUNNER_TEMP/previous" && cp data/indicators.json data/regions.json data/world_regions.json "$RUNNER_TEMP/previous"
       - run: python scripts/fetch_data.py
       - run: python scripts/prepare_data.py
       - run: python scripts/prepare_regions.py
+      - name: World's regions (if the OECD has changed its tables, the previous file stays)
+        run: python scripts/prepare_world_regions.py || echo "::warning::The OECD regions could not be refreshed"
       - run: python scripts/check_refresh.py "$RUNNER_TEMP/previous"
       - run: python scripts/prepare_owid.py
       - run: pytest
@@ -34,7 +36,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/indicators.json data/regions.json data/owid_catalogue.json
+          git add data/indicators.json data/regions.json data/world_regions.json data/owid_catalogue.json
           if git diff --cached --quiet; then
             echo "No changes in the data"
             exit 0

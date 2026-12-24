@@ -57,10 +57,10 @@ function loadPackedSeries(dataKey, raw, scale) {
 }
 DATA_SERIES.forEach(({ dataKey, scale }) => loadPackedSeries(dataKey, BUNDLE.metrics[dataKey] || {}, scale));
 
-// Does the current level (countries or regions) have anything to show for this place?
+// Does the list of places on screen have anything to show for this one?
 function hasAnyData(iso3) {
   for (const [dataKey, map] of store) {
-    if (isRegionKey(dataKey) === level.isRegions && map.has(iso3)) return true;
+    if (levelOfKey(dataKey) === level.id && map.has(iso3)) return true;
   }
   return false;
 }

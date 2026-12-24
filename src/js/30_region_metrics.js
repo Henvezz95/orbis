@@ -1,6 +1,8 @@
 // =========================================================================
-// INDICATORS FOR EUROPEAN REGIONS — same fields as in 03_metrics.js.
-//     The values come from scripts/prepare_regions.py; every key starts with "eu_".
+// INDICATORS FOR REGIONS — same fields as in 03_metrics.js.
+//     Europe (Eurostat): scripts/prepare_regions.py, keys starting with "eu_".
+//     World (OECD): scripts/prepare_world_regions.py, keys starting with "oe_". The ones in
+//     BUNDLE.regionLists.oecd.included come with the map, the others when chosen.
 // =========================================================================
 const fmtWhole = d3.format(",.0f");
 const fmtEuro = v => `€${fmtWhole(v)}`;
@@ -10,7 +12,11 @@ const LIN_LOG = [{ id: "lin", label: "Lin" }, { id: "log", label: "Log" }];
 const AUTO_ZERO = [{ id: "auto", label: "Auto" }, { id: "lin", label: "From 0" }];
 const percentMetric = { fmt: fmtPct, fmtAxis: v => `${fmtTrim(v)}%`, chartModes: AUTO_ZERO, minSpan: 4, deltaDigits: 1, deltaUnit: " pts" };
 
-const REGION_METRICS = [
+const LIFE_CHART = { fmt: fmtOne, fmtAxis: fmtTrim, chartModes: AUTO_ZERO, minSpan: 5, deltaDigits: 1, deltaUnit: " yrs" };
+const FERTILITY_CHART = { fmt: v => v.toFixed(2), fmtAxis: fmtTrim, refLines: [{ value: 2.1, label: "2.1 repl." }], chartModes: AUTO_ZERO, minSpan: 0.6 };
+const fmtDensity = v => (v < 100 ? v.toFixed(1) : fmtWhole(v));
+
+const EUROPE_METRICS = [
   {
     key: "eu_gdp", theme: "economy", tab: "GDP/capita €", label: "GDP per capita", short: "GDP €",
     unit: "current € (nominal)", unitShort: "€ per person",
@@ -64,31 +70,26 @@ const REGION_METRICS = [
     key: "eu_fertility", theme: "population", tab: "Fertility", label: "Fertility rate", short: "TFR",
     unit: "children per woman (total fertility rate)", unitShort: "children / woman",
     color: { type: "linear", domain: [0.9, 2.2], interpolator: d3.interpolateYlOrRd, t0: 0 },
-    legendTicks: [1, 1.4, 1.8, 2.1],
-    fmt: v => v.toFixed(2), fmtAxis: fmtTrim,
-    refLines: [{ value: 2.1, label: "2.1 repl." }],
-    chartModes: AUTO_ZERO, minSpan: 0.6, goodDir: "up"
+    legendTicks: [1, 1.4, 1.8, 2.1], ...FERTILITY_CHART, goodDir: "up"
   },
   {
     key: "eu_life", theme: "health", tab: "Life exp.", label: "Life expectancy", short: "LIFE",
     unit: "years, at birth", unitShort: "years at birth",
     color: { type: "linear", domain: [72, 85], interpolator: d3.interpolateYlGnBu, t0: 0.08 },
-    legendTicks: [72, 76, 80, 84],
-    fmt: fmtOne, fmtAxis: fmtTrim, chartModes: AUTO_ZERO, minSpan: 5, deltaDigits: 1, deltaUnit: " yrs", goodDir: "up"
+    legendTicks: [72, 76, 80, 84], ...LIFE_CHART, goodDir: "up"
   },
   {
     key: "eu_age", theme: "population", tab: "Median age", label: "Median age", short: "AGE",
     unit: "years", unitShort: "years",
     color: { type: "linear", domain: [32, 52], interpolator: d3.interpolateBlues, t0: 0.08 },
-    legendTicks: [35, 40, 45, 50],
-    fmt: fmtOne, fmtAxis: fmtTrim, chartModes: AUTO_ZERO, minSpan: 5, deltaDigits: 1, deltaUnit: " yrs", goodDir: null
+    legendTicks: [35, 40, 45, 50], ...LIFE_CHART, goodDir: null
   },
   {
     key: "eu_density", theme: "population", tab: "Density", label: "Population density", short: "DENSITY",
     unit: "people per km²", unitShort: "people / km²",
     color: { type: "log", domain: [10, 2000], interpolator: d3.interpolatePurples, t0: 0.1 },
     legendTicks: [10, 50, 200, 1000],
-    fmt: v => (v < 100 ? v.toFixed(1) : fmtWhole(v)), fmtAxis: v => fmtCompactAxis(v), chartModes: LIN_LOG, goodDir: null
+    fmt: fmtDensity, fmtAxis: v => fmtCompactAxis(v), chartModes: LIN_LOG, goodDir: null
   },
   {
     key: "eu_tourism", theme: "economy", tab: "Tourism", label: "Tourist nights per resident", short: "TOURISM", scale: 1e-3,
@@ -97,9 +98,144 @@ const REGION_METRICS = [
     legendTicks: [1, 3, 10, 30],
     fmt: fmtOne, fmtAxis: v => fmtCompactAxis(v), chartModes: LIN_LOG, goodDir: null
   }
-].map(m => ({ scale: 1, wbCode: null, footer: "since", fmtShort: m.fmt, ...m, dataKey: m.key }));
+];
 
-REGION_METRICS.forEach(m => addIndicator({
-  key: m.key, level: "regions", builtIn: true, theme: m.theme, name: m.label, tab: m.tab,
-  note: `${m.unitShort} · Eurostat`
-}, `${m.tab} ${m.unit}`));
+// GDP follows the same Nominal / Real / PPP switch as for countries
+const oecdGdp = (key, colour, scale, [low, high], ticks) => {
+  const variant = (id, unit, unitShort, stretch = 1) => ({
+    dataKey: id === "nominal" ? key : `${key}_${id}`, scale, wbCode: null, unit, unitShort,
+    color: { type: "log", domain: [low * stretch, high * Math.sqrt(stretch)], interpolator: colour, t0: 0.08 }, legendTicks: ticks
+  });
+  return {
+    nominal: variant("nominal", "current US$ (nominal, market exchange rates)", "current US$"),
+    real: variant("real", "constant 2020 US$ at purchasing power parity (inflation-adjusted)", "PPP 2020 US$", 2.5),
+    ppp: variant("ppp", "PPP, current US$ (adjusted for price levels, not for inflation)", "PPP US$", 2.5)
+  };
+};
+const fmtDollars = { fmtShort: v => fmtCompact(v, "$"), fmtAxis: v => fmtCompactAxis(v, "$"), chartModes: LIN_LOG };
+
+const WORLD_REGION_METRICS = [
+  {
+    key: "oe_gdp", theme: "economy", tab: "GDP", label: "GDP", short: "GDP",
+    variants: oecdGdp("oe_gdp", d3.interpolateGreens, 1e6, [2e9, 1.2e12], [1e10, 1e11, 1e12]),
+    fmt: v => fmtCompact(v, "$"), ...fmtDollars, goodDir: null
+  },
+  {
+    key: "oe_gdppc", theme: "economy", tab: "GDP/capita", label: "GDP per capita", short: "GDP/CAP",
+    variants: oecdGdp("oe_gdppc", d3.interpolateYlGn, 1, [2000, 1e5], [5000, 2e4, 8e4]),
+    fmt: fmtUsd, ...fmtDollars, goodDir: "up"
+  },
+  {
+    key: "oe_fertility", theme: "population", tab: "Fertility", label: "Fertility rate", short: "TFR",
+    unit: "children per woman (total fertility rate)", unitShort: "children / woman",
+    color: { type: "linear", domain: [1, 2.8], interpolator: d3.interpolateYlOrRd, t0: 0 },
+    legendTicks: [1, 1.6, 2.1, 2.8], ...FERTILITY_CHART, goodDir: "up"
+  },
+  {
+    key: "oe_life", theme: "health", tab: "Life exp.", label: "Life expectancy", short: "LIFE",
+    unit: "years, at birth", unitShort: "years at birth",
+    color: { type: "linear", domain: [65, 85], interpolator: d3.interpolateYlGnBu, t0: 0.08 },
+    legendTicks: [65, 70, 75, 80, 85], ...LIFE_CHART, goodDir: "up"
+  },
+  {
+    key: "oe_population", theme: "population", tab: "Population", label: "Population", short: "POP", scale: 1e3,
+    unit: "total population", unitShort: "people",
+    color: { type: "log", domain: [1e5, 6e7], interpolator: d3.interpolatePurples, t0: 0.12 },
+    legendTicks: [1e5, 1e6, 1e7, 5e7],
+    fmt: v => fmtCompact(v), fmtAxis: v => fmtCompactAxis(v), chartModes: LIN_LOG, goodDir: null
+  },
+  {
+    key: "oe_unemployment", theme: "work", tab: "Unemployment", label: "Unemployment rate", short: "UNEMPL",
+    unit: "% of the labour force aged 15 and over", unitShort: "% of labour force",
+    color: { type: "linear", domain: [2, 18], interpolator: d3.interpolateOrRd, t0: 0.08 },
+    legendTicks: [2, 6, 10, 14, 18], ...percentMetric, goodDir: "down"
+  },
+  {
+    key: "oe_degree", theme: "education", tab: "Degrees", label: "People with a tertiary education", short: "DEGREE",
+    unit: "% of people aged 25–64", unitShort: "% aged 25–64",
+    color: { type: "linear", domain: [12, 62], interpolator: d3.interpolatePuBu, t0: 0.08 },
+    legendTicks: [15, 30, 45, 60], ...percentMetric, goodDir: "up"
+  },
+  {
+    key: "oe_homicides", theme: "society", tab: "Homicides", label: "Homicide rate", short: "HOMICIDE", cmpShort: "HOMIC.",
+    unit: "homicides per 100,000 people", unitShort: "per 100,000",
+    color: { type: "log", domain: [0.4, 45], interpolator: d3.interpolateRdPu, t0: 0.08 },
+    legendTicks: [0.5, 2, 8, 32],
+    fmt: fmtOne, fmtAxis: fmtTrim, chartModes: LIN_LOG, deltaDigits: 1, goodDir: "down"
+  },
+  {
+    key: "oe_ghg", theme: "environment", tab: "Emissions/capita", label: "Greenhouse gas emissions per person", short: "GHG",
+    unit: "tonnes of CO₂ equivalent per person, produced in the region", unitShort: "t CO₂e / person",
+    color: { type: "log", domain: [1.2, 50], interpolator: d3.interpolateYlOrBr, t0: 0.05 },
+    legendTicks: [2, 5, 15, 45],
+    fmt: fmtOne, fmtAxis: fmtTrim, chartModes: LIN_LOG, deltaDigits: 1, goodDir: "down"
+  },
+  {
+    key: "oe_income", theme: "work", tab: "Income", label: "Disposable household income", short: "INCOME",
+    unit: "PPP US$ per person, after taxes and benefits (not adjusted for inflation)", unitShort: "PPP US$ per person",
+    color: { type: "log", domain: [3500, 7e4], interpolator: d3.interpolateGreens, t0: 0.1 },
+    legendTicks: [5e3, 1.5e4, 5e4],
+    fmt: fmtUsd, ...fmtDollars, goodDir: "up", deltaDigits: 0
+  },
+  {
+    key: "oe_density", theme: "population", tab: "Density", label: "Population density", short: "DENSITY",
+    unit: "people per km²", unitShort: "people / km²",
+    color: { type: "log", domain: [1, 3000], interpolator: d3.interpolatePurples, t0: 0.08 },
+    legendTicks: [1, 10, 100, 1000],
+    fmt: v => (v < 10 ? v.toPrecision(2) : fmtDensity(v)), fmtAxis: v => fmtCompactAxis(v), chartModes: LIN_LOG, goodDir: null
+  },
+  {
+    key: "oe_elderly", theme: "population", tab: "Over 65", label: "People aged 65 and over", short: "65+",
+    unit: "% of the population", unitShort: "% of population",
+    color: { type: "linear", domain: [4, 28], interpolator: d3.interpolateBlues, t0: 0.08 },
+    legendTicks: [5, 10, 15, 20, 25], ...percentMetric, goodDir: null
+  },
+  {
+    key: "oe_infant", theme: "health", tab: "Infant mortality", label: "Infant mortality", short: "INFANT",
+    unit: "deaths before age 1 per 1,000 live births", unitShort: "per 1,000 births",
+    color: { type: "log", domain: [1.5, 45], interpolator: d3.interpolateRdPu, t0: 0.08 },
+    legendTicks: [2, 5, 15, 40],
+    fmt: fmtOne, fmtAxis: fmtTrim, chartModes: LIN_LOG, deltaDigits: 1, goodDir: "down"
+  },
+  {
+    key: "oe_pm25", theme: "environment", tab: "Fine particles", label: "Air pollution: fine particles (PM2.5)", short: "PM2.5",
+    unit: "average exposure of the population, µg per m³ (WHO guideline: 5)", unitShort: "µg / m³",
+    color: { type: "linear", domain: [4, 28], interpolator: d3.interpolateYlOrBr, t0: 0.05 },
+    legendTicks: [5, 10, 15, 20, 25],
+    fmt: fmtOne, fmtAxis: fmtTrim, refLines: [{ value: 5, label: "WHO 5" }],
+    chartModes: AUTO_ZERO, minSpan: 5, deltaDigits: 1, goodDir: "down"
+  },
+  {
+    key: "oe_patents", theme: "education", tab: "Patents", label: "International patent applications", short: "PATENTS",
+    unit: "PCT applications per million people, by the inventor’s home", unitShort: "per million people",
+    color: { type: "log", domain: [0.3, 400], interpolator: d3.interpolatePuBuGn, t0: 0.08 },
+    legendTicks: [1, 10, 100],
+    fmt: fmtOne, fmtAxis: v => fmtCompactAxis(v), chartModes: LIN_LOG, deltaDigits: 1, goodDir: "up"
+  },
+  {
+    key: "oe_broadband", theme: "society", tab: "Broadband", label: "Homes with a broadband connection", short: "BROADBAND",
+    unit: "% of households", unitShort: "% of households",
+    color: { type: "linear", domain: [20, 100], interpolator: d3.interpolatePuBuGn, t0: 0.08 },
+    legendTicks: [20, 40, 60, 80, 100], ...percentMetric, goodDir: "up"
+  },
+  {
+    key: "oe_turnout", theme: "society", tab: "Voter turnout", label: "Voter turnout in national elections", short: "TURNOUT",
+    unit: "% of registered voters", unitShort: "% of voters",
+    color: { type: "linear", domain: [40, 92], interpolator: d3.interpolateViridis, t0: 0 },
+    legendTicks: [40, 55, 70, 85], ...percentMetric, goodDir: "up"
+  }
+];
+
+const REGION_METRICS = { regions: EUROPE_METRICS, oecd: WORLD_REGION_METRICS };
+REGION_LISTS.forEach(({ id, publisher }) => {
+  REGION_METRICS[id] = REGION_METRICS[id].map(m => ({ ...(m.variants ? {} : { scale: 1, wbCode: null }), footer: "since", fmtShort: m.fmt, ...m }));
+  const { included } = BUNDLE.regionLists[id];
+  REGION_METRICS[id].forEach(m => {
+    resolveVariants(m);
+    addIndicator({
+      key: m.key, level: id, theme: m.theme, name: m.label, tab: m.tab,
+      builtIn: included.includes(m.key), popular: true, provider: "regionFile",
+      note: `${m.variants ? "US$: nominal, real or PPP" : m.unitShort} · ${publisher}`
+    }, `${m.tab} ${m.unit}`);
+  });
+});

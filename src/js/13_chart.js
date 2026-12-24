@@ -414,7 +414,7 @@ function renderChart(state, animate) {
     .attr("height", innerH)
     .attr("fill", "transparent")
     .style("cursor", "crosshair")
-    .on("pointerenter", () => {
+    .on("pointerenter.show", () => {
       clearTimeout(state.hideTimer);
       hoverG.style("display", null);
       hoverTag.style.display = "block";
@@ -427,7 +427,7 @@ function renderChart(state, animate) {
         broadcastHoverYear(state, null);
       }, event.pointerType === "touch" ? 2200 : 0);
     })
-    .on("pointerdown pointermove", (event) => {
+    .on("pointerenter pointerdown pointermove", (event) => {
       const [mx] = d3.pointer(event);
 
       if (!multi) {

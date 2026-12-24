@@ -72,9 +72,23 @@ function listKeys(input, container, close) {
 }
 
 // ---- Where ----
-// Regions per country, for the shortcuts from a country to its regions
-const regionCounts = d3.rollup(BUNDLE.regionIndex, rows => rows.length, ([, , country]) => country);
-const regionsOf = id => (level.isRegions ? 0 : regionCounts.get(id) || 0);
+// Which list has the regions of a country, and how many: the finer ones where there are two
+const countryRegions = new Map();
+["regions", "oecd"].forEach(id => d3.rollup(BUNDLE.regionLists[id].places, rows => rows.length, ([, , country]) => country)
+  .forEach((count, country) => {
+    if (count > 1 && !countryRegions.has(country)) countryRegions.set(country, { list: id, count });
+  }));
+const regionListOf = country => countryRegions.get(country).list;
+
+const REGION_WORDS = {
+  states: "USA MEX BRA AUS IND", provinces: "CAN CHN ARG IDN ZAF", departments: "COL"
+};
+// "51 states", or nothing for a country without regions
+function regionsText(country) {
+  if (level.isRegions || !countryRegions.has(country)) return "";
+  const word = Object.keys(REGION_WORDS).find(w => REGION_WORDS[w].includes(country)) || "regions";
+  return `${countryRegions.get(country).count} ${word}`;
+}
 const countryCount = Object.keys(BUNDLE.metrics.population).length - 1; // without the world total
 
 function openPlaceList() {
@@ -88,18 +102,17 @@ function openPlaceList() {
         setLevel(id);
       }
     });
+    const note = (id, what) => `${BUNDLE.regionLists[id].count} ${what} ${BUNDLE.regionLists[id].countries} countries · ${REGION_LISTS.find(l => l.id === id).publisher}`;
     panel.append(
       place("countries", "World", `${countryCount} countries, since ${FIRST_DATA_YEAR}`),
       makeEl("div", "li-head", "Regions within countries"),
-      place("regions", "Europe’s regions", `${BUNDLE.regionIndex.length} regions of ${regionCounts.size} countries · Eurostat`),
+      place("oecd", "World’s regions", note("oecd", "states and provinces in")),
+      place("regions", "Europe’s regions", note("regions", "smaller regions in")),
       makeEl("div", "li-head", "Go to the regions of one country")
     );
-    const chips = makeEl("div", "li-chips");
-    Array.from(regionCounts)
-      .filter(([, count]) => count > 1)
-      .map(([id, count]) => ({ id, count, name: countryNames.get(id) }))
-      .sort((a, b) => a.name.localeCompare(b.name))
-      .forEach(c => {
+    countriesByContinent().forEach(([continent, countries]) => {
+      const chips = makeEl("div", "li-chips", makeEl("span", "li-chips-name", continent));
+      countries.forEach(c => {
         const chip = makeEl("button", "li-chip", c.name);
         chip.append(makeEl("i", "", String(c.count)));
         chip.addEventListener("click", () => {
@@ -108,8 +121,23 @@ function openPlaceList() {
         });
         chips.append(chip);
       });
-    panel.append(chips);
+      panel.append(chips);
+    });
   });
+}
+
+// Countries with regions, the continents outside Europe first because they are fewer
+const CONTINENTS = {
+  Americas: "USA CAN MEX CRI BRA ARG CHL COL PER",
+  "Asia & Pacific": "CHN IND IDN JPN KOR ISR AUS NZL",
+  Africa: "ZAF TUN"
+};
+function countriesByContinent() {
+  const continentOf = id => Object.keys(CONTINENTS).find(c => CONTINENTS[c].includes(id)) || "Europe";
+  const countries = Array.from(countryRegions, ([id, { count }]) => ({ id, count, name: countryNames.get(id) }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+  const groups = d3.group(countries, c => continentOf(c.id));
+  return [...Object.keys(CONTINENTS), "Europe"].map(name => [name, groups.get(name)]);
 }
 
 // ---- What ----
@@ -196,13 +224,11 @@ function fillIndicatorList(panel, { query, choose, title }) {
     const LIMIT = 150;
     const found = searchIndicators(text);
     list.append(...section(`${countText(found.length, "match", "matches")}${found.length > LIMIT ? `, first ${LIMIT}` : ""}`, found.slice(0, LIMIT)));
-    // What only the other list of places has
-    const otherId = level.isRegions ? "countries" : "regions";
-    const elsewhere = choose ? [] : searchIndicators(text, otherId).filter(d => !counterpartOf(d.key, level.id).same).slice(0, 8);
-    if (elsewhere.length) {
-      list.append(makeEl("div", "li-head", level.isRegions ? "Only for countries: switches to the world" : "Only for Europe’s regions: switches the map"));
-      list.append(...elsewhere.map(d => listRow({ name: d.name, note: d.note, run: () => pick(d.key) })));
-    }
+    const elsewhere = choose ? [] : searchOtherIndicators(text, 6);
+    elsewhere.forEach(({ inText, entries }) => {
+      list.append(makeEl("div", "li-head", `Only for ${inText}: switches the map`));
+      list.append(...entries.map(d => listRow({ name: d.name, note: d.note, run: () => pick(d.key) })));
+    });
     if (!found.length && !elsewhere.length) list.append(makeEl("div", "li-note", "No indicator matches: try fewer or different words"));
   };
 
@@ -211,7 +237,7 @@ function fillIndicatorList(panel, { query, choose, title }) {
       const stars = starredEntries();
       list.append(...section("Your starred indicators", stars));
       if (!stars.length) list.append(makeEl("div", "li-note", "Tap a star to keep an indicator at hand"));
-      list.append(...section("Popular", own.filter(d => d.popular && !stars.includes(d))));
+      list.append(...section(level.isRegions ? "More" : "Popular", own.filter(d => d.popular && !stars.includes(d))));
       if (Array.isArray(starred[level.id])) {
         const restore = makeEl("button", "li-link", "Restore the original stars");
         restore.addEventListener("click", () => {
@@ -223,7 +249,7 @@ function fillIndicatorList(panel, { query, choose, title }) {
       return;
     }
     const entries = own.filter(d => d.theme === theme);
-    const popular = entries.filter(d => d.popular || d.builtIn);
+    const popular = entries.filter(d => d.popular);
     list.append(...section(level.isRegions ? THEMES.find(t => t.id === theme).name : "Popular", popular));
     const groups = d3.groups(entries.filter(d => !popular.includes(d)), d => d.group)
       .sort((a, b) => GROUP_ORDER.indexOf(a[0]) - GROUP_ORDER.indexOf(b[0]));

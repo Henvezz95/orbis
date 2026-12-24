@@ -5,9 +5,9 @@ An interactive 3D globe of world indicators since 1960. **[Open the app](https:/
 ![orbis.exe](site/og-image.png)
 
 - GDP, GDP per capita, fertility, child mortality, life expectancy, HDI and median age, plus about 1,500 World Bank indicators and a checked selection of Our World in Data charts (CO₂, energy, democracy, happiness and more)
-- About 300 European regions with 12 Eurostat indicators, each comparable with its country and the EU average
-- Two lists organise everything: the places (the world, Europe's regions, one country's regions) and the indicators, grouped by theme. Star the indicators you use; one search finds places and indicators together
-- The indicator and the year stay the same when you change place, for example from Italy to its 21 regions
+- About 740 states, provinces and regions of 56 countries with 17 OECD indicators, and 300 smaller European regions with 12 from Eurostat, each comparable with its country
+- Two lists organise everything: the places (the world, the world's regions, Europe's regions, one country's regions) and the indicators, grouped by theme. Star the indicators you use; one search finds places and indicators together
+- The indicator and the year stay the same when you change place, for example from the United States to its 51 states
 - Every chart, image and CSV file credits its source, with a link to the publisher
 - On phones: a full-screen globe with a resizable sheet of charts (swipe between them, hold one to merge or move it), full screen and home-screen install
 - Compare up to 8 countries, with 3D arcs linking each one to its chart
@@ -25,9 +25,9 @@ Building needs only Python 3.10+, with no packages to install:
 python scripts/build.py --serve   # http://localhost:8000, rebuilds on change
 ```
 
-The result is `dist/index.html`, a single page with the code and data inside, plus
-`dist/regions.json`, downloaded only when the regions are opened. It loads d3
-and the map geometry from a CDN. Every push to `main` is tested and deployed to GitHub Pages.
+The result is `dist/index.html`, a single page with the code and data inside, plus files that are
+downloaded only when needed: one for each list of regions (`regions.json`, `world-regions.json`) and
+one for each further indicator (`world-regions/`). It loads d3 and the country shapes from a CDN. Every push to `main` is tested and deployed to GitHub Pages.
 
 | Path | Contents |
 | --- | --- |
@@ -36,8 +36,10 @@ and the map geometry from a CDN. Every push to `main` is tested and deployed to 
 | `data/events.json` | Wars, crises and other events (edit by hand) |
 | `data/countries.json` | Map ids, country codes and display names (edit by hand) |
 | `data/owid_charts.json` | Our World in Data charts in the indicator list (edit by hand) |
-| `data/region_names.json` | Short names and English search terms for regions (edit by hand) |
-| `data/regions.json`, `data/region_map.json` | Regional data and boundaries (generated) |
+| `data/region_names.json`, `data/world_region_names.json` | Short names and other search terms for regions (edit by hand) |
+| `data/world_region_shapes.json` | Which map shapes make up each OECD region (edit by hand) |
+| `data/regions.json`, `data/region_map.json` | European regions: data and boundaries (generated) |
+| `data/world_regions.json`, `data/world_region_map.json` | The world's regions: data and boundaries (generated) |
 | `data/indicators.json`, `data/owid_catalogue.json` | Data snapshot and chart details (generated) |
 | `scripts/` | Build, download and data preparation |
 
@@ -45,6 +47,9 @@ The JS files share one scope, so there are no imports. To add a built-in indicat
 source in `scripts/fetch_data.py` and `scripts/prepare_data.py`, then an entry with its theme in
 `src/js/03_metrics.js`. New data should become a line in one of the two lists
 (`src/js/32_places_and_indicators.js`), not a new button.
+
+GitHub Pages allows about 100 GB of downloads a month, so weight matters. The page is about 0.43 MB
+compressed; larger data belongs in a file of its own, downloaded when someone opens it.
 
 ### Tests
 
@@ -64,10 +69,13 @@ python scripts/fetch_data.py      # downloads to raw/, takes a few minutes
 python scripts/prepare_data.py    # rewrites data/indicators.json
 python scripts/prepare_owid.py    # checks every chart, rewrites data/owid_catalogue.json
 python scripts/prepare_regions.py # downloads regional data, rewrites data/regions.json
+python scripts/prepare_world_regions.py # the same from the OECD, rewrites data/world_regions.json
 ```
 
 `scripts/prepare_region_map.py` is only needed when Eurostat publishes a new NUTS version
-(region boundaries change about every three years).
+(region boundaries change about every three years), and `scripts/prepare_world_region_map.py` when the
+OECD changes its regions; the second needs shapely and Node.js. Errors found in the OECD tables are
+listed, with the reason, in `scripts/prepare_world_regions.py`.
 
 ## Data and credits
 
@@ -78,7 +86,9 @@ python scripts/prepare_regions.py # downloads regional data, rewrites data/regio
 | [UNDP](https://hdr.undp.org) | Human Development Index | [CC BY 3.0 IGO](https://hdr.undp.org/copyright-and-terms-use) |
 | [United Nations](https://population.un.org/wpp/) | World Population Prospects | CC BY 3.0 IGO |
 | [Eurostat](https://ec.europa.eu/eurostat) | European regions | [CC BY 4.0](https://ec.europa.eu/eurostat/help/copyright-notice) |
-| [Natural Earth](https://www.naturalearthdata.com) | Country shapes, via world-atlas | Public domain |
+| [OECD](https://www.oecd.org/en/topics/regions-cities-and-local-statistics) | The world's regions (*Regions, Cities and Local Areas* database) | [Free to use with attribution](https://www.oecd.org/en/about/terms-conditions.html); adapted, not an official OECD view |
+| [Natural Earth](https://www.naturalearthdata.com) | Country shapes, via world-atlas; regions outside Europe | Public domain |
+| [geoBoundaries](https://www.geoboundaries.org) | Costa Rica, and part of Indonesia (BPS, WFP and OCHA) | Public domain; CC BY 3.0 IGO |
 | [Eurostat GISCO](https://ec.europa.eu/eurostat/web/gisco/geodata/statistical-units) | Region boundaries, © EuroGeographics for the administrative boundaries | Non-commercial use only |
 
 The MIT licence covers the code, not the data. The event list was compiled by hand and is not

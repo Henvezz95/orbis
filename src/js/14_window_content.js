@@ -209,8 +209,8 @@ function renderPopup(state, animate) {
   state.el.classList.toggle("has-measure", !!m.variants);
   buildIndicatorCells(state);
   showSources(state.sourceEl, [m]);
-  const regionCount = multi ? 0 : regionsOf(state.countries[0]);
-  state.regionsBtn.textContent = regionCount > 1 ? `See ${regionCount} regions ›` : "";
+  const regions = multi ? "" : regionsText(state.countries[0]);
+  state.regionsBtn.textContent = regions && `See ${regions} ›`;
   if (!state.countries.includes(state.highlight)) state.highlight = null;
 
   if (multi) {
