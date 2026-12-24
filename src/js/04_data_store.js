@@ -6,6 +6,13 @@ const store = new Map();
 const yearRange = new Map(); // metricKey -> [firstYear, lastYear] across countries
 const liveState = new Map(); // metricKey -> "pending" | "live" | "failed" (see 25_live_refresh.js)
 
+// The World Bank's figures include UN projections, which are left out here too: only places with
+// statistics of their own have later years (found by scripts/un_projections.py)
+function isProjection(wbCode, iso3, year) {
+  const limit = BUNDLE.lastRecorded[wbCode]; // [last recorded year, "ITA DEU ..." with later ones]
+  return !!limit && year > limit[0] && !(limit[1] || "").includes(iso3);
+}
+
 function buildEntry(iso3, points, source) {
   const valid = points
     .filter(p => p.value !== null && Number.isFinite(p.value))

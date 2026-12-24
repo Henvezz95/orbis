@@ -13,6 +13,7 @@ from prepare_regions import prepare, read_table  # noqa: E402
 from prepare_imf import join, last_recorded_year, missing_years, read_coverage, read_weo  # noqa: E402
 from prepare_owid import Unusable, read_columns  # noqa: E402
 from prepare_world_regions import conversion_factors  # noqa: E402
+from un_projections import COMPARED_YEARS, LAST_ESTIMATE, EditionChanged, find_limits, recorded_only  # noqa: E402
 from build import WORLD_REGIONS_INCLUDED, region_lists  # noqa: E402
 
 EVENT_TYPES = {"war", "famine", "disaster", "economic", "political", "epidemic", "demographic"}
@@ -151,6 +152,47 @@ def test_refresh_guard():
     partial = json.loads(json.dumps(old))
     partial["metrics"]["u5mr"] = dict(list(partial["metrics"]["u5mr"].items())[:100])
     assert any("disappeared" in p for p in find_problems(old, partial))
+
+
+def test_un_projections_are_left_out():
+    data = load("indicators.json")
+    limits = data["lastRecorded"]
+    codes = {"population": "SP.POP.TOTL", "fertility": "SP.DYN.TFRT.IN", "lifeexp": "SP.DYN.LE00.IN"}
+    for key, code in codes.items():
+        limit, own = limits[code][0], limits[code][1].split()
+        assert {"ITA", "DEU", "USA", "JPN"} <= set(own) and not {"NGA", "UKR", "IND", "WLD"} & set(own)
+        for iso3, (first, *values) in data["metrics"][key].items():
+            assert iso3 in own or first + len(values) - 1 <= limit, (key, iso3)
+    assert limits["SM.POP.NETM"] == limits["SP.POP.65UP.TO.ZS"] == [limits["SP.POP.TOTL"][0]]
+    assert limits["EN.POP.DNST"] == limits["SP.POP.TOTL"]
+    assert not {"SP.URB.TOTL.IN.ZS", "NY.GDP.MKTP.CD", "SH.DYN.MORT"} & set(limits)
+
+
+def test_un_projections_are_found_by_comparing():
+    """AAA follows the UN; BBB has its own figures, one of them equal by chance; CCC is not in the UN's file."""
+    columns = ("NetMigrations", "TPopulation1July", "TFR", "LEx", "LExFemale", "LExMale", "CBR", "CDR",
+               "Q1560Female", "Q1560Male")
+    un = {iso3: {year: dict.fromkeys(columns, "2.5") for year in COMPARED_YEARS} for iso3 in ("AAA", "BBB", "DDD")}
+    catalogue = [{"id": "SM.POP.NETM", "sourceOrganization": "World Population Prospects, United Nations (UN)"},
+                 {"id": "EN.URB.LCTY", "sourceOrganization": "World Urbanization Prospects 2018, United Nations (UN)"},
+                 {"id": "NY.GDP.MKTP.CD", "sourceOrganization": "National accounts"}]
+    years = [*COMPARED_YEARS, LAST_ESTIMATE + 1]
+
+    def load_wb(code, value=2.5):
+        value *= 1000 if code in ("SP.POP.TOTL", "SM.POP.NETM") else 1
+        same = {year: value for year in years}
+        own = same if code == "SM.POP.NETM" else {**same, LAST_ESTIMATE - 1: value * 1.1, years[-1]: value * 1.2}
+        return {"AAA": same, "BBB": own, "CCC": same, "DDD": same, "WLD": own}
+
+    limits = find_limits(catalogue, load_wb, un)
+    assert limits["SM.POP.NETM"] == [LAST_ESTIMATE] and limits["EN.URB.LCTY"] == [2018]
+    assert limits["SP.DYN.TFRT.IN"] == limits["SP.POP.GROW"] == [LAST_ESTIMATE, "BBB"]
+    assert "NY.GDP.MKTP.CD" not in limits
+    kept = recorded_only(load_wb("SP.DYN.TFRT.IN"), limits["SP.DYN.TFRT.IN"])
+    assert {iso3: max(values) for iso3, values in kept.items()} == {
+        iso3: LAST_ESTIMATE + (iso3 == "BBB") for iso3 in ("AAA", "BBB", "CCC", "DDD", "WLD")}
+    with pytest.raises(EditionChanged):
+        find_limits(catalogue, lambda code: load_wb(code, value=2.6), un)
 
 
 def test_imf_series_are_well_formed():

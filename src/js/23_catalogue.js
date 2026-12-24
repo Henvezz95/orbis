@@ -146,6 +146,14 @@ function splitNameUnit(name) {
   return { label: name.slice(0, idx), unit };
 }
 
+// The World Bank gives no unit for these: they all count people
+function splitWorldBankName(code, name) {
+  const { label, unit } = splitNameUnit(name);
+  if (unit) return { label, unit };
+  if (code === "SM.POP.NETM") return { label, unit: "people per year" };
+  return { label, unit: /^S[MP]\.(POP|URB|RUR)|^EN\.URB/.test(code) ? "people" : "" };
+}
+
 async function loadWorldBank(entry) {
   const base = "https://api.worldbank.org/v2";
   const id = encodeURIComponent(entry.code);
@@ -172,10 +180,12 @@ async function loadWorldBank(entry) {
 
   const points = new Map();
   json[1].forEach(row => {
-    if (typeof row.value === "number") addPoint(points, row.countryiso3code, +row.date, row.value);
+    if (typeof row.value !== "number" || isProjection(entry.code, row.countryiso3code, +row.date)) return;
+    addPoint(points, row.countryiso3code, +row.date, row.value);
   });
-  const { label, unit } = splitNameUnit(meta.name || entry.fullName);
+  const { label, unit } = splitWorldBankName(entry.code, meta.name || entry.fullName);
   const gaps = FILLED_BY_IMF[entry.code];
+  const limit = BUNDLE.lastRecorded[entry.code];
   const org = (meta.sourceOrganization || "")
     .replace(/\s*,?\s*uri:\s*\S+/gi, "").replace(/\s+/g, " ").replace(/[,;\s]+$/, "").trim();
   const result = {
@@ -183,7 +193,7 @@ async function loadWorldBank(entry) {
     label,
     unit,
     format: /%/.test(unit) ? "percent" : /US\$/.test(unit) ? "dollar" : "number",
-    credit: `World Bank WDI ${entry.code}${org ? ` — ${shortenWords(org, 150)}` : ""}`,
+    credit: `World Bank WDI ${entry.code}${org ? ` — ${shortenWords(org, 150)}` : ""}${limit ? `; without UN projections (after ${limit[0]})` : ""}`,
     source: { name: "World Bank", url: `https://data.worldbank.org/indicator/${entry.code}` }
   };
   return gaps ? fillGaps(result, gaps) : result;
@@ -310,7 +320,7 @@ IMF_INDICATORS.forEach(d => {
 
 BUNDLE.wdi.list.filter(([code]) => !REPLACED_KEYS[code]).forEach(([code, name, topics]) => {
   const [, theme, group] = WB_FAMILIES.find(([pattern]) => pattern.test(code));
-  const { label, unit } = splitNameUnit(name);
+  const { label, unit } = splitWorldBankName(code, name);
   addIndicator({
     key: code, code, level: "countries", provider: "wb",
     theme, group, popular: WB_POPULAR.has(code), hidden: builtInCodes.has(code) || REPLACED_BY_IMF.has(code),

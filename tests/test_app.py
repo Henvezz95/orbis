@@ -16,6 +16,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 from build import build  # noqa: E402
 
 WINDOWS = ".popup-win:not(.tool-win)"
+BUNDLED = json.loads((ROOT / "data" / "indicators.json").read_text(encoding="utf-8"))
 OWID_CHARTS = json.loads((ROOT / "data" / "owid_catalogue.json").read_text(encoding="utf-8"))
 
 
@@ -764,3 +765,34 @@ def test_inflation_gaps_come_from_the_imf(open_app):
     page.wait_for_selector(f"{WINDOWS}:has-text('Taiwan') .series-line")
     assert page.locator(".source-names").first.inner_text() == "Sources: World Bank, IMF"
     assert "5.00%" in page.locator(WINDOWS, has_text="Italy").first.inner_text()
+
+
+def world_bank_answer(values, codes, first=2015):
+    """The same values for every place; the later ones are what the World Bank sends as projections."""
+    rows = [{"countryiso3code": code, "date": str(first + i), "value": value, "countryname": ""}
+            for code in codes for i, value in enumerate(values)]
+    return lambda route: route.fulfill(json=[{}, rows], headers={"Access-Control-Allow-Origin": "*"})
+
+
+def test_un_projections_are_ignored_in_a_download(open_app):
+    limit = BUNDLED["lastRecorded"]["SM.POP.NETM"][0]
+    values = [1e5 * (i + 1) for i in range(limit - 2015 + 1)] + [9e6, 9e6]
+    answer = world_bank_answer(values, ["ITA", "UKR", "DEU", "FRA", "ESP", "USA"])
+    page = open_app("#m=SM.POP.NETM&w=UKR", before=lambda p: p.route("**/api.worldbank.org/**SM.POP.NETM**", answer))
+    page.wait_for_selector("#btn-indicator:has-text('Net migration')")
+    text = page.locator(WINDOWS).first.inner_text()
+    assert "9.00M" not in text and str(limit) in text and str(limit + 1) not in text
+    assert "people per year" in text
+    assert f"without UN projections (after {limit})" in page.get_attribute(".source-names", "title")
+
+
+def test_live_refresh_does_not_bring_projections_back(open_app):
+    """Italy has statistics of its own for the last years, Nigeria only the UN's projections."""
+    limit = BUNDLED["lastRecorded"]["SP.POP.TOTL"][0]
+    values = [6e7] * (limit - 2015 + 1) + [7e7]
+    answer = world_bank_answer(values, list(BUNDLED["names"]))
+    page = open_app("#m=population&w=ITA;NGA", before=lambda p: p.route("**/api.worldbank.org/**SP.POP.TOTL**", answer))
+    page.wait_for_selector("#status-led.live")
+    page.wait_for_selector(f"{WINDOWS}:has-text('Nigeria'):has-text('60.0M')")
+    nigeria = page.locator(WINDOWS, has_text="Nigeria").first.inner_text()
+    assert str(limit) in nigeria and "70.0M" not in nigeria

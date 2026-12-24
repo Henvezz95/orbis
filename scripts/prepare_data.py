@@ -10,6 +10,7 @@ import math
 from collections import defaultdict
 
 from common import DATA, OWID_CODE_FIX, RAW, YEAR_MAX, YEAR_MIN, clean_citation
+from un_projections import UN_FILE, EditionChanged, find_limits, read_un, recorded_only
 
 NAME_CLEANUP = {
     "Hong Kong SAR, China": "Hong Kong", "Macao SAR, China": "Macao",
@@ -31,8 +32,8 @@ REGION_SHORT = {
 
 # Shown in the app as data credits; {chart-name} becomes that chart's current citation
 SOURCES = {
-    "fertility": "World Bank WDI SP.DYN.TFRT.IN (UN WPP); Taiwan: UN WPP via OWID",
-    "population": "World Bank WDI SP.POP.TOTL; Taiwan: UN WPP via OWID",
+    "fertility": "World Bank WDI SP.DYN.TFRT.IN{no-projections}; Taiwan: UN WPP via OWID",
+    "population": "World Bank WDI SP.POP.TOTL{no-projections}; Taiwan: UN WPP via OWID",
     "gdp": "World Bank WDI NY.GDP.MKTP.CD (current US$)",
     "gdp_real": "World Bank WDI NY.GDP.MKTP.KD (constant 2015 US$)",
     "gdp_ppp": "World Bank WDI NY.GDP.MKTP.PP.KD (PPP, constant 2021 int'l $)",
@@ -40,7 +41,7 @@ SOURCES = {
     "gdppc_nom": "World Bank WDI NY.GDP.PCAP.CD (current US$)",
     "gdppc_ppp": "World Bank WDI NY.GDP.PCAP.PP.KD (PPP, constant 2021 int'l $)",
     "u5mr": "{child-mortality} via Our World in Data",
-    "lifeexp": "World Bank WDI SP.DYN.LE00.IN; Taiwan: UN WPP via OWID",
+    "lifeexp": "World Bank WDI SP.DYN.LE00.IN{no-projections}; Taiwan: UN WPP via OWID",
     "hdi": "{human-development-index} via Our World in Data",
     "medage": "{median-age} via Our World in Data",
 }
@@ -111,9 +112,18 @@ def load_names(wb_countries: list) -> dict:
     return names
 
 
-def load_series(universe: set) -> dict:
+def projection_limits(universe: set) -> dict:
+    """Where the UN's projections begin; keeps the previous limits if the UN's edition has changed."""
+    try:
+        return find_limits(read_wb("catalogue"), lambda code: load_wb(code, universe), read_un(RAW / UN_FILE))
+    except EditionChanged as err:
+        print(f"::warning::{err}. The previous limits stay in use.")
+        return json.loads((DATA / "indicators.json").read_text(encoding="utf-8"))["lastRecorded"]
+
+
+def load_series(universe: set, limits: dict) -> dict:
     def wb(code):
-        return load_wb(code, universe)
+        return recorded_only(load_wb(code, universe), limits.get(code))
 
     def owid(chart, column, factor=1.0):
         return load_owid(chart, column, universe, factor)
@@ -153,12 +163,13 @@ def load_catalogue() -> dict:
     return {"topics": topics, "list": sorted(rows, key=lambda r: r[1].lower())}
 
 
-def credits() -> dict:
+def credits(limits: dict) -> dict:
     def citation(chart):
         meta = json.loads((RAW / f"owid_{chart}.json").read_text(encoding="utf-8"))
         return clean_citation(next(iter(meta["columns"].values()))["citationShort"])
 
     charts = {c: citation(c) for c in ("child-mortality", "human-development-index", "median-age")}
+    charts["no-projections"] = f", without UN projections (after {limits['SP.POP.TOTL'][0]})"
     return {key: text.format(**charts) for key, text in SOURCES.items()}
 
 
@@ -168,16 +179,18 @@ def main() -> None:
     region_of = {c["id"]: REGIONS.index(c["region"]["value"].strip()) for c in wb_countries}
     region_of["TWN"] = REGIONS.index("East Asia & Pacific")
 
+    limits = projection_limits(set(names))
     metrics = {key: {iso3: encode(values, STORE[key]) for iso3, values in sorted(countries.items())}
-               for key, countries in load_series(set(names)).items()}
+               for key, countries in load_series(set(names), limits).items()}
     used = sorted(set().union(*metrics.values()))
 
     bundle = {
         "regions": [REGION_SHORT.get(r, r) for r in REGIONS],
         "wdi": load_catalogue(),
-        "meta": {"built": (RAW / "fetched_on.txt").read_text().strip(), "sources": credits()},
+        "meta": {"built": (RAW / "fetched_on.txt").read_text().strip(), "sources": credits(limits)},
         "names": {iso3: names[iso3] for iso3 in used},
         "regionOf": {iso3: region_of[iso3] for iso3 in used if iso3 in region_of},
+        "lastRecorded": limits,
         "metrics": metrics,
     }
     out = DATA / "indicators.json"

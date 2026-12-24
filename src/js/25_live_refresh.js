@@ -37,7 +37,7 @@ async function syncMetricLive(m) {
       const iso3 = row.countryiso3code;
       if (!iso3 || row.value === null || row.value === undefined || !countryNames.has(iso3)) continue;
       const yr = parseInt(row.date, 10);
-      if (isNaN(yr)) continue;
+      if (isNaN(yr) || isProjection(wbCode, iso3, yr)) continue;
       if (!grouped.has(iso3)) grouped.set(iso3, []);
       grouped.get(iso3).push({ year: yr, value: Number(row.value) });
     }

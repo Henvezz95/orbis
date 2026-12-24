@@ -8,6 +8,7 @@ import time
 from datetime import date
 
 from common import OWID, OWID_QUERY, RAW, YEAR_MAX, YEAR_MIN, DownloadError, fetch
+from un_projections import UN_FILE, UN_URL, WB_CODES
 
 WB_API = "https://api.worldbank.org/v2"
 WB_INDICATORS = [
@@ -15,6 +16,7 @@ WB_INDICATORS = [
     "NY.GDP.MKTP.CD", "NY.GDP.MKTP.KD", "NY.GDP.MKTP.PP.KD",
     "NY.GDP.PCAP.CD", "NY.GDP.PCAP.KD", "NY.GDP.PCAP.PP.KD",
 ]
+WB_INDICATORS += [code for code in WB_CODES if code not in WB_INDICATORS]  # to find the UN's projections
 OWID_CHARTS = [
     "children-born-per-woman", "population", "life-expectancy",
     "child-mortality", "human-development-index", "median-age",
@@ -38,6 +40,10 @@ def is_owid_metadata(body: bytes) -> bool:
     return b'"columns"' in body
 
 
+def is_gzip(body: bytes) -> bool:
+    return body.startswith(b"\x1f\x8b")
+
+
 def main() -> None:
     RAW.mkdir(exist_ok=True)
     jobs = [
@@ -49,6 +55,7 @@ def main() -> None:
     for chart in OWID_CHARTS:
         jobs.append((f"{OWID}/{chart}.csv{OWID_QUERY}", f"owid_{chart}.csv", is_owid_csv))
         jobs.append((f"{OWID}/{chart}.metadata.json{OWID_QUERY}", f"owid_{chart}.json", is_owid_metadata))
+    jobs.append((UN_URL, UN_FILE, is_gzip))
     for url, filename, is_valid in jobs:
         try:
             body = fetch(url, is_valid)

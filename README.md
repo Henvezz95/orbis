@@ -79,6 +79,11 @@ python scripts/prepare_regions.py # downloads regional data, rewrites data/regio
 python scripts/prepare_world_regions.py # the same from the OECD, rewrites data/world_regions.json
 ```
 
+The app shows recorded years only. For many countries the World Bank continues its population figures
+with UN projections, without marking them; `scripts/un_projections.py` finds them by comparing with the
+UN's own file, and they are left out of the snapshot and of the live downloads. After a new edition of
+the UN's World Population Prospects the refresh prints a warning: then update `UN_EDITION` there.
+
 The IMF's figures are not part of the monthly refresh: its World Economic Outlook appears in April and
 October, and the IMF asks for permission before regular automatic downloads. After a new edition, run
 `python scripts/prepare_imf.py`. It drops every year after the last one the IMF marks as recorded.
