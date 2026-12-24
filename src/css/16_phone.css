@@ -390,13 +390,24 @@
   display: inline-flex;
   flex-shrink: 0;
   gap: 5px;
-  padding: 3px 9px 3px 7px;
-  border-radius: 11px;
+  height: 27px;
+  padding: 0 0 0 9px;
+  border-radius: 14px;
   background: #eff1eb;
   font-size: 11px;
 }
 .phone .cmp-row.hl { background: #dfe3d9; }
-.phone .cmp-row.cmp-head, .phone .cmp-row .dl, .phone .cmp-row .rm { display: none; }
+.phone .cmp-row.cmp-head, .phone .cmp-row .dl { display: none; }
+.phone .cmp-row .rm {
+  position: relative;
+  width: 27px;
+  height: 27px;
+  margin-left: -5px;
+  border: none;
+  background: transparent;
+  font-size: 15px;
+}
+.phone .cmp-row .rm::after { content: ""; position: absolute; inset: -6px 0; } /* room for a finger */
 .phone .cmp-row .sw { width: 9px; height: 9px; border: none; border-radius: 3px; }
 
 .phone .popup-chart-box {

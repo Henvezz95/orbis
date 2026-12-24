@@ -157,7 +157,7 @@ function buildCompareList(state) {
       <span class="nm" title="${level.parentName(iso3)}">${countryNames.get(iso3) || iso3}</span>
       <span class="vl"></span>
       <span class="dl"></span>
-      <button class="rm" title="Remove from comparison">×</button>`;
+      <button class="rm" title="Remove from this chart" aria-label="Remove ${escapeHtml(placeName(iso3))}">×</button>`;
     row.addEventListener("mouseenter", () => {
       state.highlight = iso3;
       applyHighlight(state);
@@ -171,7 +171,7 @@ function buildCompareList(state) {
     });
     row.querySelector(".rm").addEventListener("click", e => {
       e.stopPropagation();
-      removeCountryFromWindow(state, iso3);
+      removeWithUndo(state, iso3);
     });
     list.appendChild(row);
     state.rowEls.set(iso3, row);

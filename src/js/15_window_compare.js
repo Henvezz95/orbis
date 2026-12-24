@@ -43,6 +43,22 @@ function removeCountryFromWindow(state, iso3) {
   updateCountryFills();
 }
 
+// From the × beside its name: easy to touch by mistake, so it can come back in the same place
+function removeWithUndo(state, iso3) {
+  const position = state.countries.indexOf(iso3);
+  const color = state.colorOf.get(iso3);
+  removeCountryFromWindow(state, iso3);
+  const undo = () => {
+    if (!openWindows.has(state.id) || !addCountryToWindow(state, iso3, false)) return;
+    state.countries.splice(position, 0, state.countries.pop());
+    const isFree = [...state.colorOf].every(([other, used]) => other === iso3 || used !== color);
+    if (isFree) state.colorOf.set(iso3, color);
+    renderPopup(state, false);
+    updateCountryFills();
+  };
+  showToast(`${placeName(iso3)} removed`, { label: "Undo", run: undo });
+}
+
 function closeWindow(state) {
   const gi = measureGroups.indexOf(state.measureBtns);
   if (gi >= 0) measureGroups.splice(gi, 1);

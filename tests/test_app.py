@@ -707,3 +707,18 @@ def test_playback_keeps_the_globe_sharp(open_app):
         assert page.locator("#globe").evaluate("canvas => canvas.width / canvas.clientWidth") == 3
         colours.add(page.locator("#globe").evaluate("canvas => canvas.toDataURL().length"))
     assert len(colours) > 10  # and every year has its colours
+
+
+@pytest.mark.parametrize("options", [PHONE, {}], ids=["phone", "desktop"])
+def test_places_leave_a_comparison(open_app, options):
+    page = open_app("#m=gdppc&w=ITA,DEU,FRA", **options)
+    names = lambda: page.locator(".cmp-row .nm").all_inner_texts()
+    colours = lambda: page.locator(".cmp-row .sw").evaluate_all("els => els.map(e => e.style.backgroundColor)")
+    before = names(), colours()
+    page.click("[aria-label='Remove Germany']")
+    assert names() == ["Italy", "France"] and page.locator(".series-line").count() == 2
+    page.click(".toast.show button")
+    assert (names(), colours()) == before
+    page.click("[aria-label='Remove Germany']")
+    page.click("[aria-label='Remove Italy']")
+    assert page.inner_text(".popup-name") == "France" and page.locator(".series-line").count() == 1
