@@ -1,6 +1,7 @@
 // =========================================================================
 // HELPERS: page elements, text and number formats
 // =========================================================================
+const DEG = Math.PI / 180;
 const byId = id => document.getElementById(id);
 
 // An element with plain text or a child node inside
@@ -54,3 +55,14 @@ function fmtCompactAxis(v, prefix = "") {
 
 const fmtTrim = d3.format("~g");
 const fmtUsd = v => "$" + Math.round(v).toLocaleString("en-US");
+
+// Write only what is new: the browser would lay out the same text again
+function setText(el, text) {
+  if (el.textContent !== text) el.textContent = text;
+}
+const writtenHtml = new WeakMap(); // element -> its last setHtml()
+function setHtml(el, html) {
+  if (writtenHtml.get(el) === html) return;
+  writtenHtml.set(el, html);
+  el.innerHTML = html;
+}

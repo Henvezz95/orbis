@@ -4,7 +4,7 @@
 //     Regions behave like countries everywhere (windows, comparisons, rankings, bubble
 //     chart); the national totals come from the same tables, so a region can be compared
 //     with its own country. A new list needs an entry here, one in REGION_LISTS (06) and
-//     its indicators (30); the map is drawn by 31_region_map.js.
+//     its indicators (30); the map is prepared by 31_region_map.js.
 // =========================================================================
 const REGION_DETAILS = {
   oecd: {
@@ -129,7 +129,7 @@ function buildRegionLevel(list, file) {
     if (metric) addRegionMetric(metric, { series, source: file.meta.sources[key] }, regionLevel);
     else loadPackedSeries(key, series, 1); // only for the size of the bubbles
   });
-  regionLevel.map = drawRegionMap(file.map);
+  regionLevel.map = buildRegionMap(file.map);
   return regionLevel;
 }
 
@@ -149,8 +149,7 @@ function leaveLevel() {
   [...openWindows.values(), ...toolWindows.values()].forEach(st => { st.el.style.display = "none"; });
   openWindows.clear();
   toolWindows.clear();
-  tooltipEl.style.display = "none";
-  lastHover = null;
+  hideTooltip();
   closeSearch();
 }
 
@@ -168,13 +167,6 @@ function carryOver(id, indicator) {
 function enterLevel(id, { restoring, arriving, carried }) {
   level = LEVELS[id];
   stageEl.classList.toggle("regions", level.isRegions);
-  REGION_LISTS.filter(list => LEVELS[list.id]).forEach(list => LEVELS[list.id].map.show(false));
-  countriesG.selectAll("path.country-path")
-    .style("display", level.isRegions ? "none" : null)
-    .classed("selected", false)
-    .style("stroke", null)
-    .attr("fill", NOT_COVERED_FILL);
-  if (level.isRegions) level.map.show(true);
 
   const view = levelViews.get(id);
   if (view) {
@@ -183,13 +175,12 @@ function enterLevel(id, { restoring, arriving, carried }) {
       registry.set(st.id, st);
     }));
   }
-  // The detailed shapes have short edges, so they need no extra points to follow the sphere
-  projection.precision(level.isRegions ? 0 : Math.SQRT1_2);
   lastSelectionSignature = null;
   viewYear = carried ? carried.year : null;
   setMetric((carried && METRIC_BY_KEY.get(carried.key)) || (view ? view.metric : level.metrics[0]));
   windowsChanged();
   redrawGlobe();
+  if (globeGl) globeGl.prepare(currentMap());
   if (restoring) return;
   if (view) {
     if (!arriving) flyTo(view.rotate, view.zoom);

@@ -18,7 +18,18 @@ const timelineEl = byId("timeline");
 const timelineHome = { parent: timelineEl.parentNode, next: timelineEl.nextSibling };
 const popupsHome = { parent: popupsLayer.parentNode, next: popupsLayer.nextSibling };
 
-const stageSize = () => ({ w: stageEl.clientWidth || window.innerWidth, h: stageEl.clientHeight || window.innerHeight });
+// While the sheet moves they stay the same, and measuring would lay out the page once more per frame
+let keptStageSize = null;
+function stageSize() {
+  if (phone.moving && keptStageSize) return keptStageSize;
+  keptStageSize = {
+    w: stageEl.clientWidth || window.innerWidth,
+    h: stageEl.clientHeight || window.innerHeight,
+    barsEnd: phTop.offsetTop + phTop.offsetHeight,
+    stripHeight: phStrip.offsetHeight
+  };
+  return keptStageSize;
+}
 
 // Phone held sideways: an open chart takes the whole screen
 function isSideways() {
@@ -27,10 +38,10 @@ function isSideways() {
 }
 
 function phoneGlobeFrame(visible) {
-  const { w, h } = stageSize();
+  const { w, h, barsEnd, stripHeight } = stageSize();
   const covered = isSideways() ? Math.min(visible, PEEK_HEIGHT) : visible;
-  const top = phTop.offsetTop + phTop.offsetHeight + 6;
-  const bottom = h - covered - phStrip.offsetHeight - 14;
+  const top = barsEnd + 6;
+  const bottom = h - covered - stripHeight - 14;
   const free = Math.max(0, bottom - top);
   return { cx: w / 2, cy: top + free / 2, free, scale: Math.max(56, Math.min(w * 0.46, free * 0.485)) };
 }
@@ -93,23 +104,6 @@ function addPlaceToChart(state, iso3) {
   if (openWindows.has(state.id)) showWindow(state.el);
 }
 
-// Fingers are wide: a tap in the sea next to a small island or country counts for it
-const SMALL_PLACE = 22; // px across on screen
-const TAP_REACH = 12;
-svg.on("click.phone", event => {
-  if (!(phone.on || event.pointerType === "touch") || wasDragged || event.target.closest(".country-path, .neighbour-path")) return;
-  const [x, y] = d3.pointer(event, svg.node());
-  let best = null;
-  placePaths().each(d => {
-    const id = d.properties.iso3;
-    const [[x0, y0], [x1, y1]] = pathGen.bounds(d);
-    if (!Number.isFinite(x0) || Math.max(x1 - x0, y1 - y0) > SMALL_PLACE || !hasAnyData(id)) return;
-    const distance = Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(y0 - y, 0, y - y1));
-    if (distance < TAP_REACH && (!best || distance < best.distance)) best = { id, distance };
-  });
-  if (best) pickPlace(event, best.id);
-});
-
 const isInFrontOfGlobe = lonLat => {
   const [lon, lat] = projection.rotate();
   return d3.geoDistance(lonLat, [-lon, -lat]) < 1.45;
@@ -154,6 +148,7 @@ function rerenderCharts() {
 }
 
 function updatePhoneMode() {
+  keptStageSize = null;
   const on = phoneQuery.matches;
   document.documentElement.classList.toggle("touch", touchQuery.matches && !on);
   if (on === phone.on) {
@@ -176,10 +171,11 @@ function updatePhoneMode() {
   } else {
     popupsHome.parent.insertBefore(popupsLayer, popupsHome.next);
     timelineHome.parent.insertBefore(timelineEl, timelineHome.next);
+    forgetFarCards();
     phone.moving = false;
     phone.wide = false;
     document.documentElement.classList.remove("wide");
-    clearGlobePreview();
+    globeBox.style.opacity = "";
     stageEl.classList.remove("sideways", "sheet-moving");
   }
   syncTimelineControls();

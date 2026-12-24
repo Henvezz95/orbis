@@ -78,7 +78,10 @@
     </div>
 
     <main class="stage" id="stage">
-      <svg id="globe-svg"></svg>
+      <div class="globe-box" id="globe-box">
+        <canvas id="globe" role="img" aria-label="Globe with the places coloured by the indicator"></canvas>
+        <canvas id="globe-moving" aria-hidden="true"></canvas>
+      </div>
       <svg id="arcs-svg"></svg>
 
       <div class="dock-preview" id="dock-preview"></div>

@@ -26,12 +26,8 @@
 
 .phone .stage { overflow: clip; } /* unlike "hidden", never scrolled by the browser */
 
-/* The globe is scaled with a transform while the sheet moves */
-.phone #globe-svg { transform-origin: 0 0; overflow: visible; }
-.phone .sheet-moving #globe-svg { will-change: transform; }
 .phone #arcs-svg { transition: opacity 0.2s; }
 .phone .sheet-moving #arcs-svg, .phone .lifting #arcs-svg { opacity: 0; transition: none; }
-.phone .country-path:hover { filter: none; stroke: #2a2f36; stroke-width: 0.55px; }
 
 /* ---- Top row ---- */
 .phone .ph-top {
@@ -324,6 +320,7 @@
   touch-action: pan-x;
 }
 .phone .ph-sheet.solo .popup-win { width: 100% !important; }
+.phone .popup-win.far { content-visibility: auto; } /* more than a screen away: see 16_window_refresh.js */
 
 .phone .popup-header {
   height: 36px;
@@ -403,6 +400,7 @@
 .phone .cmp-row .sw { width: 9px; height: 9px; border: none; border-radius: 3px; }
 
 .phone .popup-chart-box {
+  contain: size layout style; /* a new chart leaves the rest of the page alone */
   flex: 1 1 0;
   height: auto !important;
   min-height: 0;

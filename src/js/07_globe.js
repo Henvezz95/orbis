@@ -2,7 +2,8 @@
 // GLOBE RENDERING & INTERACTION (D3 ORTHOGRAPHIC)
 // =========================================================================
 const stageEl = document.getElementById("stage");
-const svg = d3.select("#globe-svg");
+const globeBox = byId("globe-box");
+const globeCanvas = byId("globe"); // drawn by 07_globe_canvas.js
 const tooltipEl = document.getElementById("globe-tooltip");
 const ttName = document.getElementById("tt-name");
 const ttVal = document.getElementById("tt-val");
@@ -30,49 +31,7 @@ const projection = d3.geoOrthographic()
   .rotate([-14, -36, 0]) // Centered nicely on Europe/Mediterranean at load
   .clipAngle(90);
 
-const pathGen = d3.geoPath(projection).digits(1); // 0.1 px is enough, and faster to draw
-const graticule = d3.geoGraticule10();
-
-const defs = svg.append("defs");
-const oceanGrad = defs.append("radialGradient")
-  .attr("id", "ocean-grad")
-  .attr("cx", "38%")
-  .attr("cy", "34%")
-  .attr("r", "68%");
-oceanGrad.append("stop").attr("offset", "0%").attr("stop-color", "#eef5f8");
-oceanGrad.append("stop").attr("offset", "75%").attr("stop-color", "#d5e4ec");
-oceanGrad.append("stop").attr("offset", "100%").attr("stop-color", "#bdd2de");
-
-const globeG = svg.append("g").attr("class", "globe-group");
-
-const spherePath = globeG.append("path")
-  .datum({ type: "Sphere" })
-  .attr("fill", "url(#ocean-grad)")
-  .attr("stroke", "#1f242b")
-  .attr("stroke-width", 2);
-
-const gratPath = globeG.append("path")
-  .datum(graticule)
-  .attr("fill", "none")
-  .attr("stroke", "#b7cad6")
-  .attr("stroke-width", 0.6)
-  .attr("stroke-dasharray", "2,2");
-
-const countriesG = globeG.append("g").attr("class", "countries-layer");
-
 let worldFeatures = [];
-const featureByIso3 = new Map();
-
-// Shapes coloured by the metric
-const placePaths = () => (level.isRegions ? level.map.places : countriesG.selectAll("path.country-path"));
-
-function redrawGlobe() {
-  spherePath.attr("d", pathGen);
-  gratPath.attr("d", pathGen);
-  if (level.isRegions) level.map.draw(); // see 31_region_map.js
-  else placePaths().attr("d", pathGen);
-  updateArcs();
-}
 
 // Move the globe, keeping the zoom level
 function placeGlobe({ cx, cy, scale }) {
@@ -82,27 +41,21 @@ function placeGlobe({ cx, cy, scale }) {
 }
 const fitGlobe = () => placeGlobe(globeFrame());
 
-// At most one redraw per frame while dragging or zooming
-let redrawQueued = false;
-function scheduleRedraw() {
-  if (redrawQueued) return;
-  redrawQueued = true;
-  requestAnimationFrame(() => {
-    redrawQueued = false;
-    redrawGlobe();
-  });
-}
-
+// The colour of every place, and the outline of those shown in a window with the colour of
+// their series (the front window wins)
 function updateCountryFills() {
-  // Outline every country shown in a window with its series color (front window wins)
   const outline = new Map();
   Array.from(openWindows.values())
     .sort((a, b) => (+a.el.style.zIndex || 0) - (+b.el.style.zIndex || 0))
     .forEach(st => st.countries.forEach(iso3 => outline.set(iso3, seriesColor(st, iso3))));
-  placePaths()
-    .attr("fill", d => getCountryFill(d.properties.iso3))
-    .classed("selected", d => outline.has(d.properties.iso3))
-    .style("stroke", d => outline.get(d.properties.iso3) || null);
+  const map = currentMap();
+  if (map) {
+    map.places.forEach(shape => {
+      shape.fill = getCountryFill(shape.id);
+      shape.outline = outline.get(shape.id) || null;
+    });
+    scheduleRepaint();
+  }
   const signature = Array.from(outline.entries()).map(e => e.join(":")).sort().join("|");
   if (signature !== lastSelectionSignature) {
     lastSelectionSignature = signature;
@@ -170,8 +123,9 @@ function onGlobePointerUp(e) {
   }
 }
 
-svg.on("pointerdown", (e) => {
+globeCanvas.addEventListener("pointerdown", (e) => {
   if (e.pointerType === "mouse" && e.button !== 0) return;
+  hideTooltip();
   if (!activePointers.size) {
     wasDragged = false;
     window.addEventListener("pointermove", onGlobePointerMove);
@@ -184,7 +138,7 @@ svg.on("pointerdown", (e) => {
 
 // Wheel / trackpad: mouse wheels send large deltas, trackpad pinch sends small
 // deltas with ctrlKey set (Chrome, Edge, Firefox) -> exponential zoom handles both
-svg.on("wheel", (event) => {
+globeCanvas.addEventListener("wheel", (event) => {
   event.preventDefault();
   const unit = event.deltaMode === 1 ? 33 : event.deltaMode === 2 ? 400 : 1;
   const sensitivity = event.ctrlKey ? 0.01 : 0.0015;
@@ -194,15 +148,15 @@ svg.on("wheel", (event) => {
 // Safari trackpad pinch arrives as gesture events. On iOS these fire alongside the
 // touch pointers, which already drive the pinch, so only use them when no touch is active.
 let gestureStartScale = null;
-svg.node().addEventListener("gesturestart", (e) => {
+globeCanvas.addEventListener("gesturestart", (e) => {
   e.preventDefault();
   gestureStartScale = projection.scale();
 });
-svg.node().addEventListener("gesturechange", (e) => {
+globeCanvas.addEventListener("gesturechange", (e) => {
   e.preventDefault();
   if (gestureStartScale !== null && activePointers.size === 0) setZoom(gestureStartScale * e.scale);
 });
-svg.node().addEventListener("gestureend", (e) => {
+globeCanvas.addEventListener("gestureend", (e) => {
   e.preventDefault();
   gestureStartScale = null;
 });
@@ -223,22 +177,56 @@ function focusCountry(iso3) {
     });
 }
 
-let lastHover = null; // keeps the tooltip in sync when the metric/year changes under a still mouse
+// ---- The place under the mouse or the finger ----
+let hovered = null;   // shape under the mouse
+let lastHover = null; // { event, shape }: keeps the tooltip in sync when the indicator or the year changes
+
+function setHovered(shape) {
+  if (shape === hovered) return;
+  hovered = shape;
+  globeCanvas.classList.toggle("on-place", !!shape && shape.isPlace);
+  if (!activePointers.size) requestAnimationFrame(() => paintGlobe(false));
+}
+
+function hideTooltip() {
+  lastHover = null;
+  tooltipEl.style.display = "none";
+  setHovered(null);
+}
+
+globeCanvas.addEventListener("pointermove", event => {
+  if (event.pointerType === "touch" || activePointers.size) return; // the globe is being turned
+  const shape = shapeAt(...d3.pointer(event, globeCanvas));
+  if (!shape) {
+    hideTooltip();
+    return;
+  }
+  setHovered(shape);
+  showTooltip(event, shape);
+});
+globeCanvas.addEventListener("pointerleave", hideTooltip);
+
+globeCanvas.addEventListener("click", event => {
+  if (wasDragged) return;
+  const [x, y] = d3.pointer(event, globeCanvas);
+  const shape = shapeAt(x, y);
+  // Fingers are wide: a tap in the sea next to a small island or country counts for it
+  const near = !shape && (phone.on || event.pointerType === "touch") && currentMap() && smallPlaceNear(x, y, { size: 22, reach: 12 });
+  if (shape || near) pickPlace(event, (shape || near.shape).id);
+});
 
 // A click or tap on a place opens its chart, or adds it to a comparison
 function pickPlace(event, iso3) {
-  if (wasDragged) return;
   if (phone.on) pickPlaceOnPhone(iso3);
   else if (event.shiftKey) addToFrontWindow(iso3);
   else openCountryWindow(iso3);
 }
 
-function showTooltip(event, d) {
-  if (event.pointerType === "touch") return; // a finger is rotating the globe
-  lastHover = { event, d };
-  const iso3 = d.properties.iso3;
+function showTooltip(event, shape) {
+  lastHover = { event, shape };
+  const iso3 = shape.id;
   const m = activeMetric;
-  ttName.textContent = countryNames.get(iso3) || d.properties.displayName;
+  ttName.textContent = countryNames.get(iso3) || shape.name;
   const pt = pointAt(m, iso3, viewYear);
   if (pt) {
     ttVal.textContent = m.fmt(pt.value);

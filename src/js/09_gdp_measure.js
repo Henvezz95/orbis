@@ -34,9 +34,9 @@ function setGdpMeasure(id) {
   renderLegend();
   refreshViews();
   openWindows.forEach(st => {
-    if (st.metric.variants) renderPopup(st, true);
+    if (st.metric.variants) whenNear(st, () => renderPopup(st, true));
   });
-  toolWindows.forEach(st => st.onMetric && st.onMetric());
+  redrawTools();
   updateStatus();
   if (activeMetric.variants) syncMetricLive(activeMetric);
 }

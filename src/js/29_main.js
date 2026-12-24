@@ -49,36 +49,30 @@ loadWorldTopology()
       const iso3 = mapped ? mapped[0] : (NAME_TO_ISO3[featName] || `ID_${rawId}`);
       const name = countryNames.get(iso3) || (mapped ? mapped[1] : featName);
       f.properties = { ...f.properties, iso3, displayName: name };
-      if (hasAnyData(iso3)) {
-        featureByIso3.set(iso3, f);
-        countryAnchor.set(iso3, mainLandmassCentroid(f));
-      }
+      if (hasAnyData(iso3)) countryAnchor.set(iso3, mainLandmassCentroid(f));
       return f;
     });
-
-    countriesG.selectAll("path.country-path")
-      .data(worldFeatures)
-      .enter()
-      .append("path")
-      .attr("class", "country-path")
-      .attr("fill", d => getCountryFill(d.properties.iso3))
-      .on("pointermove", showTooltip)
-      .on("pointerleave", () => {
-        lastHover = null;
-        tooltipEl.style.display = "none";
-      })
-      .on("click", (event, d) => pickPlace(event, d.properties.iso3));
-
+    const borders = drawableLines(topojson.mesh(world, world.objects.countries));
+    worldMap = {
+      places: worldFeatures.map(f => ({
+        id: f.properties.iso3, name: f.properties.displayName, isPlace: true, ...shapeVersions(f.geometry)
+      })),
+      others: [],
+      lines: [{ versions: [borders, borders], color: "#2a2f36", width: 0.55 }]
+    };
+    updateCountryFills();
+    globeCanvas.dataset.ready = "";
     redrawGlobe();
 
     const savedView = parseViewHash();
     if (!savedView) openDefaultWindows();
     // The address is rewritten only once a saved view is fully restored
-    Promise.resolve(savedView && applyView(savedView)).finally(() => setInterval(writeViewHash, 700));
+    Promise.resolve(savedView && applyView(savedView)).finally(() => setInterval(writeWhenSettled, 350));
 
     // In the background: newer values for the active metric, and the starred catalogue indicators
     syncMetricLive(activeMetric);
     setTimeout(loadStarred, 1500);
+    setTimeout(startWebGl, 400);
   })
   .catch(err => {
     initBanner.innerHTML = `<strong>Map geometry could not load.</strong><br/><span style="color:#5b636e;">An active internet connection is required to fetch D3 &amp; world-atlas TopoJSON.</span><br/><small>${err.message}</small>`;

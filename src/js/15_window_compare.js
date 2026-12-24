@@ -1,6 +1,6 @@
 function setPopupMetric(state, m, animate) {
   state.metric = m;
-  renderPopup(state, animate);
+  whenNear(state, () => renderPopup(state, animate));
 }
 
 function flashFooter(state, msg) {
@@ -8,7 +8,7 @@ function flashFooter(state, msg) {
     showToast(msg);
     return;
   }
-  state.footLeftEl.textContent = msg;
+  setHtml(state.footLeftEl, escapeHtml(msg));
   state.footLeftEl.classList.add("flash");
   clearTimeout(state.flashTimer);
   state.flashTimer = setTimeout(() => {

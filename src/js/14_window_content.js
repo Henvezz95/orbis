@@ -43,51 +43,54 @@ function deltaClass(m, dir) {
   return good ? "good" : "bad";
 }
 
+function showDirection(el, direction) {
+  ["good", "bad"].forEach(name => el.classList.toggle(name, name === direction));
+}
+
 // Text-only refresh (cheap; used while the timeline plays)
 function updatePopupValues(state) {
   const m = state.metric;
   const multi = state.countries.length > 1;
-  state.metricEl.innerHTML = `${escapeHtml(m.tab)} <i>${escapeHtml(m.unitShort)}</i>`;
+  setHtml(state.metricEl, `${escapeHtml(m.tab)} <i>${escapeHtml(m.unitShort)}</i>`);
 
   if (multi) {
     state.cmpTabs.forEach((b, key) => {
       const mm = METRIC_BY_KEY.get(key);
-      b.textContent = mm.cmpShort || mm.short;
+      setText(b, mm.cmpShort || mm.short);
       b.title = `${mm.label} (${mm.unit})`;
       b.classList.toggle("active", key === m.key);
     });
     if (state.cmpHeadDelta) {
-      state.cmpHeadDelta.textContent = m.footer === "peak" ? "Δ PEAK" : "Δ START";
+      setText(state.cmpHeadDelta, m.footer === "peak" ? "Δ PEAK" : "Δ START");
     }
     state.rowEls.forEach((row, iso3) => {
       const pt = pointAt(m, iso3, viewYear);
-      row.querySelector(".vl").innerHTML = pt
+      setHtml(row.querySelector(".vl"), pt
         ? `${m.fmtShort(pt.value)}<em>'${String(pt.year).slice(-2)}</em>`
-        : `<em>no data</em>`;
+        : `<em>no data</em>`);
       const entry = store.get(m.dataKey).get(iso3);
       const dl = row.querySelector(".dl");
-      dl.classList.remove("good", "bad");
       if (entry) {
         const f = footerParts(m, entry);
-        dl.textContent = f.short;
+        setText(dl, f.short);
         dl.title = m.footer === "peak"
           ? `Latest vs peak (${entry.peak.year})`
           : `Change ${entry.first.year} → ${entry.latest.year}`;
-        const cls = deltaClass(m, f.dir);
-        if (cls) dl.classList.add(cls);
+        showDirection(dl, deltaClass(m, f.dir));
       } else {
-        dl.textContent = "";
+        setText(dl, "");
         dl.title = "";
+        showDirection(dl, "");
       }
     });
-    state.bigEl.textContent = m.tab;
+    setText(state.bigEl, m.tab);
     state.bigEl.title = m.label;
     state.bigEl.classList.add("as-label");
-    state.subEl.textContent = viewYear === null ? m.unitShort : `${m.unitShort} · ${viewYear}`;
+    setText(state.subEl, viewYear === null ? m.unitShort : `${m.unitShort} · ${viewYear}`);
     state.subEl.title = m.unit;
-    state.footLeftEl.textContent = "Drag a header onto this window to merge";
-    state.deltaEl.textContent = `${state.countries.length}/${MAX_COMPARE}`;
-    state.deltaEl.classList.remove("good", "bad");
+    setHtml(state.footLeftEl, "Drag a header onto this window to merge");
+    setText(state.deltaEl, `${state.countries.length}/${MAX_COMPARE}`);
+    showDirection(state.deltaEl, "");
     return;
   }
 
@@ -95,10 +98,10 @@ function updatePopupValues(state) {
   state.cells.forEach((cell, key) => {
     const mm = METRIC_BY_KEY.get(key);
     const pt = pointAt(mm, iso3, viewYear);
-    cell.querySelector(".k").textContent = mm.variants
+    setText(cell.querySelector(".k"), mm.variants
       ? `${mm.short}·${GDP_MEASURES.find(x => x.id === gdpMeasure).short}`
-      : mm.short;
-    cell.querySelector(".v").textContent = pt ? mm.fmtShort(pt.value) : "—";
+      : mm.short);
+    setText(cell.querySelector(".v"), pt ? mm.fmtShort(pt.value) : "—");
     cell.classList.toggle("na", !pt);
     cell.title = `${mm.label} (${mm.unit})${pt ? ` · ${pt.year}` : " · no data"}`;
   });
@@ -106,21 +109,20 @@ function updatePopupValues(state) {
   const pt = pointAt(m, iso3, viewYear);
   state.bigEl.classList.remove("as-label");
   state.bigEl.title = "";
-  state.bigEl.textContent = pt ? m.fmt(pt.value) : "N/A";
-  state.subEl.textContent = pt ? `${m.unitShort} · ${pt.year}` : `${m.unitShort} · no data`;
+  setText(state.bigEl, pt ? m.fmt(pt.value) : "N/A");
+  setText(state.subEl, pt ? `${m.unitShort} · ${pt.year}` : `${m.unitShort} · no data`);
   state.subEl.title = m.unit;
 
   const entry = store.get(m.dataKey).get(iso3);
-  state.deltaEl.classList.remove("good", "bad");
   if (entry) {
     const f = footerParts(m, entry);
-    state.footLeftEl.innerHTML = f.left;
-    state.deltaEl.textContent = f.right;
-    const cls = deltaClass(m, f.dir);
-    if (cls) state.deltaEl.classList.add(cls);
+    setHtml(state.footLeftEl, f.left);
+    setText(state.deltaEl, f.right);
+    showDirection(state.deltaEl, deltaClass(m, f.dir));
   } else {
-    state.footLeftEl.textContent = "No series";
-    state.deltaEl.textContent = "";
+    setHtml(state.footLeftEl, "No series");
+    setText(state.deltaEl, "");
+    showDirection(state.deltaEl, "");
   }
 }
 

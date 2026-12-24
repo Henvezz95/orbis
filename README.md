@@ -28,7 +28,7 @@ python scripts/build.py --serve   # http://localhost:8000, rebuilds on change
 
 The result is `dist/index.html`, a single page with the code and data inside, plus files that are
 downloaded only when needed: one for each list of regions (`regions.json`, `world-regions.json`) and
-one for each further indicator (`world-regions/`). It loads d3 and the country shapes from a CDN. Every push to `main` is tested and deployed to GitHub Pages.
+one for each further indicator (`world-regions/`). It loads d3, earcut and the country shapes from a CDN. Every push to `main` is tested and deployed to GitHub Pages.
 
 | Path | Contents |
 | --- | --- |
@@ -48,6 +48,10 @@ The JS files share one scope, so there are no imports. To add a built-in indicat
 source in `scripts/fetch_data.py` and `scripts/prepare_data.py`, then an entry with its theme in
 `src/js/03_metrics.js`. New data should become a line in one of the two lists
 (`src/js/32_places_and_indicators.js`), not a new button.
+
+The globe is a canvas (`src/js/07_globe_canvas.js`). While it moves, the graphics chip draws it with
+WebGL (`07_globe_webgl.js`); without WebGL, the canvas does both. On phones, charts more than a screen
+away are redrawn later (`16_window_refresh.js`): redraw charts through `whenNear()`.
 
 GitHub Pages allows about 100 GB of downloads a month, so weight matters. The page is about 0.43 MB
 compressed; larger data belongs in a file of its own, downloaded when someone opens it.

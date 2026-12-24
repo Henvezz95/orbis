@@ -207,8 +207,8 @@ function toggleStar(key) {
 
 function refreshStarred() {
   renderBar();
-  openWindows.forEach(st => renderPopup(st, false));
-  toolWindows.forEach(st => st.onMetric && st.onMetric());
+  openWindows.forEach(st => whenNear(st, () => renderPopup(st, false)));
+  redrawTools();
 }
 
 // Starred catalogue indicators download in the background, one at a time

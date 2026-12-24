@@ -99,10 +99,7 @@ function scheduleChartRerender(state) {
   state.rerenderQueued = true;
   requestAnimationFrame(() => {
     state.rerenderQueued = false;
-    if (state.el.isConnected) {
-      if (state.render) state.render();
-      else renderChart(state, false);
-    }
+    if (state.el.isConnected) whenNear(state, state.render || (() => renderChart(state, false)));
     scheduleArcs();
   });
 }

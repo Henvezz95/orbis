@@ -10,7 +10,6 @@ const arcsSvg = d3.select("#arcs-svg");
 const countryAnchor = new Map(); // iso3 -> [lon, lat] of the country's main landmass
 let arcsEnabled = true;
 let arcsQueued = false;
-const DEG = Math.PI / 180;
 
 function scheduleArcs() {
   if (arcsQueued) return;

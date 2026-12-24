@@ -34,6 +34,8 @@
   opacity: 0.9;
   animation: arc-flow 1.1s linear infinite;
 }
+/* On phones and tablets the dots of a new arc run for a few seconds only, to spare the battery */
+.phone .arc-flow, .touch .arc-flow { animation-iteration-count: 6; }
 
 @keyframes arc-flow {
   to { stroke-dashoffset: -32; }

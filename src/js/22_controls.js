@@ -112,18 +112,28 @@ function syncTimelineControls() {
   tlLatest.textContent = phone.on && viewYear !== null ? `${viewYear} ×` : "Latest";
 }
 
-function refreshViews() {
+function refreshGlobe() {
   recomputeRanks();
   updateCountryFills();
   renderLegendWorld();
   syncTimelineControls();
-  openWindows.forEach(state => {
+  if (searchResults.classList.contains("open")) renderSearch(searchResults, searchInput.value, closeSearch);
+  if (lastHover && tooltipEl.style.display === "block") showTooltip(lastHover.event, lastHover.shape);
+}
+
+// Another year, or newer values: the charts keep their curves
+function refreshViews() {
+  refreshGlobe();
+  openWindows.forEach(state => whenNear(state, () => {
     updatePopupValues(state);
     if (state.chart) state.chart.setMarker(viewYear);
-  });
-  if (searchResults.classList.contains("open")) renderSearch(searchResults, searchInput.value, closeSearch);
-  if (lastHover && tooltipEl.style.display === "block") showTooltip(lastHover.event, lastHover.d);
-  toolWindows.forEach(st => st.onYear && st.onYear());
+  }));
+  toolWindows.forEach(st => st.onYear && whenNear(st, st.onYear));
+}
+
+// Another indicator or level
+function redrawTools() {
+  toolWindows.forEach(st => st.onMetric && whenNear(st, st.onMetric));
 }
 
 function setViewYear(year) {
@@ -144,9 +154,9 @@ function setMetric(m) {
     viewYear = Math.max(y0, Math.min(y1, viewYear));
   }
   renderLegend();
-  refreshViews();
+  refreshGlobe();
   openWindows.forEach(state => setPopupMetric(state, m, true));
-  toolWindows.forEach(st => st.onMetric && st.onMetric());
+  redrawTools();
   updateStatus();
   syncMetricLive(m);
 }

@@ -1,8 +1,7 @@
 // =========================================================================
 // CHART SHEET — a panel under the globe, with one card per chart window
 //     Drag the handle to any height in the range; pull it below the minimum to put
-//     the charts away. While the sheet moves, the globe is only scaled with a CSS
-//     transform; it is redrawn once, when the sheet settles.
+//     the charts away. The globe follows, in the space above.
 // =========================================================================
 const phSheet = byId("ph-sheet");
 const phHandle = byId("ph-handle");
@@ -43,28 +42,23 @@ function setSheetHeight(px) {
   phSheet.style.height = `${sheetHeight}px`;
 }
 
-// Show `visible` px of the sheet, and scale the last drawn globe into the space above it
+// Show `visible` px of the sheet, and the globe in the space above it
 function placeSheet(visible) {
   phone.visible = visible;
   phSheet.style.transform = `translateY(${sheetHeight - visible}px)`;
   phStrip.style.transform = `translateY(${-visible}px)`;
   phHint.style.transform = `translate(-50%, ${-visible}px)`;
   const frame = phoneGlobeFrame(visible);
-  const s = frame.scale / baseScale;
-  const [x, y] = projection.translate();
   // Hardly any room left: let the map fade instead of squeezing it between the controls
-  svg.style("opacity", Math.max(0, Math.min(1, (frame.free - 20) / 60)));
+  globeBox.style.opacity = Math.max(0, Math.min(1, (frame.free - 20) / 60));
   stageEl.classList.toggle("map-hidden", frame.free < 70);
-  svg.style("transform", `translate(${frame.cx - s * x}px, ${frame.cy - s * y}px) scale(${s})`);
-}
-
-function clearGlobePreview() {
-  svg.style("transform", null);
-  if (!phone.on) svg.style("opacity", null);
+  placeGlobe(frame);
+  scheduleRedraw();
 }
 
 function startMoving() {
   phone.moving = true;
+  keptStageSize = null; // measured by the first step
   sheetMotion++;
   stageEl.classList.add("sheet-moving");
 }
@@ -73,7 +67,6 @@ function settleSheet() {
   phone.moving = false;
   stageEl.classList.remove("sheet-moving");
   phSheet.dataset.state = phone.sheet;
-  clearGlobePreview();
   fitGlobe();
   redrawGlobe();
   if (renderedHeight !== sheetHeight) {
@@ -122,6 +115,7 @@ function putSheetAway() {
 }
 
 function layoutPhone() {
+  keptStageSize = null;
   sheetMotion++;
   phone.wide = stageSize().w >= WIDE_FROM && !isSideways();
   document.documentElement.classList.toggle("wide", phone.wide);
@@ -167,6 +161,8 @@ function beginSheetDrag(event) {
   const startY = event.clientY;
   const startVisible = phone.visible;
   let last = { y: event.clientY, t: event.timeStamp, speed: 0 };
+  const cards = phone.wide ? sheetCards().filter(isCardInView) : [activeCard()].filter(Boolean);
+  const shown = cards.map(windowOf).filter(Boolean);
   startMoving();
   phSheet.dataset.state = "moving";
   phHandle.classList.add("dragging");
@@ -180,8 +176,7 @@ function beginSheetDrag(event) {
       const height = wanted <= max ? wanted : max + Math.min(18, (wanted - max) * 0.2);
       if (!isSideways()) setSheetHeight(height);
       placeSheet(Math.min(height, sheetHeight));
-      const active = activeCard();
-      if (active) (phone.wide ? sheetCards().filter(isCardInView) : [active]).forEach(el => scheduleChartRerender(windowOf(el)));
+      shown.forEach(scheduleChartRerender);
     } else {
       if (!isSideways()) setSheetHeight(min);
       placeSheet(Math.max(PEEK_HEIGHT, wanted));
@@ -306,15 +301,16 @@ function updateCarousel() {
     phSheet.classList.toggle("solo", isSolo);
     if (phone.on) allWindows().forEach(scheduleChartRerender); // the cards have another width
   }
+  if (phone.on) cards.forEach(el => cardObserver.observe(el));
   phStrip.classList.toggle("no-charts", !cards.length);
   const many = cards.length > 7;
-  if (phone.sheet === "peek" || (many && cards.length)) {
-    phDots.textContent = phone.sheet === "peek"
-      ? `${cards.length} chart${cards.length === 1 ? "" : "s"}`
-      : `${cards.indexOf(active) + 1}/${cards.length}`;
+  if (phone.sheet === "peek") {
+    setHtml(phDots, `${cards.length} chart${cards.length === 1 ? "" : "s"}`);
+  } else if (many) {
+    setHtml(phDots, `${cards.indexOf(active) + 1}/${cards.length}`);
   } else {
-    phDots.innerHTML = cards.length > (phone.wide ? 2 : 1)
-      ? cards.map(el => `<i${(phone.wide ? isCardInView(el) : el === active) ? ' class="on"' : ""}></i>`).join("") : "";
+    setHtml(phDots, cards.length > (phone.wide ? 2 : 1)
+      ? cards.map(el => `<i${(phone.wide ? isCardInView(el) : el === active) ? ' class="on"' : ""}></i>`).join("") : "");
   }
 }
 

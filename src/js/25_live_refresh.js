@@ -63,10 +63,10 @@ async function syncMetricLive(m) {
         renderLegend();
         refreshViews();
       }
-      openWindows.forEach(state => {
+      openWindows.forEach(state => whenNear(state, () => {
         if (state.metric.dataKey === dk) renderPopup(state, false);
         else updatePopupValues(state);
-      });
+      }));
     } else {
       liveState.set(dk, "failed");
     }

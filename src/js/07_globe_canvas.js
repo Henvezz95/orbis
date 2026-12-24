@@ -1,0 +1,313 @@
+// =========================================================================
+// DRAWING THE GLOBE — on a canvas, instead of an element per country, so that it turns
+// smoothly on phones and tablets. While it moves, 07_globe_webgl.js draws it if it can.
+//     A map is { places, others, lines, features }:
+//       places    shapes coloured by the indicator, others: shapes around them
+//       lines     borders, each drawn once: [{ versions, color, width }]
+//     A shape is { id, name, versions, polygons, fill, outline }. Its versions, detailed and coarse,
+//     hold the points as unit vectors, so turning the globe takes two multiplications each.
+//     Skipped: shapes behind the globe or outside the screen. While the globe is small or
+//     moving, details too fine to be seen are left out.
+// =========================================================================
+const globeCtx = globeCanvas.getContext("2d");
+const COARSE_BELOW = 480; // px of radius; one pixel is then 0.12 degrees
+let worldMap = null;      // the countries, once loaded (29_main.js)
+const currentMap = () => (level.isRegions ? level.map : worldMap);
+
+// ---- Shapes and lines as unit vectors: [x, y, z, x, y, z, ...] ----
+const LONGEST_EDGE = 2.5 * DEG;
+function unitVectors(line) {
+  const out = [];
+  let last = null;
+  line.forEach(([lon, lat]) => {
+    const c = Math.cos(lat * DEG);
+    const p = [c * Math.cos(lon * DEG), c * Math.sin(lon * DEG), Math.sin(lat * DEG)];
+    if (last) {
+      // Long straight borders follow the surface of the sphere
+      const angle = Math.acos(Math.max(-1, Math.min(1, last[0] * p[0] + last[1] * p[1] + last[2] * p[2])));
+      const steps = Math.ceil(angle / LONGEST_EDGE);
+      for (let i = 1; i < steps; i++) out.push(...slerp(last, p, i / steps, angle));
+    }
+    out.push(...p);
+    last = p;
+  });
+  return Float64Array.from(out);
+}
+
+// { cap: { x, y, z, radius }, lines }: cap is a circle around all the points
+function drawable(coordinates) {
+  const lines = coordinates.map(unitVectors);
+  const sum = [0, 0, 0];
+  lines.forEach(line => line.forEach((v, i) => { sum[i % 3] += v; }));
+  const [x, y, z] = normalize3(sum);
+  let nearest = 1;
+  lines.forEach(line => {
+    for (let i = 0; i < line.length; i += 3) nearest = Math.min(nearest, line[i] * x + line[i + 1] * y + line[i + 2] * z);
+  });
+  return { cap: { x, y, z, radius: Math.acos(Math.max(-1, nearest)) }, lines };
+}
+
+const polygonsOf = geometry => (geometry.type === "Polygon" ? [geometry.coordinates] : geometry.coordinates);
+// The versions of a shape and, for the graphics chip, its rings grouped by polygon
+function shapeVersions(...geometries) {
+  const versions = geometries.map(geometry => drawable(polygonsOf(geometry).flat()));
+  let used = 0;
+  const polygons = polygonsOf(geometries[0]).map(rings => {
+    used += rings.length;
+    return versions[0].lines.slice(used - rings.length, used);
+  });
+  return { versions: [versions[0], versions[versions.length - 1]], polygons };
+}
+const drawableLines = mesh => mesh.coordinates.map(line => drawable([line]));
+
+// ---- What the projection currently shows ----
+function currentView() {
+  const [cx, cy] = projection.translate();
+  const { clientWidth: w, clientHeight: h } = globeCanvas;
+  const corner = Math.max(...[0, w].flatMap(x => [0, h].map(y => Math.hypot(x - cx, y - cy))));
+  const [lon, lat] = projection.rotate().map(angle => -angle * DEG);
+  const [sinLon, cosLon, sinLat, cosLat] = [Math.sin(lon), Math.cos(lon), Math.sin(lat), Math.cos(lat)];
+  const k = projection.scale();
+  return {
+    w, h, cx, cy, k,
+    reach: Math.asin(Math.min(1, corner / k)), // how far from the middle the screen shows
+    right: [-sinLon, cosLon, 0],
+    up: [-sinLat * cosLon, -sinLat * sinLon, cosLat],
+    toward: [cosLat * cosLon, cosLat * sinLon, sinLat], // from the centre of the globe to the viewer
+    version: k < COARSE_BELOW ? 1 : 0
+  };
+}
+
+const OUT_OF_VIEW = 0;
+const ACROSS_EDGE = 1; // partly behind the globe
+const IN_FRONT = 2;
+function visibility({ x, y, z, radius }, { toward, reach }) {
+  const angle = Math.acos(Math.max(-1, Math.min(1, x * toward[0] + y * toward[1] + z * toward[2])));
+  if (angle > reach + radius) return OUT_OF_VIEW;
+  return angle + radius > Math.PI / 2 - 0.01 ? ACROSS_EDGE : IN_FRONT;
+}
+
+// Adds a line to the current path. Behind the globe, points of a closed line move to its
+// edge, and those of an open one are left out. Plain loops: this runs for every point.
+function traceLine(line, view, isAcross, isClosed) {
+  const { cx, cy, k } = view;
+  const [rx, ry] = view.right;
+  const [ux, uy, uz] = view.up;
+  const n = line.length;
+  if (!isAcross) {
+    globeCtx.moveTo(cx + k * (line[0] * rx + line[1] * ry), cy - k * (line[0] * ux + line[1] * uy + line[2] * uz));
+    for (let i = 3; i < n; i += 3) {
+      globeCtx.lineTo(cx + k * (line[i] * rx + line[i + 1] * ry), cy - k * (line[i] * ux + line[i + 1] * uy + line[i + 2] * uz));
+    }
+    if (isClosed) globeCtx.closePath();
+    return;
+  }
+
+  const [tx, ty, tz] = view.toward;
+  const depthOf = i => line[i] * tx + line[i + 1] * ty + line[i + 2] * tz;
+  let first = 0;
+  while (first < n && depthOf(first) < 0) first += 3;
+  if (first >= n) return; // all of it is behind
+  let isDrawing = false;
+  for (let i = isClosed ? 0 : first; i < n; i += 3) {
+    let x = line[i] * rx + line[i + 1] * ry;
+    let y = line[i] * ux + line[i + 1] * uy + line[i + 2] * uz;
+    if (depthOf(i) < 0) {
+      if (!isClosed) {
+        isDrawing = false;
+        continue;
+      }
+      const length = Math.hypot(x, y) || 1;
+      x /= length;
+      y /= length;
+    }
+    if (isDrawing) globeCtx.lineTo(cx + k * x, cy - k * y);
+    else globeCtx.moveTo(cx + k * x, cy - k * y);
+    isDrawing = true;
+  }
+  if (isClosed) globeCtx.closePath();
+}
+
+// ---- Drawing ----
+const GRATICULE = drawableLines(d3.geoGraticule10());
+const FAINT_GRATICULE = "rgba(183, 202, 214, 0.5)";
+
+function fillShape(shape, view) {
+  const { cap, lines } = shape.versions[view.version];
+  const seen = visibility(cap, view);
+  if (seen === OUT_OF_VIEW) return;
+  globeCtx.beginPath();
+  lines.forEach(line => traceLine(line, view, seen === ACROSS_EDGE, true));
+  globeCtx.fillStyle = shape.fill;
+  globeCtx.fill();
+}
+
+function strokeLines(list, view, color, width) {
+  globeCtx.beginPath();
+  list.forEach(({ cap, lines }) => {
+    const seen = visibility(cap, view);
+    if (seen !== OUT_OF_VIEW) lines.forEach(line => traceLine(line, view, seen === ACROSS_EDGE, false));
+  });
+  globeCtx.strokeStyle = color;
+  globeCtx.lineWidth = width;
+  globeCtx.stroke();
+}
+
+function drawOcean({ cx, cy, k }) {
+  const gradient = globeCtx.createRadialGradient(cx - 0.24 * k, cy - 0.32 * k, 0, cx - 0.24 * k, cy - 0.32 * k, 1.36 * k);
+  gradient.addColorStop(0, "#eef5f8");
+  gradient.addColorStop(0.75, "#d5e4ec");
+  gradient.addColorStop(1, "#bdd2de");
+  globeCtx.beginPath();
+  globeCtx.arc(cx, cy, k, 0, 2 * Math.PI);
+  globeCtx.fillStyle = gradient;
+  globeCtx.fill();
+}
+
+// A change is first drawn in motion quality; the sharp picture follows once nothing has
+// changed for a moment. In motion, screens with very many pixels get fewer of them, and
+// slow devices fewer still.
+const REST_AFTER = 130; // ms
+let motionResolution = 2;
+let lastDrawn = 0;
+let pace = 0; // usual time between two pictures, in ms
+let slowPictures = 0; // in a row
+let restTimer = null;
+let isGlShown = false; // the graphics chip has the globe; this canvas is empty
+
+function paintGlobe(isMoving) {
+  const view = currentView();
+  const screen = window.devicePixelRatio || 1;
+  const resolution = Math.min(screen, isMoving ? motionResolution : 3);
+  const onGl = isMoving && !!globeGl && !!currentMap() && globeGl.draw(currentMap(), view, resolution);
+  if (onGl !== isGlShown) {
+    isGlShown = onGl;
+    glCanvas.style.visibility = onGl ? "visible" : "";
+    globeCtx.clearRect(0, 0, view.w, view.h);
+  }
+  if (onGl) return;
+  if (!isMoving) Object.assign(globeCanvas.dataset, { map: level.id, x: Math.round(view.cx), y: Math.round(view.cy), radius: Math.round(view.k) }); // for the tests
+  const [width, height] = [Math.round(view.w * resolution), Math.round(view.h * resolution)];
+  if (!width || !height) return;
+  if (globeCanvas.width !== width || globeCanvas.height !== height) {
+    globeCanvas.width = width;
+    globeCanvas.height = height;
+  }
+  globeCtx.setTransform(resolution, 0, 0, resolution, 0, 0);
+  globeCtx.clearRect(0, 0, view.w, view.h);
+  globeCtx.lineJoin = "round";
+  drawOcean(view);
+
+  // Dashes are slow to draw: while moving, a fainter line looks the same
+  if (!isMoving) globeCtx.setLineDash([2, 2]);
+  strokeLines(GRATICULE, view, isMoving ? FAINT_GRATICULE : "#b7cad6", 0.6);
+  globeCtx.setLineDash([]);
+
+  const map = currentMap();
+  if (map) {
+    map.others.forEach(shape => fillShape(shape, view));
+    map.places.forEach(shape => fillShape(shape, view));
+    if (hovered && hovered.isPlace) fillShape({ ...hovered, fill: d3.color(hovered.fill).darker(0.234) }, view);
+    map.lines.forEach(({ versions, color, width: lineWidth }) => strokeLines(versions[view.version], view, color, lineWidth));
+    map.places.forEach(shape => {
+      if (shape.outline) strokeLines([shape.versions[view.version]], view, shape.outline, 1.6);
+    });
+    if (hovered && hovered.isPlace && !hovered.outline) strokeLines([hovered.versions[view.version]], view, "#000", 1.35);
+  }
+  globeCtx.beginPath();
+  globeCtx.arc(view.cx, view.cy, view.k, 0, 2 * Math.PI);
+  globeCtx.strokeStyle = "#1f242b";
+  globeCtx.lineWidth = 2;
+  globeCtx.stroke();
+}
+
+function paintInMotion() {
+  const now = performance.now();
+  const interval = now - lastDrawn;
+  lastDrawn = now;
+  if (interval < 400) pace = 0.85 * pace + 0.15 * interval;
+  slowPictures = pace > 32 ? slowPictures + 1 : 0;
+  if (slowPictures > 12) motionResolution = 1;
+  paintGlobe(true);
+  clearTimeout(restTimer);
+  // On a slow device the next picture of the same movement comes later
+  restTimer = setTimeout(() => paintGlobe(false), playTimer ? 900 : Math.max(REST_AFTER, Math.min(600, 3 * pace)));
+}
+
+function redrawGlobe() {
+  paintInMotion();
+  if (!phone.moving) updateArcs();
+}
+
+// At most one redraw per frame while dragging or zooming
+let redrawQueued = false;
+function scheduleRedraw() {
+  if (redrawQueued) return;
+  redrawQueued = true;
+  requestAnimationFrame(() => {
+    redrawQueued = false;
+    redrawGlobe();
+  });
+}
+
+// Other colours, same position
+let repaintQueued = false;
+function scheduleRepaint() {
+  if (repaintQueued) return;
+  repaintQueued = true;
+  requestAnimationFrame(() => {
+    repaintQueued = false;
+    paintInMotion();
+  });
+}
+
+// ---- Which shape is at a point of the canvas ----
+function shapeAt(x, y) {
+  const map = currentMap();
+  const view = currentView();
+  const [across, along] = [(x - view.cx) / view.k, (view.cy - y) / view.k];
+  const depth = 1 - across * across - along * along;
+  if (!map || depth < 0) return null;
+  const point = view.right.map((v, i) => v * across + view.up[i] * along + view.toward[i] * Math.sqrt(depth));
+  return [...map.places, ...map.others].find(shape => containsPoint(shape.versions[view.version], point)) || null;
+}
+
+// Seen from right above the point, an odd number of sides cross the way out of the shape
+function containsPoint({ cap, lines }, [x, y, z]) {
+  if (cap.x * x + cap.y * y + cap.z * z < Math.cos(cap.radius)) return false;
+  const [ex, ey] = normalize3([-y, x, 0]);
+  const [nx, ny, nz] = [-z * ey, z * ex, x * ey - y * ex];
+  let isInside = false;
+  lines.forEach(line => {
+    const last = line.length - 3;
+    let [ax, ay] = [line[last] * ex + line[last + 1] * ey, line[last] * nx + line[last + 1] * ny + line[last + 2] * nz];
+    for (let i = 0; i < line.length; i += 3) {
+      const bx = line[i] * ex + line[i + 1] * ey;
+      const by = line[i] * nx + line[i + 1] * ny + line[i + 2] * nz;
+      if ((ay > 0) !== (by > 0) && ax + ((bx - ax) * ay) / (ay - by) > 0) isInside = !isInside;
+      [ax, ay] = [bx, by];
+    }
+  });
+  return isInside;
+}
+
+// The place whose coast is nearest to a point, among those too small to be hit: { shape, distance } or null
+function smallPlaceNear(x, y, { size, reach }) {
+  const view = currentView();
+  const { right: [rx, ry], up: [ux, uy, uz], cx, cy, k } = view;
+  const distanceTo = (px, py, pz) => Math.hypot(cx + k * (px * rx + py * ry) - x, cy - k * (px * ux + py * uy + pz * uz) - y);
+  let best = null;
+  currentMap().places.forEach(shape => {
+    const { cap, lines } = shape.versions[view.version];
+    const radius = Math.sin(cap.radius) * k;
+    if (radius * 2 > size || visibility(cap, view) !== IN_FRONT || !hasAnyData(shape.id)) return;
+    if (distanceTo(cap.x, cap.y, cap.z) > radius + reach) return;
+    lines.forEach(line => {
+      for (let i = 0; i < line.length; i += 3) {
+        const distance = distanceTo(line[i], line[i + 1], line[i + 2]);
+        if (distance < reach && (!best || distance < best.distance)) best = { shape, distance };
+      }
+    });
+  });
+  return best;
+}

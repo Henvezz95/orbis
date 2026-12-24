@@ -68,6 +68,9 @@ function renderChart(state, animate) {
   const box = state.chartBox;
   const m = state.metric;
   const mode = state.modes[m.key] || m.chartModes[0].id;
+  const unit = chartUnit();
+  const boxW = (box.clientWidth || 332) / unit; // measured before anything changes
+  const boxH = (box.clientHeight || 182) / unit;
   box.querySelectorAll("svg, .chart-empty").forEach(n => n.remove());
   const hoverTag = box.querySelector(".chart-hover-tag");
   hoverTag.style.display = "none";
@@ -95,9 +98,6 @@ function renderChart(state, animate) {
     peak: { value: d3.max(seriesList, s => s.entry.peak.value) }
   };
   const world = m.worldLine && !state.countries.includes(level.aggregate) ? store.get(m.dataKey).get(level.aggregate) : null;
-  const unit = chartUnit();
-  const boxW = (box.clientWidth || 332) / unit;
-  const boxH = (box.clientHeight || 182) / unit;
   const margin = { top: 14, right: 16, bottom: 24, left: 42 };
   const innerW = Math.max(120, boxW - margin.left - margin.right);
   const innerH = Math.max(46, boxH - margin.top - margin.bottom);

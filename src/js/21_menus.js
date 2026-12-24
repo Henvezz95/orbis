@@ -8,7 +8,7 @@ const arcsBox = byId("show-arcs");
 function onEventsChanged() {
   eventsGlobal = evGlobalBox.checked;
   eventsLocal = evLocalBox.checked;
-  openWindows.forEach(st => renderPopup(st, false));
+  openWindows.forEach(st => whenNear(st, () => renderPopup(st, false)));
   renderLegendWorld();
 }
 evGlobalBox.addEventListener("change", onEventsChanged);

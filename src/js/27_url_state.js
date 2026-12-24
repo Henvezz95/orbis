@@ -42,7 +42,15 @@ function parseViewHash() {
 }
 
 let lastHash = null;
+let nextHash = null;
 let hashWritable = true;
+// Browsers are slow to change the address: not while the view is still changing
+function writeWhenSettled() {
+  const h = serializeView();
+  if (h === nextHash) writeViewHash();
+  nextHash = h;
+}
+
 function writeViewHash() {
   if (!hashWritable) return;
   const h = serializeView();

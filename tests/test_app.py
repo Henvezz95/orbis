@@ -58,15 +58,17 @@ def browser():
 def open_app(browser, page_url):
     errors, contexts = [], []
 
-    def _open(view="", charts=True, **context_options):
+    def _open(view="", charts=True, before=None, **context_options):
         context = browser.new_context(**{"viewport": {"width": 1440, "height": 900}, **context_options})
         contexts.append(context)
         page = context.new_page()
         page.on("pageerror", lambda e: errors.append(str(e)))
         page.route("**/api.worldbank.org/**", lambda route: route.abort())
         page.route("**/ourworldindata.org/**", fake_owid)
+        if before:
+            before(page)
         page.goto(page_url + view)
-        page.wait_for_selector("path.country-path", state="attached")
+        page.wait_for_selector("#globe[data-ready]")
         if charts:
             page.wait_for_selector(f"{WINDOWS} .popup-chart-box svg")
         return page
@@ -75,6 +77,33 @@ def open_app(browser, page_url):
     for context in contexts:
         context.close()
     assert not errors
+
+
+def wait_for_globe(page):
+    """Until it rests: another canvas shows it while it moves or changes colour."""
+    page.wait_for_timeout(250)
+    page.wait_for_selector("#globe-moving", state="hidden")
+
+
+def globe_box(page):
+    """Where the globe is on the page: left, top, right, bottom."""
+    wait_for_globe(page)
+    canvas = page.locator("#globe").bounding_box()
+    x, y, radius = (int(page.get_attribute("#globe", f"data-{name}")) for name in ("x", "y", "radius"))
+    return canvas["x"] + x - radius, canvas["y"] + y - radius, canvas["x"] + x + radius, canvas["y"] + y + radius
+
+
+def globe_centre(page):
+    left, top, right, bottom = globe_box(page)
+    return (left + right) / 2, (top + bottom) / 2
+
+
+COUNT_COLOURS = """canvas => {
+    const { data } = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height);
+    const count = new Map();
+    new Uint32Array(data.buffer).forEach(colour => count.set(colour, (count.get(colour) || 0) + 1));
+    return [...count.values()].filter(pixels => pixels > 20).length;
+}"""
 
 
 def test_default_view(open_app):
@@ -158,8 +187,8 @@ def sheet_height(page):
 def test_phone_starts_with_the_globe_and_opens_the_sheet(open_app):
     page = open_app(charts=False, **PHONE)
     assert not page.is_visible(".top-bar") and not page.is_visible("#ph-sheet")
-    globe = page.locator(".globe-group path").first.bounding_box()
-    assert globe["width"] > 340
+    left, _, right, _ = globe_box(page)
+    assert right - left > 340
     page.tap("#ph-search")
     page.fill(".li-search", "ital")
     page.tap(".ph-search-list .li-row")
@@ -360,7 +389,7 @@ def visible_charts(page):
 def test_regions_level(open_app):
     page = open_app()
     go_to(page, "Europe")
-    page.wait_for_selector(".region-path", state="attached")
+    page.wait_for_selector("#globe[data-map=regions]")
     assert visible_charts(page) == ["Emilia-Romagna", "Lombardia · Sicilia · Italy"]
     for i in range(12):
         page.locator("#metric-tabs button").nth(i).click()
@@ -377,7 +406,7 @@ def test_regions_level(open_app):
 def test_indicator_and_year_follow_to_another_place(open_app):
     page = open_app("#m=fertility&y=2005&w=ITA")
     go_to(page, "Europe")
-    page.wait_for_selector(".region-path", state="attached")
+    page.wait_for_selector("#globe[data-map=regions]")
     assert (page.inner_text("#legend-title"), page.inner_text("#legend-year")) == ("Fertility rate", "2005")
     page.click("#metric-tabs >> text=Life exp.")
     page.click("#place-back")
@@ -393,7 +422,7 @@ def test_from_a_country_to_its_regions(open_app):
     page = open_app("#m=gdppc&w=FRA;USA")
     assert page.locator(".see-regions:visible").all_inner_texts() == ["See 27 regions ›", "See 51 states ›"]
     page.click(".see-regions:has-text('51')")
-    page.wait_for_selector(".region-path", state="attached")
+    page.wait_for_selector("#globe[data-map=oecd]")
     assert visible_charts(page) == ["United States · California · Texas · Florida"]
     page.click("#place-back")
     page.click(".see-regions:has-text('27')")
@@ -432,7 +461,7 @@ def test_world_regions(open_app):
     requests = []
     page.on("request", lambda r: requests.append(r.url.rsplit("/", 1)[1]) if "localhost" in r.url else None)
     go_to(page, "World")
-    page.wait_for_selector(".region-path", state="attached")
+    page.wait_for_selector("#globe[data-map=oecd]")
     assert visible_charts(page) == ["California", "Lombardia · Bavaria · Guangdong"]
     assert page.locator("#metric-tabs button").count() == 8
     for i in range(8):
@@ -452,7 +481,8 @@ def test_world_regions(open_app):
             page.locator(".wh-list .li-row").nth(i).click()
             page.wait_for_selector(f"#legend-title:text-is('{name}')")
             assert "OECD" in page.inner_text("#legend-source")
-            assert page.locator("path.region-path").evaluate_all("els => new Set(els.map(e => e.getAttribute('fill'))).size") > 50
+            wait_for_globe(page)
+            assert page.locator("#globe").evaluate(COUNT_COLOURS) > 50
     assert len(requests) == 1 + 9 and len(set(requests)) == len(requests)
 
 
@@ -504,19 +534,14 @@ def window_box(page, title):
                                        box["width"] / stage["width"], box["height"] / stage["height"]))
 
 
-def globe_centre(page):
-    box = page.locator("#globe-svg .globe-group > path").first.bounding_box()
-    return box["x"] + box["width"] / 2
-
-
 def test_windows_dock_to_edges_and_corners(open_app):
     page = open_app()
     stage = page.locator("#stage").bounding_box()
     width, height = stage["width"], stage["height"]
-    middle = globe_centre(page)
+    middle = globe_centre(page)[0]
     drag_window(page, "Italy", 4, height / 2)
     assert window_box(page, "Italy") == (0.0, 0.0, 0.5, 1.0)
-    assert globe_centre(page) > middle + 200  # the globe moves to the free half
+    assert globe_centre(page)[0] > middle + 200  # the globe moves to the free half
     drag_window(page, "South Korea", width - 4, height - 40)
     assert window_box(page, "South Korea") == (0.5, 0.5, 0.5, 0.5)
 
@@ -536,7 +561,7 @@ def test_windows_dock_to_edges_and_corners(open_app):
     drag_window(page, "South Korea", width * 0.7, 200)
     assert page.locator(f"{WINDOWS}.docked").count() == 0
     assert page.locator(WINDOWS).first.bounding_box()["width"] == 348
-    assert abs(globe_centre(page) - middle) < 2
+    assert abs(globe_centre(page)[0] - middle) < 2
 
 
 def test_docking_from_the_keyboard_and_the_layout_menu(open_app):
@@ -567,8 +592,7 @@ def test_arranged_charts_never_overlap(open_app):
         boxes = page.locator(".popup-win:visible").evaluate_all("els => els.map(e => e.getBoundingClientRect().toJSON())")
         assert all(a["right"] <= b["left"] + 1 or b["right"] <= a["left"] + 1 or a["bottom"] <= b["top"] + 1 or b["bottom"] <= a["top"] + 1
                    for i, a in enumerate(boxes) for b in boxes[:i])
-        globe = page.locator("#globe-svg .globe-group > path").first.bounding_box()
-        assert globe["x"] + globe["width"] < min(box["left"] for box in boxes)
+        assert globe_box(page)[2] < min(box["left"] for box in boxes)
     page.keyboard.press("a")
     assert page.locator(".docked").count() == 0
 
@@ -612,3 +636,60 @@ def test_missing_regions_file_keeps_the_world_view(open_app):
     go_to(page, "Europe")
     page.wait_for_selector(".toast.show")
     assert page.locator(f"{WINDOWS}:visible .popup-name").all_inner_texts() == ["Italy", "South Korea"]
+
+
+def test_places_are_picked_on_the_globe(open_app):
+    page = open_app("#m=gdppc&w=ITA&r=53,10,1")  # Brazil in the middle
+    x, y = globe_centre(page)
+    page.mouse.move(x, y)
+    page.wait_for_selector("#tt-name:text-is('Brazil')")
+    page.mouse.move(*globe_box(page)[:2])  # beside the globe
+    page.wait_for_selector("#globe-tooltip", state="hidden")
+    page.mouse.click(x, y)
+    page.wait_for_selector(".popup-name:text-is('Brazil')")
+    page.mouse.move(x, y)
+    page.mouse.down()
+    page.mouse.move(x + 150, y, steps=4)  # turning the globe does not open a chart
+    page.mouse.up()
+    page.wait_for_timeout(300)
+    assert page.locator(WINDOWS).count() == 2
+
+
+def test_a_tap_beside_a_small_island_counts(open_app):
+    page = open_app("#m=gdppc&w=ITA&r=77.3,-18.1,1", **PHONE)
+    sheet_height(page)
+    x, y = globe_centre(page)
+    page.touchscreen.tap(x, y + 6)  # in the sea
+    page.wait_for_selector(".popup-name:text-is('Jamaica')")
+
+
+@pytest.mark.parametrize("has_chip", [True, False])
+def test_the_globe_is_always_drawn(open_app, has_chip):
+    """In motion by the graphics chip or, without it, by the same canvas as at rest."""
+    block = lambda page: page.route("**/earcut*/**", lambda route: route.abort())
+    page = open_app("#m=gdppc&w=ITA", before=None if has_chip else block)
+    x, y = globe_centre(page)
+    moving = page.locator("#globe-moving")
+    page.mouse.move(x, y)
+    page.mouse.down()
+    seen = False
+    for i in range(60):
+        page.mouse.move(x + 3 * i, y)
+        page.wait_for_timeout(50)
+        seen = seen or moving.is_visible()
+        if not moving.is_visible():
+            assert page.locator("#globe").evaluate(COUNT_COLOURS) > 5
+    page.mouse.up()
+    if not page.evaluate("!!document.createElement('canvas').getContext('webgl2')"):
+        has_chip = False
+    assert seen == has_chip
+    wait_for_globe(page)
+    assert page.locator("#globe").evaluate(COUNT_COLOURS) > 30
+
+
+def test_cards_out_of_view_catch_up(open_app):
+    page = open_app("#m=gdppc&w=ITA;KOR;FRA;DEU;ESP;JPN", **PHONE)
+    sheet_height(page)
+    page.wait_for_selector(".popup-win.far", state="attached")
+    set_year(page, 1995)
+    page.wait_for_function("[...document.querySelectorAll('.stat-sub')].every(el => el.textContent.endsWith('1995'))")

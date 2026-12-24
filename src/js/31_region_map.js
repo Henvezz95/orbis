@@ -1,13 +1,9 @@
 // =========================================================================
-// REGION MAPS — detailed shapes of regions, drawn fast enough to rotate on a phone:
-//     - shapes behind the globe or outside the screen are skipped
-//     - while the globe is small, shapes have fewer points
-//     - shapes entirely on the near side are projected here, without d3's clipping
+// REGION MAPS — detailed shapes of regions for the globe (07_globe_canvas.js), and a
+//     version with fewer points for when the globe is small
 // =========================================================================
 const NOT_COVERED_FILL = "#e6e8e2";
-// 0.12 degrees is one pixel on a globe with a radius of 480
-const COARSE_TOLERANCE = 0.12;
-const COARSE_BELOW = 480;
+const COARSE_TOLERANCE = 0.12; // degrees, see COARSE_BELOW
 
 // ---- Fewer points ----
 // The points of a line that stray from a straight one by more than the tolerance (Douglas-Peucker)
@@ -42,7 +38,6 @@ function simplifyTopology(topology) {
   return { ...topology, transform: null, arcs: topology.arcs.map(arc => simplifyLine(arc.map(decode), COARSE_TOLERANCE)) };
 }
 
-const polygonsOf = geometry => (geometry.type === "Polygon" ? [geometry.coordinates] : geometry.coordinates);
 const outlineOf = ({ geometry }) => polygonsOf(geometry).flatMap(rings => rings[0]);
 
 // Polygons that nearly vanish when simplified keep all their points
@@ -55,110 +50,51 @@ function coarseGeometry(detailed, simplified) {
   };
 }
 
-// ---- Shapes ready to be drawn: { geometry, closed, cap, lines } ----
-// cap is a circle around the shape, lines are its points as unit vectors: [x, y, z, x, y, z, ...]
-function drawable(geometry, closed) {
-  const lines = closed ? polygonsOf(geometry).flat() : geometry.coordinates;
-  const centre = d3.geoCentroid({ type: "MultiPoint", coordinates: lines.flat() });
-  return {
-    geometry,
-    closed,
-    cap: { centre, radius: d3.max(lines.flat(), p => d3.geoDistance(p, centre)) },
-    lines: lines.map(line => Float64Array.from(line.flatMap(([lon, lat]) => {
-      const c = Math.cos(lat * DEG);
-      return [c * Math.cos(lon * DEG), c * Math.sin(lon * DEG), Math.sin(lat * DEG)];
-    })))
-  };
-}
-
-// What the projection currently shows: its middle, how far it reaches, and its axes
-function currentView() {
-  const [cx, cy] = projection.translate();
-  const { clientWidth, clientHeight } = svg.node();
-  const corner = Math.max(...[0, clientWidth].flatMap(x => [0, clientHeight].map(y => Math.hypot(x - cx, y - cy))));
-  const [lon, lat] = projection.rotate().map(angle => -angle);
-  const [sinLon, cosLon, sinLat, cosLat] = [Math.sin(lon * DEG), Math.cos(lon * DEG), Math.sin(lat * DEG), Math.cos(lat * DEG)];
-  const k = projection.scale();
-  return {
-    middle: [lon, lat],
-    reach: Math.asin(Math.min(1, corner / k)),
-    cx, cy, k,
-    right: [-sinLon, cosLon, 0],
-    up: [-sinLat * cosLon, -sinLat * sinLon, cosLat]
-  };
-}
-
-// The path of a shape, or "" when it is out of view
-function pathOf(shape, view) {
-  const distance = d3.geoDistance(shape.cap.centre, view.middle);
-  if (distance > view.reach + shape.cap.radius) return "";
-  if (distance + shape.cap.radius > Math.PI / 2 - 0.01) return pathGen(shape.geometry) || ""; // crosses the edge of the globe
-  const { cx, cy, k, right: [rx, ry], up: [ux, uy, uz] } = view;
-  let path = "";
-  shape.lines.forEach(line => {
-    for (let i = 0; i < line.length; i += 3) {
-      const x = cx + k * (line[i] * rx + line[i + 1] * ry);
-      const y = cy - k * (line[i] * ux + line[i + 1] * uy + line[i + 2] * uz);
-      path += `${i ? "L" : "M"}${Math.round(x * 10) / 10},${Math.round(y * 10) / 10}`;
-    }
-    if (shape.closed) path += "Z";
-  });
-  return path;
-}
-
-// ---- The map of a list, in its own layer ----
-// Returns { places: the regions' paths, features, show(on), draw() }
-function drawRegionMap(map) {
+// ---- The map of a list: { places, others, lines, features }, see 07_globe_canvas.js ----
+function buildRegionMap(map) {
   // One topology for both kinds of shapes, or one each
   const topologyOf = name => (map.objects ? map : map[name]);
-  const twoVersions = name => [topologyOf(name), simplifyTopology(topologyOf(name))];
-  const shapes = name => {
-    const [detailed, simplified] = twoVersions(name).map(t => topojson.feature(t, t.objects[name]).features);
-    return detailed.map((f, i) => ({
-      ...f,
-      properties: { ...f.properties, iso3: f.id, displayName: countryNames.get(f.id) || f.properties.name },
-      versions: [drawable(f.geometry, true), drawable(coarseGeometry(f.geometry, simplified[i].geometry), true)]
-    }));
+  const simplified = new Map(); // topology -> the simpler one
+  const twoVersions = name => {
+    const topology = topologyOf(name);
+    if (!simplified.has(topology)) simplified.set(topology, simplifyTopology(topology));
+    return [topology, simplified.get(topology)];
   };
-  const layer = globeG.append("g").attr("class", "region-map").style("display", "none");
-  const add = (features, className) => layer.append("g").selectAll("path").data(features).enter().append("path")
-    .attr("class", className)
-    .on("pointermove", showTooltip)
-    .on("pointerleave", () => {
-      lastHover = null;
-      tooltipEl.style.display = "none";
-    });
+  const load = (name, isPlace) => {
+    const [detailed, coarse] = twoVersions(name).map(t => topojson.feature(t, t.objects[name]).features);
+    const shapes = detailed.map((f, i) => ({
+      id: f.id,
+      name: countryNames.get(f.id) || f.properties.name,
+      isPlace,
+      fill: NOT_COVERED_FILL,
+      ...shapeVersions(f.geometry, coarseGeometry(f.geometry, coarse[i].geometry))
+    }));
+    return { features: detailed, shapes };
+  };
+  const borders = (name, filter, color, width) => ({
+    versions: twoVersions(name).map(t => drawableLines(topojson.mesh(t, t.objects[name], filter))), color, width
+  });
 
-  const neighbours = shapes("neighbours");
-  const neighbourPaths = add(neighbours, "neighbour-path").attr("fill", NOT_COVERED_FILL);
-  const features = shapes("regions");
-  features.forEach(f => countryAnchor.set(f.id, mainLandmassCentroid(f)));
-  const places = add(features, "country-path region-path").on("click", (event, d) => pickPlace(event, d.id));
+  const neighbours = load("neighbours", false);
+  const regions = load("regions", true);
+  regions.features.forEach(f => countryAnchor.set(f.id, mainLandmassCentroid(f)));
 
-  // National borders stand out from the borders between regions
-  const borders = twoVersions("regions").map(t =>
-    topojson.mesh(t, t.objects.regions, (a, b) => a !== b && a.properties.country !== b.properties.country)
-      .coordinates.map(line => drawable({ type: "MultiLineString", coordinates: [line] }, false)));
-  const borderPath = layer.append("path").attr("class", "national-border");
-
-  // The coarse world map stays visible only where the detailed one has no shape
-  const detailed = new Set([...features.map(f => regionCode3(f.properties.country)), ...neighbours.map(f => f.id)]);
-  const coarseCountries = countriesG.selectAll("path.country-path").filter(d => !detailed.has(d.properties.iso3));
+  // The coarse world map is used only where the detailed one has no shape
+  const detailed = new Set([...regions.features.map(f => regionCode3(f.properties.country)), ...neighbours.features.map(f => f.id)]);
+  const rest = worldMap.places.filter(shape => !detailed.has(shape.id))
+    .map(shape => ({ ...shape, isPlace: false, fill: NOT_COVERED_FILL, outline: null }));
 
   return {
-    places,
-    features,
-    show(on) {
-      layer.style("display", on ? null : "none");
-      if (on) coarseCountries.style("display", null);
-    },
-    draw() {
-      const view = currentView();
-      const version = projection.scale() < COARSE_BELOW ? 1 : 0;
-      [neighbourPaths, places].forEach(paths => paths.attr("d", d => pathOf(d.versions[version], view) || null));
-      borderPath.attr("d", borders[version].map(line => pathOf(line, view)).join(""));
-      coarseCountries.attr("d", pathGen);
-    }
+    features: regions.features,
+    places: regions.shapes,
+    others: [...rest, ...neighbours.shapes],
+    lines: [
+      { versions: [0, 1].map(v => rest.map(shape => shape.versions[v])), color: "#8b929a", width: 0.55 },
+      borders("neighbours", undefined, "#8b929a", 0.5),
+      borders("regions", undefined, "rgba(42, 47, 54, 0.7)", 0.45),
+      // National borders stand out from the borders between regions
+      borders("regions", (a, b) => a !== b && a.properties.country !== b.properties.country, "#1f242b", 1.3)
+    ]
   };
 }
 const regionCode3 = country => (country === "XK" ? "XKX" : country);

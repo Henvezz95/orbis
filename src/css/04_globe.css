@@ -6,36 +6,17 @@
   overflow: hidden;
 }
 
-#globe-svg {
-  width: 100%;
-  height: 100%;
-  display: block;
+/* Out of the flow: a canvas would otherwise keep its old size when the screen is turned */
+.globe-box, .globe-box canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+#globe-moving { visibility: hidden; pointer-events: none; }
+
+#globe {
   cursor: grab;
   touch-action: none; /* we handle rotate + pinch ourselves */
 }
 
-#globe-svg:active {
-  cursor: grabbing;
-}
-
-.country-path {
-  stroke: #2a2f36;
-  stroke-width: 0.55px;
-  stroke-linejoin: round;
-  transition: filter 0.1s;
-}
-
-.country-path:hover {
-  stroke: #000000;
-  stroke-width: 1.35px;
-  filter: brightness(0.92);
-  cursor: pointer;
-}
-
-.country-path.selected {
-  stroke: #000000;
-  stroke-width: 1.6px;
-}
+#globe.on-place { cursor: pointer; }
+#globe:active { cursor: grabbing; }
 
 /* Globe Hover Tooltip */
 #globe-tooltip {
@@ -81,30 +62,4 @@
   font-size: 10px;
   color: var(--muted);
   line-height: 1.4;
-}
-
-/* Regions */
-.region-path {
-  stroke: rgba(42, 47, 54, 0.55);
-  stroke-width: 0.4px;
-}
-
-.neighbour-path {
-  stroke: #8b929a;
-  stroke-width: 0.5px;
-  stroke-linejoin: round;
-}
-
-.national-border {
-  fill: none;
-  stroke: #1f242b;
-  stroke-width: 1.3px;
-  stroke-linejoin: round;
-  pointer-events: none;
-}
-
-.regions .countries-layer .country-path {
-  stroke: #8b929a;
-  cursor: default;
-  filter: none;
 }
