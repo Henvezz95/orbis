@@ -2,11 +2,11 @@
 // VIEW STATE IN THE ADDRESS (#hash) — restored on load; "Copy link"
 //      m metric (its list of places follows) · g GDP measure · y year · w windows
 //      (countries, ";" between windows) · b bubble chart · k rankings ·
-//      r globe lon,lat,zoom · ev events flags · arcs
+//      d docked windows (12) · r globe lon,lat,zoom · ev events flags · arcs
 // =========================================================================
 function serializeView() {
   const parts = [];
-  const put = (k, v) => parts.push(`${k}=${encodeURIComponent(String(v)).replace(/%2C/g, ",").replace(/%3B/g, ";")}`);
+  const put = (k, v) => parts.push(`${k}=${encodeURIComponent(String(v)).replace(/%2C/g, ",").replace(/%3B/g, ";").replace(/%3A/g, ":")}`);
   put("m", activeMetric.key);
   if (gdpMeasure !== "nominal") put("g", gdpMeasure);
   if (viewYear !== null) put("y", viewYear);
@@ -15,6 +15,7 @@ function serializeView() {
     if (st.kind === "bubble") put("b", [st.yKey, st.xKey, st.xLog ? 1 : 0, st.yLog ? 1 : 0, st.trend ? 1 : 0].join(","));
     if (st.kind === "rank") put("k", st.mode);
   });
+  if (serializeDocks()) put("d", serializeDocks());
   const [lon, lat] = projection.rotate();
   const normLon = ((lon % 360) + 540) % 360 - 180;
   put("r", `${normLon.toFixed(1)},${lat.toFixed(1)},${(projection.scale() / baseScale).toFixed(2)}`);
@@ -67,6 +68,7 @@ function modernKeys(v) {
 
 async function applyView(saved) {
   const v = modernKeys(saved);
+  fitDefaultCharts();
   if (levelOfKey(v.m) !== level.id && !(await setLevel(levelOfKey(v.m), { restoring: true }))) {
     openDefaultWindows();
     return;
@@ -97,6 +99,7 @@ async function applyView(saved) {
     const countries = set.split(",").filter(c => countryNames.has(c) && hasAnyData(c));
     if (countries.length) createWindow(countries, computePopupPosition(i === 0 ? "left" : i === 1 ? "right" : null));
   });
+  restoreDocks(v.d);
   if (phone.on) showFirstCard();
   redrawGlobe();
 
@@ -113,6 +116,7 @@ async function applyView(saved) {
     }
   }
   if ((v.k === "top" || v.k === "bottom") && level.id === levelId) openRankings({ mode: v.k });
+  if (toolWindows.size && level.id === levelId) restoreDocks(v.d);
   if (phone.on && toolWindows.size) showFirstCard();
 }
 

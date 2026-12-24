@@ -129,7 +129,7 @@ function renderBubble(st) {
   const boxH = (box.clientHeight || 340) / chartUnit();
   const margin = { top: 12, right: 16, bottom: 36, left: 52 };
   const innerW = Math.max(160, boxW - margin.left - margin.right);
-  const innerH = Math.max(120, boxH - margin.top - margin.bottom);
+  const innerH = Math.max(70, boxH - margin.top - margin.bottom);
 
   const mkScale = (ex, log, range) => (log
     ? d3.scaleLog().domain([ex.loPos / 1.15, Math.max(ex.hiPos * 1.15, ex.loPos * 4)]).range(range).clamp(true)

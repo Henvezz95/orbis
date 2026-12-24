@@ -38,6 +38,7 @@ const ACTIONS = {
   rank: () => openRankings(),
   link: () => copyViewLink(),
   help: () => openHelp(),
+  arrange: () => toggleArrange(),
   reset: () => resetCamera(),
   closeAll: () => closeAllWindows()
 };

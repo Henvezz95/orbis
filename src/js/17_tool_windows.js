@@ -41,6 +41,7 @@ function createToolWindow(kind, { badge, width, chartH, controlsHTML, legendHTML
       </div>
       <div class="popup-actions">
         <button class="popup-dl" title="Download as PNG image or CSV data">&#10515;</button>
+        <button class="popup-place" title="Place it on half or a quarter of the screen (or drag it to an edge)" aria-label="Layout">${LAYOUT_ICON}</button>
         <button class="popup-opts" title="Chart options" aria-label="Chart options">${OPTIONS_ICON}</button>
         <button class="popup-close" title="Close">×</button>
       </div>
@@ -52,10 +53,6 @@ function createToolWindow(kind, { badge, width, chartH, controlsHTML, legendHTML
     ${legendHTML}
     <div class="popup-footer">${footerHTML}</div>
     <div class="source-line"><span class="source-names"></span></div>
-    <div class="rz rz-nw" data-dir="nw"></div>
-    <div class="rz rz-ne" data-dir="ne"></div>
-    <div class="rz rz-sw" data-dir="sw"></div>
-    <div class="rz rz-se" data-dir="se" title="Drag to resize · double-click to reset"></div>
   `;
   popupsLayer.appendChild(winEl);
   const st = {

@@ -339,3 +339,5 @@ function refreshOptions(st) {
 
 // Everything the phone layout needs is defined now
 updatePhoneMode();
+// Safari updates these only after the "resize" event
+[phoneQuery, touchQuery].forEach(query => query.addEventListener("change", onScreenChange));

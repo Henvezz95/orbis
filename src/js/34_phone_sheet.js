@@ -123,6 +123,8 @@ function putSheetAway() {
 
 function layoutPhone() {
   sheetMotion++;
+  phone.wide = stageSize().w >= WIDE_FROM && !isSideways();
+  document.documentElement.classList.toggle("wide", phone.wide);
   stageEl.classList.toggle("sideways", isSideways());
   const { min, max } = sheetRange();
   setSheetHeight(Math.max(min, Math.min(max, stageSize().h * sheetShare)));
@@ -135,6 +137,7 @@ function layoutPhone() {
 
 // Called whenever a chart window appears or disappears, and when the level changes
 function windowsChanged() {
+  if (!phone.on) updateDocks();
   if (!phone.on || lift) return;
   const count = sheetCards().length;
   updateCarousel();
@@ -178,7 +181,7 @@ function beginSheetDrag(event) {
       if (!isSideways()) setSheetHeight(height);
       placeSheet(Math.min(height, sheetHeight));
       const active = activeCard();
-      if (active) scheduleChartRerender(windowOf(active));
+      if (active) (phone.wide ? sheetCards().filter(isCardInView) : [active]).forEach(el => scheduleChartRerender(windowOf(el)));
     } else {
       if (!isSideways()) setSheetHeight(min);
       placeSheet(Math.max(PEEK_HEIGHT, wanted));
@@ -260,7 +263,12 @@ phHandle.addEventListener("keydown", event => {
 stageEl.addEventListener("scroll", () => { stageEl.scrollTop = 0; });
 
 // ---- The row of cards ----
-const cardLeft = el => el.offsetLeft - (popupsLayer.clientWidth - el.offsetWidth) / 2;
+// Scroll position that brings a card to the middle or, with two in view, to the left
+const cardLeft = el => el.offsetLeft - (phone.wide ? 10 : (popupsLayer.clientWidth - el.offsetWidth) / 2);
+const isCardInView = el => {
+  const middle = el.offsetLeft + el.offsetWidth / 2 - popupsLayer.scrollLeft;
+  return middle > 0 && middle < popupsLayer.clientWidth;
+};
 
 function activeCard() {
   let best = null;
@@ -293,7 +301,11 @@ function showFirstCard() {
 function updateCarousel() {
   const cards = sheetCards();
   const active = activeCard();
-  phSheet.classList.toggle("solo", cards.length === 1);
+  const isSolo = cards.length === 1;
+  if (phSheet.classList.contains("solo") !== isSolo) {
+    phSheet.classList.toggle("solo", isSolo);
+    if (phone.on) allWindows().forEach(scheduleChartRerender); // the cards have another width
+  }
   phStrip.classList.toggle("no-charts", !cards.length);
   const many = cards.length > 7;
   if (phone.sheet === "peek" || (many && cards.length)) {
@@ -301,7 +313,8 @@ function updateCarousel() {
       ? `${cards.length} chart${cards.length === 1 ? "" : "s"}`
       : `${cards.indexOf(active) + 1}/${cards.length}`;
   } else {
-    phDots.innerHTML = cards.length > 1 ? cards.map(el => `<i${el === active ? ' class="on"' : ""}></i>`).join("") : "";
+    phDots.innerHTML = cards.length > (phone.wide ? 2 : 1)
+      ? cards.map(el => `<i${(phone.wide ? isCardInView(el) : el === active) ? ' class="on"' : ""}></i>`).join("") : "";
   }
 }
 
@@ -313,7 +326,7 @@ popupsLayer.addEventListener("scroll", () => {
   clearTimeout(carouselTimer);
   carouselTimer = setTimeout(() => {
     const active = activeCard();
-    if (active) bringToFront(active); // "front window" means the card in view
+    if (active && !phone.wide) bringToFront(active); // "front window" means the card in view
   }, 120);
 }, { passive: true });
 
@@ -326,12 +339,16 @@ function syncCardOrder() {
   });
 }
 
-// ---- Arcs end at the top edge of the sheet, above their country in the card in view ----
+// ---- Arcs end at the top edge of the sheet, above their country in the cards in view ----
 function sheetArcJobs(stageRect) {
-  const card = activeCard();
+  if (phone.sheet !== "open" || phone.moving || isSideways() || stageSize().h - phone.visible < 210) return [];
+  return (phone.wide ? sheetCards().filter(isCardInView) : [activeCard()]).flatMap(card => cardArcJobs(card, stageRect));
+}
+
+function cardArcJobs(card, stageRect) {
   const state = card && windowOf(card);
   const { h } = stageSize();
-  if (!state || state.kind || phone.sheet !== "open" || phone.moving || isSideways() || h - phone.visible < 210) return [];
+  if (!state || state.kind) return [];
   const cardRect = card.getBoundingClientRect();
   const y = h - phone.visible - 3;
   return state.countries.filter(iso3 => countryAnchor.has(iso3)).map((iso3, i) => {

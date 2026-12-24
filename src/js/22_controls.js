@@ -196,10 +196,16 @@ document.addEventListener("keydown", e => {
     closeLists();
     closeMenus();
     exportMenu.classList.remove("open");
+    layoutMenu.classList.remove("open");
     return;
   }
   if (e.target.closest("input, textarea, select")) return;
   if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.shiftKey && e.key in DOCK_KEYS && !phone.on) {
+    e.preventDefault();
+    dockWithKey(e.key);
+    return;
+  }
   if (e.key === " ") {
     e.preventDefault();
     if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
@@ -212,6 +218,7 @@ document.addEventListener("keydown", e => {
   if (e.key === "e" || e.key === "E") { toggleLevel("regions"); return; }
   if (e.key === "w" || e.key === "W") { toggleLevel("oecd"); return; }
   if (e.key === "r" || e.key === "R") { openRankings(); return; }
+  if ((e.key === "a" || e.key === "A") && !phone.on) { toggleArrange(); return; }
   if (e.key === "i" || e.key === "I") { e.preventDefault(); openIndicatorList(); return; }
   if (e.key === "/") { e.preventDefault(); ACTIONS.place(); return; }
   if (/^[1-9]$/.test(e.key)) {

@@ -18,6 +18,7 @@ function createWindow(countries, pos) {
       <div class="popup-actions">
         <button class="popup-dl" title="Download as PNG image or CSV data">&#10515;</button>
         <button class="popup-add" title="Add a ${level.one} to compare (or Shift+click it on the globe)">+</button>
+        <button class="popup-place" title="Place it on half or a quarter of the screen (or drag it to an edge)" aria-label="Layout">${LAYOUT_ICON}</button>
         <button class="popup-opts" title="Chart options" aria-label="Chart options">${OPTIONS_ICON}</button>
         <button class="popup-close" title="Close">×</button>
       </div>
@@ -48,10 +49,6 @@ function createWindow(countries, pos) {
       <span class="delta-pill"></span>
     </div>
     <div class="source-line"><span class="source-names"></span><button class="see-regions"></button></div>
-    <div class="rz rz-nw" data-dir="nw"></div>
-    <div class="rz rz-ne" data-dir="ne"></div>
-    <div class="rz rz-sw" data-dir="sw"></div>
-    <div class="rz rz-se" data-dir="se" title="Drag to resize · double-click to reset"></div>
   `;
 
   popupsLayer.appendChild(winEl);

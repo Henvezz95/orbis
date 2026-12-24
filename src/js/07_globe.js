@@ -9,12 +9,17 @@ const ttVal = document.getElementById("tt-val");
 const ttYear = document.getElementById("tt-year");
 const ttHint = document.getElementById("tt-hint");
 
-// Where the globe goes: the middle of the stage or, on phones, the part above the chart sheet
+// Where the globe goes: the middle of the stage, the space left by docked windows (12) or,
+// on phones, the part above the chart sheet (33)
+const GLOBE_SHARE = 0.41; // radius, as a share of the shorter side
+let freeArea = null;      // { x, y, w, h } without docked windows, or null: the whole stage
+let globeArea = null;     // the same without the legend
 function globeFrame() {
   if (phone.on) return phoneGlobeFrame(phone.visible);
-  const w = stageEl.clientWidth || window.innerWidth;
-  const h = stageEl.clientHeight || (window.innerHeight - 80);
-  return { cx: w / 2, cy: h / 2, scale: Math.min(w, h) * 0.41 };
+  const { x, y, w, h } = globeArea || {
+    x: 0, y: 0, w: stageEl.clientWidth || window.innerWidth, h: stageEl.clientHeight || (window.innerHeight - 80)
+  };
+  return { cx: x + w / 2, cy: y + h / 2, scale: Math.min(w, h) * GLOBE_SHARE };
 }
 
 let baseScale = globeFrame().scale; // globe radius at zoom 1
@@ -69,13 +74,13 @@ function redrawGlobe() {
   updateArcs();
 }
 
-// Move the globe to its current frame, keeping the zoom level
-function fitGlobe() {
+// Move the globe, keeping the zoom level
+function placeGlobe({ cx, cy, scale }) {
   const zoom = projection.scale() / baseScale;
-  const frame = globeFrame();
-  baseScale = frame.scale;
-  projection.translate([frame.cx, frame.cy]).scale(baseScale * zoom);
+  baseScale = scale;
+  projection.translate([cx, cy]).scale(scale * zoom);
 }
+const fitGlobe = () => placeGlobe(globeFrame());
 
 // At most one redraw per frame while dragging or zooming
 let redrawQueued = false;
@@ -229,7 +234,7 @@ function pickPlace(event, iso3) {
 }
 
 function showTooltip(event, d) {
-  if (phone.on && event.pointerType !== "mouse") return; // a finger is rotating the globe
+  if (event.pointerType === "touch") return; // a finger is rotating the globe
   lastHover = { event, d };
   const iso3 = d.properties.iso3;
   const m = activeMetric;

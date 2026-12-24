@@ -1,4 +1,4 @@
-/* Window resize handles (all four corners) */
+/* Window resize handles: sides and corners */
 .rz {
   position: absolute;
   width: 16px;
@@ -6,6 +6,13 @@
   z-index: 35;
   touch-action: none;
 }
+
+.rz-n, .rz-s { left: 8px; right: 8px; width: auto; height: 8px; cursor: ns-resize; }
+.rz-e, .rz-w { top: 8px; bottom: 8px; width: 8px; height: auto; cursor: ew-resize; }
+.rz-n { top: -6px; }
+.rz-s { bottom: -6px; }
+.rz-e { right: -6px; }
+.rz-w { left: -6px; }
 
 .rz-nw { left: -6px; top: -6px; cursor: nwse-resize; }
 .rz-ne { right: -6px; top: -6px; cursor: nesw-resize; }
@@ -31,10 +38,75 @@
 
 /* Bigger corner targets for fingers */
 @media (pointer: coarse) {
-  .rz { width: 28px; height: 28px; }
+  .rz:not(.rz-n, .rz-e, .rz-s, .rz-w) { width: 28px; height: 28px; }
   .rz-nw { left: -12px; top: -12px; }
   .rz-ne { right: -12px; top: -12px; }
   .rz-sw { left: -12px; bottom: -12px; }
   .rz-se { right: -12px; bottom: -12px; }
   .rz-se::after { right: 14px; bottom: 14px; }
 }
+
+/* ---- Docked windows (src/js/12_window_docking.js) ---- */
+.dock-preview {
+  position: absolute;
+  z-index: 580;
+  background: rgba(31, 36, 43, 0.12);
+  border: 2px dashed var(--border);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s, left 0.14s, top 0.14s, width 0.14s, height 0.14s;
+}
+.dock-preview.show { opacity: 1; }
+
+html:not(.phone) .popup-win.docked { container-type: size; }
+html:not(.phone) .popup-win.docked .popup-chart-box { flex: 1 1 0; min-height: 86px; }
+html:not(.phone) .popup-win.docked > :not(.popup-chart-box) { flex-shrink: 0; }
+html:not(.phone) .popup-win.docked.compare .cmp-list { flex-shrink: 1; min-height: 44px; max-height: 45%; overflow-y: auto; }
+.docked .rz-se::after { display: none; }
+.has-docks .legend-note { display: none; }
+
+/* Wide windows put all indicators in one row; low ones leave the room to the chart */
+@container (min-width: 600px) {
+  .stat-grid { grid-template-columns: repeat(auto-fit, minmax(72px, 1fr)); }
+  .stat-grid .stat-cell { grid-column: auto !important; }
+}
+@container (max-height: 350px) {
+  .stat-grid, .popup-win.compare .cmp-tabs { display: none; }
+}
+@container (max-height: 290px) {
+  .popup-win.has-measure .measure-bar, .popup-footer { display: none; }
+}
+@container (max-height: 340px) {
+  .popup-win .region-key, .popup-win .bx-stats { display: none; }
+}
+
+/* The menu of a window's layout button: small pictures of the screen */
+.popup-place {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #fafaf6;
+  color: #1f242b;
+  border: 1.5px solid #000;
+  cursor: pointer;
+}
+.popup-place:hover { background: #dfe3d9; }
+.popup-place svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.6; }
+.phone .popup-actions .popup-place { display: none; }
+
+.layout-menu { position: fixed; right: auto; width: 236px; z-index: 2600; }
+.lm-pictures { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 6px; }
+.lm-picture { position: relative; height: 62px; }
+.lm-picture button {
+  position: absolute;
+  padding: 0;
+  background: #e9ece5;
+  border: 1.5px solid var(--border);
+  cursor: pointer;
+}
+.lm-picture button:hover, .lm-picture button:focus-visible { background: var(--win-bar); }
+.lm-picture button.active { background: var(--accent); }
+.layout-menu .menu-item { font-size: 11.5px; font-weight: 700; }

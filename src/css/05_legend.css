@@ -1,8 +1,8 @@
 /* Legend, timeline & help dock */
 .legend-card {
   position: absolute;
-  bottom: 14px;
-  left: 14px;
+  bottom: var(--legend-bottom, 14px);
+  left: var(--legend-left, 14px);
   background: var(--win-bg);
   border: 2px solid var(--border);
   box-shadow: 4px 4px 0 rgba(31, 36, 43, 0.28);
@@ -124,6 +124,10 @@
   color: var(--muted);
   font-size: 10px;
   line-height: 1.35;
+}
+
+@media (max-height: 780px) {
+  .legend-note { display: none; }
 }
 
 .legend-source {

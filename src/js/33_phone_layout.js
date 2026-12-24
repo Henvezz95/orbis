@@ -3,8 +3,12 @@
 //     The same windows, charts and data as on larger screens: this file only moves
 //     the chart windows into the sheet (34), and adds the top row and the year strip.
 //     Holding a chart to merge or move it is in 35, menus and options in 36.
+//     Tablets: this layout up to 999 px of width, with two charts side by side; from
+//     1000 px the one for computers, with larger buttons (src/css/17_touch.css).
 // =========================================================================
-const phoneQuery = window.matchMedia("(max-width: 720px), (max-height: 500px) and (pointer: coarse)");
+const phoneQuery = window.matchMedia("(max-width: 720px), (max-width: 999px) and (pointer: coarse), (max-height: 500px) and (pointer: coarse)");
+const touchQuery = window.matchMedia("(pointer: coarse)");
+const WIDE_FROM = 700; // px; from here two charts fit side by side in the sheet
 const phTop = byId("ph-top");
 const phStrip = byId("ph-strip");
 const phLegend = byId("ph-legend");
@@ -93,7 +97,7 @@ function addPlaceToChart(state, iso3) {
 const SMALL_PLACE = 22; // px across on screen
 const TAP_REACH = 12;
 svg.on("click.phone", event => {
-  if (!phone.on || wasDragged || event.target.closest(".country-path, .neighbour-path")) return;
+  if (!(phone.on || event.pointerType === "touch") || wasDragged || event.target.closest(".country-path, .neighbour-path")) return;
   const [x, y] = d3.pointer(event, svg.node());
   let best = null;
   placePaths().each(d => {
@@ -103,7 +107,7 @@ svg.on("click.phone", event => {
     const distance = Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(y0 - y, 0, y - y1));
     if (distance < TAP_REACH && (!best || distance < best.distance)) best = { id, distance };
   });
-  if (best) pickPlaceOnPhone(best.id);
+  if (best) pickPlace(event, best.id);
 });
 
 const isInFrontOfGlobe = lonLat => {
@@ -151,6 +155,7 @@ function rerenderCharts() {
 
 function updatePhoneMode() {
   const on = phoneQuery.matches;
+  document.documentElement.classList.toggle("touch", touchQuery.matches && !on);
   if (on === phone.on) {
     if (on) layoutPhone();
     return;
@@ -164,6 +169,7 @@ function updatePhoneMode() {
     phSheet.append(popupsLayer);
     phStrip.prepend(timelineEl);
     phone.sheet = sheetCards().length ? "open" : "none";
+    if (sheetCards().length) hintDone = true;
     renderPhoneBar();
     updateCarousel();
     layoutPhone();
@@ -171,6 +177,8 @@ function updatePhoneMode() {
     popupsHome.parent.insertBefore(popupsLayer, popupsHome.next);
     timelineHome.parent.insertBefore(timelineEl, timelineHome.next);
     phone.moving = false;
+    phone.wide = false;
+    document.documentElement.classList.remove("wide");
     clearGlobePreview();
     stageEl.classList.remove("sideways", "sheet-moving");
   }

@@ -170,7 +170,12 @@ function updateArcs() {
     const multi = state.countries.length > 1;
     const headRect = multi ? null : state.headerEl.getBoundingClientRect();
     const z = +state.el.style.zIndex || 0;
-    state.countries.forEach(iso3 => {
+    // A docked window right above or below the globe is reached through that side
+    const isAcross = state.dock && wr.left - sr.left < cx - 20 && wr.right - sr.left > cx + 20;
+    if (isAcross && wr.top - sr.top < cy && wr.bottom - sr.top > cy) return; // it covers the globe
+    const isAbove = wr.top - sr.top < cy;
+    const spread = i => Math.max(wr.left - sr.left + 20, Math.min(wr.right - sr.left - 20, cx + (i - (state.countries.length - 1) / 2) * 34));
+    state.countries.forEach((iso3, i) => {
       const ll = countryAnchor.get(iso3);
       if (!ll) return;
       const rowEl = multi ? state.rowEls.get(iso3) : null;
@@ -180,8 +185,8 @@ function updateArcs() {
         key: `${state.id}:${iso3}`,
         ll,
         color: seriesColor(state, iso3),
-        anchor: [edgeX, rr.top + rr.height / 2 - sr.top],
-        edge: [useLeftEdge ? -1 : 1, 0],
+        anchor: isAcross ? [spread(i), (isAbove ? wr.bottom : wr.top) - sr.top] : [edgeX, rr.top + rr.height / 2 - sr.top],
+        edge: isAcross ? [0, isAbove ? 1 : -1] : [useLeftEdge ? -1 : 1, 0],
         dim: !!state.highlight && state.highlight !== iso3,
         order: z * 2 + (state.highlight === iso3 ? 1 : 0)
       });

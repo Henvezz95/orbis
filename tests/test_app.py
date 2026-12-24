@@ -485,6 +485,127 @@ def test_three_lists_of_places(open_app):
     assert visible_charts(page) == ["Italy"]
 
 
+def drag_window(page, title, x, y):
+    """Drag a window by its title to a point of the stage."""
+    box = page.locator(f"{WINDOWS}:visible .popup-name:text-is('{title}')").bounding_box()
+    stage = page.locator("#stage").bounding_box()
+    page.mouse.move(box["x"] + 8, box["y"] + box["height"] / 2)
+    page.mouse.down()
+    page.mouse.move(stage["x"] + x, stage["y"] + y, steps=8)
+    page.mouse.up()
+    page.wait_for_timeout(500)  # the globe glides to its new place
+
+
+def window_box(page, title):
+    """Position in the stage, rounded to shares of its size."""
+    box = page.locator(f"{WINDOWS}:visible", has=page.locator(f".popup-name:text-is('{title}')")).bounding_box()
+    stage = page.locator("#stage").bounding_box()
+    return tuple(round(v, 1) for v in ((box["x"] - stage["x"]) / stage["width"], (box["y"] - stage["y"]) / stage["height"],
+                                       box["width"] / stage["width"], box["height"] / stage["height"]))
+
+
+def globe_centre(page):
+    box = page.locator("#globe-svg .globe-group > path").first.bounding_box()
+    return box["x"] + box["width"] / 2
+
+
+def test_windows_dock_to_edges_and_corners(open_app):
+    page = open_app()
+    stage = page.locator("#stage").bounding_box()
+    width, height = stage["width"], stage["height"]
+    middle = globe_centre(page)
+    drag_window(page, "Italy", 4, height / 2)
+    assert window_box(page, "Italy") == (0.0, 0.0, 0.5, 1.0)
+    assert globe_centre(page) > middle + 200  # the globe moves to the free half
+    drag_window(page, "South Korea", width - 4, height - 40)
+    assert window_box(page, "South Korea") == (0.5, 0.5, 0.5, 0.5)
+
+    # The line between the two moves both
+    handle = page.locator(f"{WINDOWS}.docked .rz-e").first.bounding_box()
+    page.mouse.move(handle["x"] + 4, handle["y"] + 200)
+    page.mouse.down()
+    page.mouse.move(width * 0.4, handle["y"] + 200, steps=5)
+    page.mouse.up()
+    assert window_box(page, "Italy")[2] == 0.4 and window_box(page, "South Korea")[0] == 0.4
+
+    # The link keeps them; dragging one away gives it its size back
+    page.wait_for_function("location.hash.includes('d=0:0,0,') && !location.hash.includes('d=0:0,0,50')")
+    again = open_app("#" + page.url.split("#", 1)[1])
+    assert window_box(again, "Italy") == window_box(page, "Italy")
+    drag_window(page, "Italy", width * 0.3, 30)
+    drag_window(page, "South Korea", width * 0.7, 200)
+    assert page.locator(f"{WINDOWS}.docked").count() == 0
+    assert page.locator(WINDOWS).first.bounding_box()["width"] == 348
+    assert abs(globe_centre(page) - middle) < 2
+
+
+def test_docking_from_the_keyboard_and_the_layout_menu(open_app):
+    page = open_app("#m=gdp&w=ITA")
+    for key, expected in (("ArrowRight", (0.5, 0.0, 0.5, 1.0)), ("ArrowUp", (0.5, 0.0, 0.5, 0.5)), ("ArrowLeft", (0.0, 0.0, 0.5, 0.5)),
+                          ("ArrowUp", (0.0, 0.0, 1.0, 1.0))):
+        page.keyboard.press(f"Shift+{key}")
+        assert window_box(page, "Italy") == expected, key
+    assert page.inner_text("#legend-year") == "Latest"  # plain arrows change the year, not these
+    page.keyboard.press("Shift+ArrowDown")
+    assert page.locator(f"{WINDOWS}.docked").count() == 0
+    page.click(".popup-place")
+    page.click("[aria-label='Bottom half']")
+    assert window_box(page, "Italy") == (0.0, 0.5, 1.0, 0.5)
+    page.dblclick(".popup-name")
+    assert window_box(page, "Italy") == (0.0, 0.0, 1.0, 1.0)
+    page.dblclick(".popup-name")
+    assert page.locator(f"{WINDOWS}.docked").count() == 0
+
+
+def test_arranged_charts_never_overlap(open_app):
+    page = open_app("#m=gdp&w=ITA;KOR")
+    page.keyboard.press("a")
+    for place in ("France", "Germany", "Spain"):
+        page.fill("#country-search", place)
+        page.press("#country-search", "Enter")
+        page.wait_for_timeout(400)
+        boxes = page.locator(".popup-win:visible").evaluate_all("els => els.map(e => e.getBoundingClientRect().toJSON())")
+        assert all(a["right"] <= b["left"] + 1 or b["right"] <= a["left"] + 1 or a["bottom"] <= b["top"] + 1 or b["bottom"] <= a["top"] + 1
+                   for i, a in enumerate(boxes) for b in boxes[:i])
+        globe = page.locator("#globe-svg .globe-group > path").first.bounding_box()
+        assert globe["x"] + globe["width"] < min(box["left"] for box in boxes)
+    page.keyboard.press("a")
+    assert page.locator(".docked").count() == 0
+
+
+TABLET = {"has_touch": True, "is_mobile": True}
+
+
+def test_tablets_switch_layout_when_turned(open_app):
+    page = open_app("#m=gdppc&w=ITA;KOR;FRA&d=1:50,0,100,100", viewport={"width": 1180, "height": 730}, **TABLET)
+    classes = lambda: page.evaluate("document.documentElement.className").split()
+    assert classes() == ["touch"]
+    assert page.locator(".for-keys:visible, .help-keys:visible").count() == 0
+    assert window_box(page, "South Korea") == (0.5, 0.0, 0.5, 1.0)
+    chart = page.locator(WINDOWS).first.bounding_box()
+    assert chart["y"] + chart["height"] < page.locator("#legend-card").bounding_box()["y"]
+
+    page.set_viewport_size({"width": 820, "height": 1090})
+    page.wait_for_timeout(700)
+    assert sorted(classes()) == ["phone", "wide"]
+    first, second = (page.locator(WINDOWS).nth(i).bounding_box() for i in (0, 1))
+    assert first["x"] >= 0 and second["x"] > first["x"] + first["width"] and second["x"] + second["width"] <= 820
+    assert first["height"] == second["height"]
+    page.tap("#ph-metric")
+    page.wait_for_selector(".ph-panel.open")
+    assert page.locator("#ph-panel").bounding_box()["width"] < 500
+
+    page.set_viewport_size({"width": 1180, "height": 730})
+    page.wait_for_timeout(500)
+    assert classes() == ["touch"]
+    assert window_box(page, "South Korea") == (0.5, 0.0, 0.5, 1.0)
+
+
+def test_narrow_computer_windows_keep_the_desktop_layout(open_app):
+    page = open_app(viewport={"width": 820, "height": 900})
+    assert page.evaluate("document.documentElement.className") == ""
+
+
 def test_missing_regions_file_keeps_the_world_view(open_app):
     page = open_app()
     page.route("**/regions.json", lambda route: route.abort())

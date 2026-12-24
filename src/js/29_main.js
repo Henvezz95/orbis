@@ -32,6 +32,7 @@ updateStatus();
 // Something to look at straight away; phones start with the globe alone
 function openDefaultWindows() {
   if (phone.on) return;
+  fitDefaultCharts();
   createWindow(level.starters.left, computePopupPosition("left"));
   createWindow(level.starters.right, computePopupPosition("right"));
 }
@@ -83,18 +84,21 @@ loadWorldTopology()
     initBanner.innerHTML = `<strong>Map geometry could not load.</strong><br/><span style="color:#5b636e;">An active internet connection is required to fetch D3 &amp; world-atlas TopoJSON.</span><br/><small>${err.message}</small>`;
   });
 
-// Handle window resize smoothly
-window.addEventListener("resize", () => {
+// The window was resized, or the tablet turned
+function onScreenChange() {
   updatePhoneMode();
   if (phone.on) return;
-  fitGlobe();
+  fitDefaultCharts();
+  allWindows().forEach(scheduleChartRerender);
+  layoutDocks({ animate: false, rerender: false });
   redrawGlobe();
   // Keep chart windows reachable after the stage shrinks
-  openWindows.forEach(st => {
+  allWindows().filter(st => !st.dock).forEach(st => {
     const maxLeft = Math.max(0, stageEl.clientWidth - st.el.offsetWidth);
     const maxTop = Math.max(0, stageEl.clientHeight - 40);
     st.el.style.left = `${Math.min(parseFloat(st.el.style.left) || 0, maxLeft)}px`;
     st.el.style.top = `${Math.min(parseFloat(st.el.style.top) || 0, maxTop)}px`;
   });
   updateArcs();
-});
+}
+window.addEventListener("resize", onScreenChange);

@@ -9,7 +9,8 @@ An interactive 3D globe of world indicators since 1960. **[Open the app](https:/
 - Two lists organise everything: the places (the world, the world's regions, Europe's regions, one country's regions) and the indicators, grouped by theme. Star the indicators you use; one search finds places and indicators together
 - The indicator and the year stay the same when you change place, for example from the United States to its 51 states
 - Every chart, image and CSV file credits its source, with a link to the publisher
-- On phones: a full-screen globe with a resizable sheet of charts (swipe between them, hold one to merge or move it), full screen and home-screen install
+- Chart windows that dock like on a desktop: half the screen at an edge, a quarter in a corner, all of it at the top; or all charts arranged side by side, with the globe in the remaining space
+- On phones, and tablets under 1000 px of width: a full-screen globe with a resizable sheet of charts (swipe between them, hold one to merge or move it), full screen and home-screen install
 - Compare up to 8 countries, with 3D arcs linking each one to its chart
 - Gapminder-style bubble chart with trend line and R², and a bar chart race, animated over time
 - Wars, famines and economic crises marked on the charts

@@ -54,6 +54,7 @@
               <span class="hint"><i class="dia filled"></i>war, famine, disaster or economic crisis<br><i class="dia hollow"></i>unusual one-year jump, no event on file</span></label>
             <label><input type="checkbox" id="show-arcs" checked />Arcs
               <span class="hint">Lines from each place to its chart window.</span></label>
+            <button class="menu-item" data-action="arrange" id="menu-arrange"><b></b><span></span></button>
             <button class="menu-item" data-action="reset"><b>Reset the globe</b></button>
             <button class="menu-item" data-action="closeAll"><b>Close all charts</b></button>
           </div>
@@ -80,6 +81,7 @@
       <svg id="globe-svg"></svg>
       <svg id="arcs-svg"></svg>
 
+      <div class="dock-preview" id="dock-preview"></div>
       <div id="popups-layer"></div>
 
       <!-- Phone layout: filled in by src/js/33-36, hidden on larger screens -->
@@ -125,8 +127,9 @@
           <input id="tl-range" type="range" min="1960" max="{{LAST_YEAR}}" step="1" value="{{LAST_YEAR}}" aria-label="Year" />
           <button id="tl-latest" class="tl-btn active" title="Show each country's most recent value">Latest</button>
         </div>
-        <div class="legend-note">
-          Drag to rotate · Scroll or pinch to zoom · Click a place for its chart · <b>Shift+click</b> adds it to the front chart · Drag one chart onto another to compare · &larr;/&rarr; year, Space play · press <b>?</b> for all shortcuts.
+        <div class="legend-note for-touch">Drag to rotate · Pinch to zoom · Tap a place for its chart · Drag one chart onto another to compare, or to an edge of the screen to dock it.</div>
+        <div class="legend-note for-keys">
+          Drag to rotate · Scroll or pinch to zoom · Click a place for its chart · <b>Shift+click</b> adds it to the front chart · Drag one chart onto another to compare, or to an edge of the screen to dock it · &larr;/&rarr; year, Space play · press <b>?</b> for all shortcuts.
         </div>
         <div class="legend-source" id="legend-source"></div>
       </div>
@@ -137,6 +140,7 @@
 
   <!-- The lists of places and indicators drop down here (src/js/32) -->
   <div class="drop" id="drop" role="dialog"></div>
+  <div class="menu layout-menu" id="layout-menu"></div>
 
   <div class="help-overlay" id="help" role="dialog" aria-label="Help and sources">
     <div class="help-win">
@@ -152,7 +156,15 @@
           <tr><td>Swipe</td><td>Move between charts from their title area</td></tr>
           <tr><td>Plot</td><td>Tap or drag a finger across it to read the values</td></tr>
           <tr><td>Hold</td><td>Hold a chart, then drop it on another to merge them, or between two to move it</td></tr>
-          <tr><td>Sideways</td><td>Turn the phone to see one chart on the whole screen</td></tr>
+          <tr class="for-narrow"><td>Sideways</td><td>Turn the phone to see one chart on the whole screen</td></tr>
+          <tr class="for-wide"><td>Sideways</td><td>Turn a tablet for charts in windows that you can move, resize and dock</td></tr>
+        </table>
+        <table class="help-tablet">
+          <tr><td>Globe</td><td>Drag to rotate, pinch to zoom, tap a place for its chart</td></tr>
+          <tr><td>Chart</td><td>Tap or drag a finger across it to read the values</td></tr>
+          <tr><td>Title bar</td><td>Drag it to move a chart: onto another to compare them, to an edge of the screen for half of it, to a corner for a quarter, to the top for all of it</td></tr>
+          <tr><td>Corners</td><td>Drag to resize a chart, or the space between docked ones</td></tr>
+          <tr><td>Upright</td><td>On most tablets, turn it upright for the globe above and the charts below</td></tr>
         </table>
         <table class="help-keys">
           <tr><td><kbd>1</kbd>–<kbd>9</kbd></td><td>Show a starred indicator</td></tr>
@@ -169,8 +181,11 @@
           <tr class="sep"><td>Drag</td><td>Rotate the globe · two fingers or scroll to zoom</td></tr>
           <tr><td>Click</td><td>Open a country's chart window</td></tr>
           <tr><td><kbd>Shift</kbd>+click</td><td>Add the country to the front window (compare)</td></tr>
-          <tr><td>Header drag</td><td>Move a window · drop it on another to merge</td></tr>
-          <tr><td>Corners</td><td>Resize a window · double-click the grip to reset</td></tr>
+          <tr><td><kbd>Shift</kbd> <kbd>&larr;</kbd> <kbd>&rarr;</kbd> <kbd>&uarr;</kbd> <kbd>&darr;</kbd></td><td>Dock the front window to a side, a corner or the full screen</td></tr>
+          <tr><td><kbd>A</kbd></td><td>Arrange all charts beside the globe; again: let them float</td></tr>
+          <tr><td>Header drag</td><td>Move a window · drop it on another to merge · to an edge of the screen for half of it, to a corner for a quarter, to the top for all of it</td></tr>
+          <tr><td>Header double-click</td><td>Full screen and back</td></tr>
+          <tr><td>Sides, corners</td><td>Resize a window, or the space between docked ones · double-click the grip to reset</td></tr>
           <tr><td>&#10515;</td><td>Download a window as PNG or CSV</td></tr>
         </table>
         <h2 class="help-title">Data sources</h2>

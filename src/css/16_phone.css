@@ -3,7 +3,7 @@
    Same colours, fonts and charts as on larger screens, in rounder shapes.
    ===================================================================== */
 .ph-top, .ph-strip, .ph-legend, .ph-hint, .ph-sheet, .ph-panel, .ph-backdrop, .ph-drop-hint,
-.popup-opts, .popup-metric, .help-touch { display: none; }
+.popup-opts, .popup-metric, .help-touch, .help-tablet, .for-touch { display: none; }
 
 .phone {
   --ph-line: rgba(31, 36, 43, 0.16);
@@ -17,7 +17,8 @@
 .phone body { -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; }
 .phone .app-shell { height: 100vh; height: 100dvh; touch-action: pan-x pan-y; }
 .phone .top-bar, .phone .quick-bar, .phone .legend-note, .phone .rz,
-.phone .help-keys { display: none; }
+.phone .help-keys, .phone .help-tablet,
+.phone.wide .for-narrow, .phone:not(.wide) .for-wide { display: none; }
 .phone .help-touch { display: table; }
 .phone button { touch-action: manipulation; }
 .phone * { -webkit-user-select: none; }
@@ -313,7 +314,7 @@
   left: 0 !important;
   top: 0 !important;
   width: calc(100% - 26px) !important;
-  height: 100%;
+  height: 100% !important;
   flex-shrink: 0;
   overflow: hidden;
   scroll-snap-align: center;
@@ -747,3 +748,22 @@
 .phone .sideways .popup-win:not(.compare) .popup-metric i { display: none; }
 .phone .sideways .bx-stats { display: block; right: 84px; line-height: 32px; }
 .phone .sideways .stat-big { font-size: 15px; }
+
+/* ---- Tablets held upright: two charts side by side, and lists that leave the globe in view ---- */
+.phone.wide #popups-layer { scroll-padding: 0 10px; }
+.phone.wide .popup-win { width: calc(50% - 4px) !important; scroll-snap-align: start; }
+.phone.wide .ph-sheet { border-radius: 22px 22px 0 0; }
+.phone.wide .ph-pill { height: 42px; padding: 0 17px; border-radius: 21px; font-size: 13.5px; }
+.phone.wide .ph-icon { width: 42px; padding: 0; }
+.phone.wide #ph-back { width: 38px; padding: 0 0 3px 5px; border-radius: 21px 0 0 21px; }
+.phone.wide.phone .inner #ph-level { padding-left: 6px; border-radius: 0 21px 21px 0; }
+.phone.wide .ph-legend { top: calc(60px + var(--safe-top)); }
+.phone.wide .ph-strip { left: 14px; right: 14px; }
+.phone.wide .ph-panel { right: auto; width: 440px; max-height: min(720px, calc(100% - 80px)); }
+.phone.wide .ph-panel.top { top: calc(58px + var(--safe-top)); }
+.phone.wide .ph-panel.fill { height: min(720px, calc(100% - 80px)); }
+.phone.wide .ph-panel.top.right { right: 10px; width: 300px; }
+.phone.wide .ph-panel.top.search { left: auto; right: 10px; top: calc(8px + var(--safe-top)); }
+.phone.wide .ph-panel.bottom { left: calc(50% - 220px); }
+.phone.wide .ph-backdrop { background: rgba(31, 36, 43, 0.1); }
+.phone.wide .see-through + .ph-panel .li-chips { flex-wrap: wrap; }

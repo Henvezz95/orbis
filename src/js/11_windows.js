@@ -49,26 +49,36 @@ function findSingleWindow(iso3) {
   return null;
 }
 
+// Charts are lower on low screens, so that the ones on the left stay above the legend
+const CHART_H = 182;
+function fitDefaultCharts() {
+  if (phone.on) return;
+  // The rest of a chart window; on low touch screens without the GDP switch (17_touch.css)
+  const chrome = !touchQuery.matches ? 200 : window.innerHeight > 700 ? 262 : 222;
+  const room = stageEl.clientHeight - legendCard.offsetHeight - 48 - chrome;
+  stageEl.style.setProperty("--chart-h", `${Math.max(116, Math.min(CHART_H, room))}px`);
+}
+
 function computePopupPosition(preferredSide) {
-  const stageW = stageEl.clientWidth || window.innerWidth;
-  const stageH = stageEl.clientHeight || (window.innerHeight - 80);
-  const winW = stageW < 720 ? 300 : 348;
+  // In the space left by docked windows, if any
+  const area = freeArea || { x: 0, y: 0, w: stageEl.clientWidth || window.innerWidth, h: stageEl.clientHeight || (window.innerHeight - 80) };
+  const inArea = (x, y) => ({ x: area.x + Math.max(14, x), y: area.y + Math.max(14, y) });
+  const winW = 348;
   const winH = 330;
 
   if (preferredSide === "left") {
-    return { x: 18, y: 20 };
+    return inArea(18, 20);
   }
   if (preferredSide === "right") {
-    return { x: Math.max(18, stageW - winW - 18), y: 20 };
+    return inArea(area.w - winW - 18, 20);
   }
 
   // Alternate left and right columns neatly around the globe
   const idx = cascadeIndex++;
   const isRight = idx % 2 === 1;
   const slot = Math.floor(idx / 2) % 3;
-  const x = isRight
-    ? Math.max(18, stageW - winW - 22 - slot * 16)
-    : 22 + slot * 16;
-  const y = Math.min(stageH - winH - 24, 24 + slot * 46);
-  return { x, y: Math.max(14, y) };
+  return inArea(
+    isRight ? area.w - winW - 22 - slot * 16 : 22 + slot * 16,
+    Math.min(area.h - winH - 24, 24 + slot * 46)
+  );
 }

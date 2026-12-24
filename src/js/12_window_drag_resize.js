@@ -15,7 +15,9 @@ function makeDraggable(state) {
   const winEl = state.el;
   const handleEl = state.headerEl;
   let startX = 0, startY = 0, origLeft = 0, origTop = 0;
+  let moving = false;
   let dropTarget = null;
+  let zone = null; // where it would dock if released now
 
   function setDropTarget(target) {
     if (dropTarget === target) return;
@@ -28,22 +30,39 @@ function makeDraggable(state) {
   function onPointerMove(e) {
     const dx = e.clientX - startX;
     const dy = e.clientY - startY;
+    if (!moving) {
+      if (Math.hypot(dx, dy) < 5) return;
+      moving = true;
+      if (state.dock) {
+        // Back to its own size, with the header still under the pointer
+        const share = (startX - winEl.getBoundingClientRect().left) / winEl.offsetWidth;
+        floatWindow(state);
+        origLeft = startX - stageEl.getBoundingClientRect().left - share * winEl.offsetWidth;
+      }
+    }
     const maxLeft = Math.max(0, stageEl.clientWidth - winEl.offsetWidth);
     const maxTop = Math.max(0, stageEl.clientHeight - 40);
     const nextL = Math.max(0, Math.min(maxLeft, origLeft + dx));
     const nextT = Math.max(0, Math.min(maxTop, origTop + dy));
     winEl.style.left = `${nextL}px`;
     winEl.style.top = `${nextT}px`;
-    setDropTarget(state.kind ? null : windowUnderPointer(e.clientX, e.clientY, state));
+    zone = dockZoneAt(e.clientX, e.clientY, e.pointerType === "touch");
+    showDockPreview(zone);
+    setDropTarget(state.kind || zone ? null : windowUnderPointer(e.clientX, e.clientY, state));
     scheduleArcs();
   }
 
-  function onPointerUp() {
+  function onPointerUp(e) {
     window.removeEventListener("pointermove", onPointerMove);
     window.removeEventListener("pointerup", onPointerUp);
+    window.removeEventListener("pointercancel", onPointerUp);
     const target = dropTarget;
     setDropTarget(null);
-    if (target) mergeWindows(state, target);
+    showDockPreview(null);
+    if (!moving || e.type === "pointercancel") return;
+    if (zone) dockWindow(state, dockOf(DOCKS[zone]));
+    if (zone && zone !== "full") suggestArranging();
+    else if (target) mergeWindows(state, target);
   }
 
   handleEl.addEventListener("pointerdown", (e) => {
@@ -53,14 +72,25 @@ function makeDraggable(state) {
     startY = e.clientY;
     origLeft = parseFloat(winEl.style.left) || 0;
     origTop = parseFloat(winEl.style.top) || 0;
+    moving = false;
+    zone = null;
     window.addEventListener("pointermove", onPointerMove);
     window.addEventListener("pointerup", onPointerUp);
+    window.addEventListener("pointercancel", onPointerUp);
   });
+
+  // Double-click: full screen and back
+  handleEl.addEventListener("dblclick", e => {
+    if (phone.on || e.target.closest("button, input")) return;
+    if (dockName(state.dock) === "full") floatWindow(state);
+    else dockWindow(state, dockOf(DOCKS.full));
+  });
+  winEl.querySelector(".popup-place").addEventListener("click", e => openLayoutMenu(state, e.currentTarget));
 
   winEl.addEventListener("pointerdown", () => bringToFront(winEl));
 }
 
-// Resize from any corner: width changes the window, height changes the chart area
+// Resize from any side or corner: width changes the window, height changes the chart area
 const MIN_WIN_W = 290;
 const MIN_CHART_H = 120;
 
@@ -80,6 +110,12 @@ function scheduleChartRerender(state) {
 function makeResizable(state) {
   const winEl = state.el;
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  ["n", "e", "s", "w", "nw", "ne", "sw", "se"].forEach(dir => {
+    const handle = makeEl("div", `rz rz-${dir}`);
+    handle.dataset.dir = dir;
+    if (dir === "se") handle.title = "Drag to resize · double-click to reset";
+    winEl.append(handle);
+  });
 
   winEl.querySelectorAll(".rz").forEach(handle => {
     handle.addEventListener("pointerdown", (e) => {
@@ -97,9 +133,15 @@ function makeResizable(state) {
         top: parseFloat(winEl.style.top) || 0
       };
       const chrome = winEl.offsetHeight - start.h; // everything except the chart
+      const dragLines = state.dock && dragDockLines(state, dir, e);
+      if (state.dock && !dragLines) return; // a side along the edge of the screen
       winEl.classList.add("resizing");
 
       function onMove(ev) {
+        if (dragLines) {
+          dragLines(ev);
+          return;
+        }
         const dx = ev.clientX - start.x;
         const dy = ev.clientY - start.y;
         const stageW = stageEl.clientWidth;
@@ -141,6 +183,7 @@ function makeResizable(state) {
 
   // Double-click the grip to restore the default size
   winEl.querySelector(".rz-se").addEventListener("dblclick", () => {
+    if (state.dock) return;
     winEl.style.width = state.defaultWidth ? `${state.defaultWidth}px` : "";
     state.chartBox.style.height = state.defaultChartH ? `${state.defaultChartH}px` : "";
     scheduleChartRerender(state);

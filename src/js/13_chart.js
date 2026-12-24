@@ -100,7 +100,7 @@ function renderChart(state, animate) {
   const boxH = (box.clientHeight || 182) / unit;
   const margin = { top: 14, right: 16, bottom: 24, left: 42 };
   const innerW = Math.max(120, boxW - margin.left - margin.right);
-  const innerH = Math.max(80, boxH - margin.top - margin.bottom);
+  const innerH = Math.max(46, boxH - margin.top - margin.bottom);
 
   const [xMin, xMax] = yearRange.get(m.dataKey);
   const xScale = d3.scaleLinear().domain([xMin, xMax]).range([0, innerW]);

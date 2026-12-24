@@ -39,6 +39,7 @@ let arrival = null; // set on changing the list of places: what was shown first,
 // "on" follows the screen size; the rest describes the sheet.
 const phone = {
   on: false,
+  wide: false,       // room for two charts side by side (tablets)
   sheet: "none",     // "none" (no charts), "open" or "peek" (charts put away)
   visible: 0,        // height of the sheet on screen, in px
   moving: false,     // being dragged or animated
