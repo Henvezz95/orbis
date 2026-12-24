@@ -693,3 +693,17 @@ def test_cards_out_of_view_catch_up(open_app):
     page.wait_for_selector(".popup-win.far", state="attached")
     set_year(page, 1995)
     page.wait_for_function("[...document.querySelectorAll('.stat-sub')].every(el => el.textContent.endsWith('1995'))")
+
+
+def test_playback_keeps_the_globe_sharp(open_app):
+    page = open_app("#m=gdp&w=ITA", **PHONE, device_scale_factor=3)
+    sheet_height(page)
+    wait_for_globe(page)
+    page.click("#tl-play")
+    colours = set()
+    for _ in range(25):
+        page.wait_for_timeout(250)
+        assert not page.locator("#globe-moving").is_visible()
+        assert page.locator("#globe").evaluate("canvas => canvas.width / canvas.clientWidth") == 3
+        colours.add(page.locator("#globe").evaluate("canvas => canvas.toDataURL().length"))
+    assert len(colours) > 10  # and every year has its colours

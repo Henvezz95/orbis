@@ -164,21 +164,25 @@ function drawOcean({ cx, cy, k }) {
   globeCtx.fill();
 }
 
-// A change is first drawn in motion quality; the sharp picture follows once nothing has
-// changed for a moment. In motion, screens with very many pixels get fewer of them, and
-// slow devices fewer still.
-const REST_AFTER = 130; // ms
-let motionResolution = 2;
+// While the globe turns, the graphics chip draws it at the same resolution as at rest. The
+// final picture, with its dashed lines, follows once nothing has changed for a moment.
+const REST_AFTER = 130;            // ms
+const MOST_PIXELS = 6e6;           // in motion; more than any phone or tablet needs
+const SLOW_FRAME = 30;             // ms
+const TRY_AGAIN_AFTER = 60 * 1000; // ms
+let quality = 1;     // share of the full resolution in motion, lower on slow devices
+let slowFrames = 0;  // in a row
+let loweredAt = 0;
+let frameTime = 16;  // ms, usual time between two frames while the globe moves
 let lastDrawn = 0;
-let pace = 0; // usual time between two pictures, in ms
-let slowPictures = 0; // in a row
 let restTimer = null;
 let isGlShown = false; // the graphics chip has the globe; this canvas is empty
 
 function paintGlobe(isMoving) {
   const view = currentView();
   const screen = window.devicePixelRatio || 1;
-  const resolution = Math.min(screen, isMoving ? motionResolution : 3);
+  const resolution = isMoving ? motionResolution() : Math.min(screen, 3);
+  lastDrawn = performance.now();
   const onGl = isMoving && !!globeGl && !!currentMap() && globeGl.draw(currentMap(), view, resolution);
   if (onGl !== isGlShown) {
     isGlShown = onGl;
@@ -221,17 +225,37 @@ function paintGlobe(isMoving) {
   globeCtx.stroke();
 }
 
+function motionResolution() {
+  const { clientWidth: w, clientHeight: h } = globeCanvas;
+  const full = Math.min(window.devicePixelRatio || 1, 3, Math.sqrt(MOST_PIXELS / Math.max(1, w * h)));
+  return Math.max(Math.min(1, full), full * quality);
+}
+
+// How long the screen takes to show the next frame after one with a moving globe. The time
+// between two pictures would not do: a finger can pause, and years follow each other slowly.
+let watchedFrame = null;
+function watchPace() {
+  const start = document.timeline.currentTime;
+  if (start === null || start === watchedFrame) return;
+  watchedFrame = start;
+  requestAnimationFrame(now => {
+    const time = now - start;
+    if (time <= 0 || phone.moving) return; // charts are redrawn while the sheet moves
+    frameTime = 0.8 * frameTime + 0.2 * Math.min(300, time);
+    slowFrames = time > SLOW_FRAME ? slowFrames + 1 : 0;
+    if (slowFrames < 12) return;
+    quality = Math.max(0.35, quality * 0.7);
+    slowFrames = 0;
+    loweredAt = now;
+  });
+}
+
 function paintInMotion() {
-  const now = performance.now();
-  const interval = now - lastDrawn;
-  lastDrawn = now;
-  if (interval < 400) pace = 0.85 * pace + 0.15 * interval;
-  slowPictures = pace > 32 ? slowPictures + 1 : 0;
-  if (slowPictures > 12) motionResolution = 1;
+  if (quality < 1 && performance.now() - loweredAt > TRY_AGAIN_AFTER) quality = 1; // perhaps something else was slow
   paintGlobe(true);
+  watchPace();
   clearTimeout(restTimer);
-  // On a slow device the next picture of the same movement comes later
-  restTimer = setTimeout(() => paintGlobe(false), playTimer ? 900 : Math.max(REST_AFTER, Math.min(600, 3 * pace)));
+  restTimer = setTimeout(() => paintGlobe(false), Math.max(REST_AFTER, Math.min(600, 3 * frameTime)));
 }
 
 function redrawGlobe() {
@@ -250,14 +274,16 @@ function scheduleRedraw() {
   });
 }
 
-// Other colours, same position
+// Other colours, same position: sharp at once, as in every year of the playback, unless the
+// colours change quickly (the year slider) or the globe is moving
 let repaintQueued = false;
 function scheduleRepaint() {
   if (repaintQueued) return;
   repaintQueued = true;
   requestAnimationFrame(() => {
     repaintQueued = false;
-    paintInMotion();
+    if (performance.now() - lastDrawn < 100) paintInMotion();
+    else paintGlobe(false);
   });
 }
 

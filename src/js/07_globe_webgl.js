@@ -303,7 +303,7 @@ function createGlobeGl(earcut) {
       prepareMesh(map, earcut).then(mesh => {
         uploaded.set(map, upload(mesh));
         // The first picture takes the longest: draw it now, unseen
-        if (map === currentMap() && !isGlShown) this.draw(map, currentView(), Math.min(window.devicePixelRatio || 1, motionResolution));
+        if (map === currentMap() && !isGlShown) this.draw(map, currentView(), motionResolution());
       });
     }
   };
