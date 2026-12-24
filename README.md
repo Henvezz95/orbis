@@ -4,7 +4,8 @@ An interactive 3D globe of world indicators since 1960. **[Open the app](https:/
 
 ![orbis.exe](site/og-image.png)
 
-- GDP, GDP per capita, fertility, child mortality, life expectancy, HDI and median age, plus about 1,500 World Bank indicators and a checked selection of Our World in Data charts (CO₂, energy, democracy, happiness and more)
+- GDP, GDP per capita, fertility, child mortality, life expectancy, HDI and median age, plus about 1,500 World Bank indicators and a checked selection of Our World in Data charts (temperature, CO₂, energy, democracy, happiness and more)
+- Public finances from the IMF: debt, deficit, spending, revenue and interest, with recorded years only
 - About 740 states, provinces and regions of 56 countries with 17 OECD indicators, and 300 smaller European regions with 12 from Eurostat, each comparable with its country
 - Two lists organise everything: the places (the world, the world's regions, Europe's regions, one country's regions) and the indicators, grouped by theme. Star the indicators you use; one search finds places and indicators together
 - The indicator and the year stay the same when you change place, for example from the United States to its 51 states
@@ -28,7 +29,7 @@ python scripts/build.py --serve   # http://localhost:8000, rebuilds on change
 
 The result is `dist/index.html`, a single page with the code and data inside, plus files that are
 downloaded only when needed: one for each list of regions (`regions.json`, `world-regions.json`) and
-one for each further indicator (`world-regions/`). It loads d3, earcut and the country shapes from a CDN. Every push to `main` is tested and deployed to GitHub Pages.
+one for each further indicator (`world-regions/`, `imf/`). It loads d3, earcut and the country shapes from a CDN. Every push to `main` is tested and deployed to GitHub Pages.
 
 | Path | Contents |
 | --- | --- |
@@ -41,6 +42,7 @@ one for each further indicator (`world-regions/`). It loads d3, earcut and the c
 | `data/world_region_shapes.json` | Which map shapes make up each OECD region (edit by hand) |
 | `data/regions.json`, `data/region_map.json` | European regions: data and boundaries (generated) |
 | `data/world_regions.json`, `data/world_region_map.json` | The world's regions: data and boundaries (generated) |
+| `data/imf.json` | Public finances, and inflation where the World Bank has none (generated) |
 | `data/indicators.json`, `data/owid_catalogue.json` | Data snapshot and chart details (generated) |
 | `scripts/` | Build, download and data preparation |
 
@@ -53,7 +55,7 @@ The globe is a canvas (`src/js/07_globe_canvas.js`). While it moves, the graphic
 WebGL (`07_globe_webgl.js`); without WebGL, the canvas does both. On phones, charts more than a screen
 away are redrawn later (`16_window_refresh.js`): redraw charts through `whenNear()`.
 
-GitHub Pages allows about 100 GB of downloads a month, so weight matters. The page is about 0.43 MB
+GitHub Pages allows about 100 GB of downloads a month, so weight matters. The page is about 0.45 MB
 compressed; larger data belongs in a file of its own, downloaded when someone opens it.
 
 ### Tests
@@ -77,6 +79,10 @@ python scripts/prepare_regions.py # downloads regional data, rewrites data/regio
 python scripts/prepare_world_regions.py # the same from the OECD, rewrites data/world_regions.json
 ```
 
+The IMF's figures are not part of the monthly refresh: its World Economic Outlook appears in April and
+October, and the IMF asks for permission before regular automatic downloads. After a new edition, run
+`python scripts/prepare_imf.py`. It drops every year after the last one the IMF marks as recorded.
+
 `scripts/prepare_region_map.py` is only needed when Eurostat publishes a new NUTS version
 (region boundaries change about every three years), and `scripts/prepare_world_region_map.py` when the
 OECD changes its regions; the second needs shapely and Node.js. Errors found in the OECD tables are
@@ -88,6 +94,7 @@ listed, with the reason, in `scripts/prepare_world_regions.py`.
 | --- | --- | --- |
 | [World Bank](https://databank.worldbank.org/source/world-development-indicators) | World Development Indicators | [CC BY 4.0](https://data.worldbank.org/summary-terms-of-use) |
 | [Our World in Data](https://ourworldindata.org) | Selected charts, and the UN IGME, Gapminder, UN and UNDP figures | CC BY 4.0; original sources are named in the app |
+| [IMF](https://data.imf.org/en/datasets/IMF.RES:WEO) | *World Economic Outlook* and *Public Finances in Modern History* | [Free with attribution](https://www.imf.org/en/about/copyright-and-terms); commercial use needs permission |
 | [UNDP](https://hdr.undp.org) | Human Development Index | [CC BY 3.0 IGO](https://hdr.undp.org/copyright-and-terms-use) |
 | [United Nations](https://population.un.org/wpp/) | World Population Prospects | CC BY 3.0 IGO |
 | [Eurostat](https://ec.europa.eu/eurostat) | European regions | [CC BY 4.0](https://ec.europa.eu/eurostat/help/copyright-notice) |

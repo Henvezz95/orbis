@@ -2,6 +2,7 @@
 embedded snapshot; d3 and the map geometry still come from the CDN."""
 import functools
 import http.server
+import json
 import os
 import sys
 import threading
@@ -15,6 +16,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 from build import build  # noqa: E402
 
 WINDOWS = ".popup-win:not(.tool-win)"
+OWID_CHARTS = json.loads((ROOT / "data" / "owid_catalogue.json").read_text(encoding="utf-8"))
 
 
 class QuietHandler(http.server.SimpleHTTPRequestHandler):
@@ -24,7 +26,8 @@ class QuietHandler(http.server.SimpleHTTPRequestHandler):
 
 def fake_owid(route):
     """A tiny chart: blank and future values must be ignored, zeros kept."""
-    column = "emissions_total_per_capita"
+    slug = route.request.url.split("/grapher/")[1].split(".csv")[0]
+    column = next(chart["column"] for chart in OWID_CHARTS if chart["slug"] == slug)
     rows = [f"entity,code,year,{column}"]
     for i, code in enumerate(["ITA", "KOR", "FRA", "DEU", "ESP", "USA", "CHN", "OWID_KOS", "OWID_WRL"], start=1):
         rows += [f"x,{code},1990,{i}", f"x,{code},2000,", f"x,{code},2010,0", f"x,{code},2020,{i * 2}", f"x,{code},2099,999"]
@@ -722,3 +725,42 @@ def test_places_leave_a_comparison(open_app, options):
     page.click("[aria-label='Remove Germany']")
     page.click("[aria-label='Remove Italy']")
     assert page.inner_text(".popup-name") == "France" and page.locator(".series-line").count() == 1
+
+
+def test_public_finances(open_app):
+    page = open_app("#m=imf:debt&w=ITA,JPN")
+    page.wait_for_selector("#btn-indicator:has-text('Public debt')")
+    assert page.locator(".series-line").count() == 2
+    assert page.inner_text(".source-names").strip() == "Source: IMF"
+    assert "recorded years only" in page.get_attribute(".source-names", "title")
+    assert page.inner_text("#status-text").startswith("Snapshot")
+
+
+@pytest.mark.parametrize("link, name", [
+    ("#m=AG.LND.PRCP.MM&w=ITA", "Rain and snow"),  # the World Bank repeats one average
+    ("#m=custom&c=AG.LND.PRCP.MM&w=ITA", "Rain and snow"),
+])
+def test_replaced_indicators_open_the_new_one(open_app, link, name):
+    page = open_app(link)
+    page.wait_for_selector(f"#btn-indicator:has-text('{name}')")
+
+
+def test_replaced_indicators_are_not_listed(open_app):
+    page = open_app()
+    page.click("#btn-indicator")
+    page.fill(".li-search", "government debt")
+    names = page.locator(".wh-list .li-row").all_inner_texts()
+    assert any(name.startswith("Public debt") for name in names)
+    assert not any("Central government debt, total\n% of GDP" in name for name in names)
+
+
+def test_inflation_gaps_come_from_the_imf(open_app):
+    """The World Bank's own values stay; the IMF adds the countries and years without one."""
+    rows = [{"countryiso3code": code, "date": str(year), "value": 5.0, "countryname": ""}
+            for code in ("ITA", "FRA", "DEU", "ESP", "KOR", "USA") for year in range(2015, 2025)]
+    answer = lambda route: route.fulfill(json=[{}, rows], headers={"Access-Control-Allow-Origin": "*"})
+    page = open_app("#m=FP.CPI.TOTL.ZG&w=ITA;TWN", before=lambda p: p.route("**/api.worldbank.org/**FP.CPI**", answer))
+    page.wait_for_selector("#btn-indicator:has-text('Inflation')")
+    page.wait_for_selector(f"{WINDOWS}:has-text('Taiwan') .series-line")
+    assert page.locator(".source-names").first.inner_text() == "Sources: World Bank, IMF"
+    assert "5.00%" in page.locator(WINDOWS, has_text="Italy").first.inner_text()

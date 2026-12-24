@@ -27,7 +27,7 @@ def clean_citation(text: str) -> str:
 
 def fetch(url: str, is_valid=lambda body: True, attempts: int = 5) -> bytes:
     """Download with retries; 403 and 404 are final."""
-    request = urllib.request.Request(url, headers={"User-Agent": "orbis-atlas/1.0"})
+    request = urllib.request.Request(url, headers={"User-Agent": "orbis-atlas/1.0 (+https://github.com/Henvezz95/orbis)"})
     problem = ""
     for attempt in range(1, attempts + 1):
         try:

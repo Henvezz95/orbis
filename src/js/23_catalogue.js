@@ -4,7 +4,8 @@
 //    from a small file beside it (31_regions.js).
 //    World Bank: every World Development Indicator (name and code only).
 //    Our World in Data: charts checked by scripts/prepare_owid.py.
-//    World Bank and Our World in Data values are downloaded when an indicator is chosen.
+//    IMF: public finances, prepared by scripts/prepare_imf.py; one small file each beside the app.
+//    All values are downloaded when an indicator is chosen.
 //    load() returns { points: Map(iso3 -> [{ year, value }]), label, unit, format, credit, source }.
 //    Missing values are left out, never turned into zeros.
 // =========================================================================
@@ -77,6 +78,34 @@ const WB_FAMILIES = [
   [/./, "economy", "Other"]
 ];
 
+// ---- Public finances, from the IMF ----
+const IMF_GROUP = "Government budget";
+const IMF_INDICATORS = [
+  { id: "debt", name: "Public debt", short: "DEBT", unit: "% of GDP", popular: true, words: "national sovereign government gross debt" },
+  { id: "balance", name: "Budget deficit or surplus", short: "DEFICIT", unit: "% of GDP, below 0 = deficit", popular: true, words: "public deficit budget balance net lending borrowing" },
+  { id: "spending", name: "Government spending", short: "SPENDING", unit: "% of GDP", words: "public expenditure expense" },
+  { id: "revenue", name: "Government revenue", short: "REVENUE", unit: "% of GDP", words: "public income taxes" },
+  { id: "interest", name: "Interest on public debt", short: "INTEREST", unit: "% of GDP", words: "government interest payments cost of debt" }
+];
+const IMF_PAGES = {
+  weo: { name: "IMF", url: "https://data.imf.org/en/datasets/IMF.RES:WEO" },
+  history: { name: "IMF", url: "https://www.imf.org/external/datamapper/datasets/FPP" }
+};
+
+// World Bank indicators that now have a better version in the list; old links still open them:
+// central government only, few countries (none for Italy, France, Japan or China after 1992)
+const REPLACED_BY_IMF = new Set(["GC.DOD.TOTL.GD.ZS", "GC.NLD.TOTL.GD.ZS", "GC.XPN.TOTL.GD.ZS", "GC.REV.XGRT.GD.ZS"]);
+// Not real yearly values (the same average every year): old links open the new version
+const REPLACED_KEYS = { "AG.LND.PRCP.MM": "owid:average-precipitation-per-year" };
+const currentKey = key => REPLACED_KEYS[key] || key;
+
+// World Bank indicators whose missing countries and years come from the IMF: code -> file
+const FILLED_BY_IMF = { "FP.CPI.TOTL.ZG": "inflation" };
+
+// Red above zero and blue below, up to this value on both sides (chosen by hand: extreme
+// values, such as hyperinflation, would leave the other countries almost white)
+const WARM_COLOR_LIMITS = { "FP.CPI.TOTL.ZG": 15, "owid:annual-temperature-anomalies": 2 };
+
 const WB_POPULAR = new Set([
   "SP.POP.TOTL", "SP.POP.GROW", "SP.URB.TOTL.IN.ZS", "SP.POP.65UP.TO.ZS", "SM.POP.NETM",
   "SP.DYN.CBRT.IN", "SP.DYN.IMRT.IN", "SH.STA.MMRT", "SP.ADO.TFRT", "SP.DYN.LE00.FE.IN",
@@ -146,15 +175,50 @@ async function loadWorldBank(entry) {
     if (typeof row.value === "number") addPoint(points, row.countryiso3code, +row.date, row.value);
   });
   const { label, unit } = splitNameUnit(meta.name || entry.fullName);
+  const gaps = FILLED_BY_IMF[entry.code];
   const org = (meta.sourceOrganization || "")
     .replace(/\s*,?\s*uri:\s*\S+/gi, "").replace(/\s+/g, " ").replace(/[,;\s]+$/, "").trim();
-  return {
+  const result = {
     points,
     label,
     unit,
     format: /%/.test(unit) ? "percent" : /US\$/.test(unit) ? "dollar" : "number",
     credit: `World Bank WDI ${entry.code}${org ? ` — ${shortenWords(org, 150)}` : ""}`,
     source: { name: "World Bank", url: `https://data.worldbank.org/indicator/${entry.code}` }
+  };
+  return gaps ? fillGaps(result, gaps) : result;
+}
+
+// Adds the countries and years that the World Bank does not have; without the file, its own values stay
+async function fillGaps(result, fileName) {
+  let file;
+  try {
+    file = await fetchBesidePage(`imf/${fileName}.json`);
+  } catch (_) {
+    return result;
+  }
+  const { points, credit, source } = result;
+  Object.entries(file.series).forEach(([iso3, [first, ...values]]) => {
+    const known = new Set((points.get(iso3) || []).map(p => p.year));
+    values.forEach((value, i) => {
+      if (value !== null && !known.has(first + i)) addPoint(points, iso3, first + i, value);
+    });
+  });
+  return { ...result, credit: `${credit}; missing countries and years: ${file.source}`, source: { ...source, also: IMF_PAGES.weo } };
+}
+
+async function loadImf(entry) {
+  const { id, unit, name, short } = entry.imf;
+  const file = await fetchBesidePage(`imf/${id}.json`);
+  const points = new Map();
+  Object.entries(file.series).forEach(([iso3, [first, ...values]]) => {
+    values.forEach((value, i) => {
+      if (value !== null) addPoint(points, iso3, first + i, value);
+    });
+  });
+  return {
+    points, label: name, short, unit, format: "percent", credit: file.source, built: file.built,
+    source: id === "interest" ? IMF_PAGES.history : IMF_PAGES.weo
   };
 }
 
@@ -175,7 +239,7 @@ function parseOwidCsv(text, column) {
 }
 
 async function loadOwid(entry) {
-  const { slug, column, unit, format, source } = entry.owid;
+  const { slug, column, unit, format, source, publisher } = entry.owid;
   const text = await download(
     `https://ourworldindata.org/grapher/${slug}.csv?v=1&csvType=full&useColumnShortNames=true`, "Our World in Data");
   return {
@@ -184,7 +248,7 @@ async function loadOwid(entry) {
     unit,
     format,
     credit: `${shortenWords(source, 150)}, via Our World in Data (CC BY)`,
-    source: { name: `${shorten(source.split(/ \(|;/)[0], 40)}, ${VIA_OWID}`, url: `${OWID_PAGE}${slug}` }
+    source: { name: `${publisher || shorten(source.split(/ \(|;/)[0], 40)}, ${VIA_OWID}`, url: `${OWID_PAGE}${slug}` }
   };
 }
 
@@ -192,6 +256,7 @@ async function loadOwid(entry) {
 const PROVIDERS = {
   regionFile: { name: "orbis.exe", open: entry => openRegionIndicator(entry) },
   owid: { name: "Our World in Data", load: loadOwid },
+  imf: { name: "the IMF", load: loadImf },
   wb: { name: "World Bank", load: loadWorldBank }
 };
 
@@ -200,7 +265,7 @@ const PROVIDERS = {
 //   level     which places have it: "countries" or one of REGION_LISTS (06)
 //   theme, group, popular, builtIn: where it is listed
 //   provider  downloads the values of a catalogue indicator
-//   hidden    same figures as a built-in indicator (still opened by old links)
+//   hidden    same figures as a built-in indicator, or a better version is listed (still opened by old links)
 const INDICATORS = [];
 const INDICATOR_BY_KEY = new Map();
 function addIndicator(entry, words = "") {
@@ -231,15 +296,25 @@ BUNDLE.owid.forEach(chart => addIndicator({
   theme: OWID_THEMES[chart.topic], group: owidGroup(chart), popular: !!chart.popular,
   name: chart.name,
   note: `${chart.unit} · ${chart.countries} countries, ${chart.years.join("–")} · Our World in Data`
-}, chart.topic));
+}, `${chart.topic} ${chart.words || ""}`));
 
-BUNDLE.wdi.list.forEach(([code, name, topics]) => {
+IMF_INDICATORS.forEach(d => {
+  const [countries, first, last] = BUNDLE.imf[d.id];
+  addIndicator({
+    key: `imf:${d.id}`, code: `imf:${d.id}`, level: "countries", provider: "imf", imf: d,
+    theme: "economy", group: IMF_GROUP, popular: !!d.popular,
+    name: d.name,
+    note: `${d.unit} · ${countries} countries, ${first}–${last} · IMF`
+  }, `${d.words} ${IMF_GROUP} International Monetary Fund`);
+});
+
+BUNDLE.wdi.list.filter(([code]) => !REPLACED_KEYS[code]).forEach(([code, name, topics]) => {
   const [, theme, group] = WB_FAMILIES.find(([pattern]) => pattern.test(code));
   const { label, unit } = splitNameUnit(name);
   addIndicator({
     key: code, code, level: "countries", provider: "wb",
-    theme, group, popular: WB_POPULAR.has(code), hidden: builtInCodes.has(code),
+    theme, group, popular: WB_POPULAR.has(code), hidden: builtInCodes.has(code) || REPLACED_BY_IMF.has(code),
     name: label, fullName: name,
-    note: `${unit ? `${unit} · ` : ""}World Bank`
+    note: `${unit ? `${unit} · ` : ""}World Bank${FILLED_BY_IMF[code] ? " and IMF" : ""}`
   }, `${name} ${code} ${group} ${topics.map(i => BUNDLE.wdi.topics[i]).join(" ")}`);
 });

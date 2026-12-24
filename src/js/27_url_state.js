@@ -65,7 +65,7 @@ function writeViewHash() {
 
 // Links made before December 2026 had a single "custom" indicator, with its code in "c"
 function modernKeys(v) {
-  const modern = key => (key === "custom" ? v.c || "population" : key);
+  const modern = key => currentKey(key === "custom" ? v.c || "population" : key);
   const out = { ...v, m: modern(v.m) };
   if (v.b) {
     const [yKey, xKey, ...options] = v.b.split(",");

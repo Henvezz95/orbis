@@ -11,7 +11,7 @@ const BUILT_IN_SOURCES = {
   medage: { name: `UN, ${VIA_OWID}`, url: `${OWID_PAGE}median-age` }
 };
 
-// { name: short credit, detail: full citation, url: the publisher's own page }
+// { name: short credit, detail: full citation, url: the publisher's own page, also: a second publisher }
 function sourceOf(m) {
   let detail = m.sourceText || BUNDLE.meta.sources[m.dataKey] || "";
   if (m.source) return { ...m.source, detail };
@@ -31,7 +31,7 @@ function sourceOf(m) {
 // "Source: World Bank", each name linked to its page; the full citation shows on hover,
 // or in place of the name when there is room for it
 function showSources(element, metrics, inFull = false) {
-  const byName = new Map(metrics.map(sourceOf).map(s => [s.name, s]));
+  const byName = new Map(metrics.map(sourceOf).flatMap(s => (s.also && !inFull ? [s, s.also] : [s])).map(s => [s.name, s]));
   element.textContent = byName.size > 1 ? "Sources: " : "Source: ";
   element.title = Array.from(new Set(metrics.map(m => sourceOf(m).detail))).join("\n");
   Array.from(byName.values()).forEach((s, i) => {

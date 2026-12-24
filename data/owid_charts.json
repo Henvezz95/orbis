@@ -1,4 +1,6 @@
 [
+  {"slug": "annual-temperature-anomalies", "topic": "Emissions & climate", "name": "Temperature change", "unit": "°C above or below the 1991–2020 average", "format": "temperature", "publisher": "Copernicus", "words": "climate global warming heat", "popular": true},
+  {"slug": "average-precipitation-per-year", "topic": "Emissions & climate", "name": "Rain and snow", "unit": "mm per year", "publisher": "Copernicus", "words": "climate rainfall precipitation drought", "popular": true},
   {"slug": "co-emissions-per-capita", "topic": "Emissions & climate", "popular": true},
   {"slug": "annual-co2-emissions-per-country", "topic": "Emissions & climate"},
   {"slug": "consumption-co2-per-capita", "topic": "Emissions & climate"},

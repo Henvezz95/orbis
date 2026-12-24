@@ -49,8 +49,10 @@ function searchIndicators(query, levelId = level.id) {
   if (!words.length) return [];
   const rank = d => {
     const name = plain(d.name);
-    const position = name.startsWith(q) ? 0 : words.every(w => name.includes(w)) ? 1 : 2;
-    return position * 4 + (d.builtIn ? 0 : d.popular ? 1 : d.provider === "owid" ? 2 : 3);
+    const inName = words.every(w => name.includes(w));
+    // "debt" finds "Public debt" before the many that merely start with the word
+    const position = name.startsWith(q) || (inName && d.popular) ? 0 : inName ? 1 : 2;
+    return position * 4 + (d.builtIn ? 0 : d.popular ? 1 : d.provider === "wb" ? 3 : 2);
   };
   return INDICATORS
     .filter(d => d.level === levelId && !d.hidden && words.every(w => d.search.includes(w)))

@@ -16,8 +16,10 @@ function axisNumber(v) {
   return Math.abs(v) >= 1e4 ? fmtCompactAxis(v) : fmtTrim(+v.toPrecision(3));
 }
 
-// format: "percent", "dollar" or "number"
-function inferDisplay(format, values) {
+const signedDegrees = digits => v => `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v).toFixed(digits)} °C`;
+
+// format: "percent", "dollar", "temperature" (a change in °C) or "number"
+function inferDisplay(format, values, warmLimit) {
   const isPct = format === "percent";
   const isUsd = format === "dollar";
   const sorted = values.slice().sort(d3.ascending);
@@ -27,7 +29,10 @@ function inferDisplay(format, values) {
 
   let color;
   let legendTicks;
-  if (lo < 0 && hi > 0) {
+  if (warmLimit) {
+    color = { type: "diverging", domain: [-warmLimit, 0, warmLimit], interpolator: t => d3.interpolateRdBu(1 - t), t0: 0 };
+    legendTicks = d3.scaleLinear().domain([-warmLimit, warmLimit]).ticks(4);
+  } else if (lo < 0 && hi > 0) {
     const m = Math.max(-lo, hi);
     color = { type: "diverging", domain: [-m, 0, m], interpolator: d3.interpolateRdBu, t0: 0 };
     legendTicks = d3.scaleLinear().domain([-m, m]).ticks(4);
@@ -42,8 +47,9 @@ function inferDisplay(format, values) {
     legendTicks = d3.scaleLinear().domain(d).ticks(4);
   }
 
-  const fmt = isUsd ? (v => fmtCompact(v, "$")) : isPct ? (v => `${plainNumber(v)}%`) : plainNumber;
-  const fmtAxis = isUsd ? (v => fmtCompactAxis(v, "$")) : isPct ? (v => `${axisNumber(v)}%`) : axisNumber;
+  const isTemperature = format === "temperature";
+  const fmt = isTemperature ? signedDegrees(2) : isUsd ? (v => fmtCompact(v, "$")) : isPct ? (v => `${plainNumber(v)}%`) : plainNumber;
+  const fmtAxis = isTemperature ? (v => `${axisNumber(v)}°`) : isUsd ? (v => fmtCompactAxis(v, "$")) : isPct ? (v => `${axisNumber(v)}%`) : axisNumber;
   const maxAbs = d3.max(values, v => Math.abs(v));
   return {
     color,
@@ -62,7 +68,7 @@ function inferDisplay(format, values) {
 async function downloadIndicator(entry) {
   const provider = PROVIDERS[entry.provider];
   if (provider.open) return provider.open(entry);
-  const { points, label, unit, format, credit, source } = await provider.load(entry);
+  const { points, label, short, unit, format, credit, source, built } = await provider.load(entry);
 
   const map = new Map();
   points.forEach((pts, iso3) => {
@@ -72,14 +78,14 @@ async function downloadIndicator(entry) {
   const latestValues = Array.from(map.entries()).filter(([k]) => k !== WORLD).map(([, e]) => e.latest.value);
   if (latestValues.length < 5) throw new Error(`only ${countText(latestValues.length, "country has", "countries have")} data for it`);
 
-  const display = inferDisplay(format, latestValues);
+  const display = inferDisplay(format, latestValues, WARM_COLOR_LIMITS[entry.key]);
   // The full history may go below zero even if the latest values do not
   display.allowNegative = Array.from(map.values()).some(e => e.min.value < 0);
   const dataKey = `catalogue:${entry.key}`;
   store.set(dataKey, map);
   recomputeYearRange(dataKey);
   colorScales.set(dataKey, makeColorScale(display.color));
-  liveState.set(dataKey, "live");
+  liveState.set(dataKey, built ? "snapshot" : "live");
 
   const metric = {
     key: entry.key,
@@ -90,7 +96,7 @@ async function downloadIndicator(entry) {
     tab: label,
     label,
     short: label.toUpperCase(),
-    cmpShort: label.split(/[\s,]/)[0].toUpperCase(),
+    cmpShort: short || label.split(/[\s,]/)[0].toUpperCase(),
     unit: unit || "value",
     unitShort: unit ? shorten(unit, 26) : "value",
     ...display,
@@ -101,6 +107,7 @@ async function downloadIndicator(entry) {
     worldLabel: "World",
     sourceText: credit,
     source,
+    built,
     liveLabel: `Live ${provider.name}`
   };
   METRIC_BY_KEY.set(entry.key, metric);
@@ -170,7 +177,7 @@ function readStarred() {
 const originalStars = levelId => INDICATORS.filter(d => d.builtIn && d.level === levelId).map(d => d.key);
 function starredKeys(levelId = level.id) {
   const own = starred[levelId];
-  return Array.isArray(own) ? own.filter(key => INDICATOR_BY_KEY.has(key)) : originalStars(levelId);
+  return Array.isArray(own) ? own.map(currentKey).filter(key => INDICATOR_BY_KEY.has(key)) : originalStars(levelId);
 }
 const starredEntries = () => starredKeys().map(key => INDICATOR_BY_KEY.get(key));
 const isStarred = key => starredKeys(INDICATOR_BY_KEY.get(key).level).includes(key);

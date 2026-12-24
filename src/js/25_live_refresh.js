@@ -12,7 +12,7 @@ function updateStatus() {
   statusLed.classList.toggle("pending", st === "pending");
   if (st === "live") statusText.textContent = m.liveLabel || "Live World Bank API";
   else if (st === "pending") statusText.textContent = "Syncing World Bank…";
-  else statusText.textContent = `Snapshot ${level.built || BUNDLE.meta.built}`;
+  else statusText.textContent = `Snapshot ${m.built || level.built || BUNDLE.meta.built}`;
   statusEl.title = `${m.label}: ${sourceOf(m).detail}` +
     (st === "live" ? "" : m.wbCode ? "\nEmbedded snapshot loads instantly; the World Bank API is queried in the background." : "\nEmbedded snapshot (no live API for this indicator).");
 }

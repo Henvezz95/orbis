@@ -10,6 +10,7 @@ DATA = Path(__file__).resolve().parent.parent / "data"
 sys.path.insert(0, str(DATA.parent / "scripts"))
 from check_refresh import find_problems  # noqa: E402
 from prepare_regions import prepare, read_table  # noqa: E402
+from prepare_imf import join, last_recorded_year, missing_years, read_coverage, read_weo  # noqa: E402
 from prepare_owid import Unusable, read_columns  # noqa: E402
 from prepare_world_regions import conversion_factors  # noqa: E402
 from build import WORLD_REGIONS_INCLUDED, region_lists  # noqa: E402
@@ -43,7 +44,7 @@ def test_owid_catalogue_matches_chart_list():
     assert {e["slug"] for e in entries} <= listed
     assert len(entries) >= 0.9 * len(listed)
     for entry in entries:
-        assert entry["unit"] and entry["source"] and entry["format"] in {"percent", "dollar", "number"}, entry
+        assert entry["unit"] and entry["source"] and entry["format"] in {"percent", "dollar", "number", "temperature"}, entry
         assert 1960 <= entry["years"][0] <= entry["years"][1] < date.today().year, entry
 
 
@@ -150,3 +151,61 @@ def test_refresh_guard():
     partial = json.loads(json.dumps(old))
     partial["metrics"]["u5mr"] = dict(list(partial["metrics"]["u5mr"].items())[:100])
     assert any("disappeared" in p for p in find_problems(old, partial))
+
+
+def test_imf_series_are_well_formed():
+    data, names = load("imf.json"), load("indicators.json")["names"]
+    built = date.fromisoformat(data["meta"]["built"])
+    for key, series in data["metrics"].items():
+        assert data["meta"]["sources"][key].startswith("International Monetary Fund, "), key
+        assert len(series) > (60 if key == "inflation" else 150), key
+        assert set(series) <= set(names) - {"WLD"}, key
+        for iso3, (first, *values) in series.items():
+            assert 1960 <= first and first + len(values) - 1 < built.year, (key, iso3)
+            assert values[0] is not None and values[-1] is not None, (key, iso3)
+
+
+def test_imf_estimates_are_left_out():
+    assert [last_recorded_year(text) for text in ("2025", "FY2024/25", None, "0")] == [2025, 2024, 0, 0]
+    observations = "".join(f'<Obs TIME_PERIOD="{year}" OBS_VALUE="{year - 2000}"/>' for year in range(2019, 2032))
+    xml = f"""<Data PUBLICATION_DATE="2026-10-13T02:00:00Z">
+        <Group COUNTRY="ITA" INDICATOR="X" LATEST_ACTUAL_ANNUAL_DATA="2021"/><Group COUNTRY="VEN" INDICATOR="X"/>
+        <Group COUNTRY="KOS" INDICATOR="X" LATEST_ACTUAL_ANNUAL_DATA="FY2019/20"/>
+        {"".join(f'<Series COUNTRY="{code}" INDICATOR="X">{observations}</Series>' for code in ("ITA", "VEN", "KOS"))}</Data>"""
+    series, _, release = read_weo(xml.encode(), {"ITA", "VEN", "XKX"})
+    assert series == {"X": {"ITA": {2019: 19.0, 2020: 20.0, 2021: 21.0}, "XKX": {2019: 19.0}}}
+    assert release == date(2026, 10, 13)
+
+
+def test_imf_datasets_join_where_they_agree():
+    long = {1990: 40, 1991: 41, 1992: 42, 1993: 43, 1994: 44, 1995: 45}
+    recent = {1991: 60, 1992: 42.5, 1993: 43, 1994: 44, 1995: 50, 1996: 51}
+    assert join({y: v for y, v in recent.items() if y != 1995}, long) == {
+        1990: 40, 1991: 41, 1992: 42.5, 1993: 43, 1994: 44, 1996: 51}
+    # No common ground: never a mixture of the two
+    assert join({2000 + i: 90 for i in range(20)}, {1990 + i: 30 for i in range(30)}) == {2000 + i: 90 for i in range(20)}
+    assert join({2024: 90, 2025: 91}, {1990 + i: 30 for i in range(35)}) == {1990 + i: 30 for i in range(35)}
+
+
+def test_gaps_are_filled_only_from_a_consistent_source():
+    assert missing_years({}, {2000: 5}) == {2000: 5}
+    assert missing_years({2001: 5.0}, {2000: 4, 2001: 5.5, 2002: 6}) == {2000: 4, 2002: 6}
+    assert missing_years({2001: 5.0}, {2000: 4, 2001: 50, 2002: 6}) == {}
+
+
+def test_imf_coverage_changes_are_found():
+    """From central to whole government: the earlier years are not comparable."""
+    entities = json.dumps({"dimensions": {"entities": {"values": [
+        {"id": 1, "code": "FRA"}, {"id": 2, "code": "OWID_KOS"}, {"id": 3, "code": "KEN"}]}}})
+    marks = {"entities": [1, 1, 1, 2, 3], "years": [1976, 1977, 1978, 1990, 1990], "values": [0, 0, 1, 1, 0]}
+    assert read_coverage(json.dumps(marks), entities) == {"FRA": 1978, "XKX": 1990}
+    with pytest.raises(ValueError):
+        read_coverage(json.dumps({"entities": [1, 1, 1], "years": [1976, 1977, 1978], "values": [0, 1, 0]}), entities)
+
+
+def test_imf_lines_have_no_false_leaps():
+    spending = load("imf.json")["metrics"]["spending"]
+    for country, first_year in {"FRA": 1978, "ITA": 1968, "DEU": 1970, "SWE": 1980}.items():
+        first, *values = spending[country]
+        assert first >= first_year, country
+        assert all(abs(b - a) < 10 for a, b in zip(values, values[1:]) if None not in (a, b)), country

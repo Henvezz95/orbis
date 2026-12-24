@@ -1,4 +1,4 @@
-"""Assemble the app into dist/: one page (index.html) plus the files with regions it loads on demand.
+"""Assemble the app into dist/: one page (index.html) plus the data files it loads on demand.
 
 Usage:
     python scripts/build.py            # build once
@@ -58,6 +58,12 @@ def region_lists() -> dict:
     return lists
 
 
+def imf_coverage() -> dict:
+    """{indicator: [countries, first year, last year]}; the values are in files of their own."""
+    return {key: [len(series), min(s[0] for s in series.values()), max(s[0] + len(s) - 2 for s in series.values())]
+            for key, series in load_json("imf.json")["metrics"].items()}
+
+
 def build_bundle() -> dict:
     """Combine the generated indicators with the hand-edited data files."""
     return {
@@ -65,6 +71,7 @@ def build_bundle() -> dict:
         "isoCountries": load_json("countries.json"),
         "events": load_json("events.json"),
         "owid": load_json("owid_catalogue.json"),
+        "imf": imf_coverage(),
         "regionLists": region_lists(),
     }
 
@@ -110,11 +117,19 @@ def write_regions() -> None:
             write_json(DIST / "world-regions" / f"{key}.json", {"source": sources[key], "series": metrics[key]})
 
 
+def write_imf() -> None:
+    """One small file per indicator; the IMF's own service cannot be used from a web page."""
+    imf = load_json("imf.json")
+    for key, series in imf["metrics"].items():
+        write_json(DIST / "imf" / f"{key}.json", {"source": imf["meta"]["sources"][key], "built": imf["meta"]["built"], "series": series})
+
+
 def build() -> Path:
     DIST.mkdir(exist_ok=True)
     out = DIST / "index.html"
     out.write_text(render_page(), encoding="utf-8")
     write_regions()
+    write_imf()
     shutil.copytree(SITE, DIST, dirs_exist_ok=True)
     print(f"Built {out.relative_to(ROOT)} ({out.stat().st_size / 1e6:.2f} MB)")
     return out
