@@ -96,6 +96,7 @@ def render_page() -> str:
         "{{SITE_URL}}": SITE_URL,
         "{{LAST_YEAR}}": str(built.year - 1),
         "{{SNAPSHOT_DATE}}": f"{built.day} {built:%b %Y}",
+        "{{OWID_CHARTS}}": str(len(bundle["owid"])),
         "{{CSS}}": join_sources(SRC / "css", "*.css", 4),
         "{{JS}}": join_sources(SRC / "js", "*.js", 6),
         "{{DATA}}": data,
