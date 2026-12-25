@@ -88,14 +88,19 @@ function showProgress() {
   initBanner.querySelector(".progress-note").textContent = share === undefined ? "Waiting for the answer…" : share < 1 ? percentText(bannerKey) : "Reading the values…";
 }
 
+// In the middle of the globe, which moves when a sheet or a docked window opens
+function placeBanner({ cx, cy }) {
+  Object.assign(initBanner.style, { left: `${cx}px`, top: `${Math.max(cy, 130)}px` });
+}
+
 // A message over the globe while work() downloads something and reports it under this key
 async function withBanner(key, text, work) {
   bannerKey = key;
   initBanner.innerHTML = `<div class="progress-text"></div>${PROGRESS_BAR}<div class="progress-note"></div>`;
   initBanner.querySelector(".progress-text").textContent = text;
   showProgress();
-  const { cx, cy } = globeFrame(); // the part of the globe that no window or sheet covers
-  Object.assign(initBanner.style, { display: "block", left: `${cx}px`, top: `${Math.max(cy, 130)}px` });
+  placeBanner(globeFrame());
+  initBanner.style.display = "block";
   try {
     return await work();
   } finally {

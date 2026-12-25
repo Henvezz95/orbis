@@ -36,6 +36,7 @@ function placeGlobe({ cx, cy, scale }) {
   const zoom = projection.scale() / baseScale;
   baseScale = scale;
   projection.translate([cx, cy]).scale(scale * zoom);
+  placeBanner({ cx, cy });
 }
 const fitGlobe = () => placeGlobe(globeFrame());
 

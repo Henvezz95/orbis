@@ -1064,6 +1064,16 @@ def test_downloads_show_their_progress(open_app, options):
     page.wait_for_selector(f"{WINDOWS} .series-line")
 
 
+def test_progress_stays_clear_of_the_sheet(open_app):
+    """A link opens the charts while the indicator is still downloading."""
+    before = lambda page: page.add_init_script(f"window.slow = 'imf/debt.json'; {SLOW_DOWNLOADS}")
+    page = open_app("#m=imf:debt&w=ITA", before=before, **PHONE)
+    page.wait_for_timeout(700)
+    banner, sheet = (page.locator(name).bounding_box() for name in ("#init-banner", "#ph-sheet"))
+    assert banner["y"] > 0 and banner["y"] + banner["height"] < sheet["y"]
+    follow_progress(page)
+
+
 def test_progress_counts_the_rows_of_the_world_bank(open_app):
     rows = [{"countryiso3code": code, "date": str(year), "value": 5.0, "countryname": ""}
             for code in list(BUNDLED["names"])[:200] for year in range(2000, 2025)]
