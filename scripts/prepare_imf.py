@@ -32,7 +32,8 @@ FPP_COVERAGE_API = "https://api.ourworldindata.org/v1/indicators/{}.{}.json"
 FPP_COVERAGE = {"budget": 1270198, "debt": 1270199}  # 1 = whole government, 0 = central government
 INFLATION_API = ("https://api.worldbank.org/v2/country/all/indicator/FP.CPI.TOTL.ZG"
                  f"?format=json&per_page=20000&date={YEAR_MIN}:{YEAR_MAX}")
-CODE_FIX = {"KOS": "XKX", "WBG": "PSE"}
+CODE_FIX = {"KOS": "XKX", "WBG": "PSE", "G119": "G7", "G163": "EMU", "G998": "EUU"}
+GROUPS = ("G7", "EMU", "EUU")  # the IMF's groups with the same members as in data/groups.json
 
 WEO_SERIES = {"debt": "GGXWDG_NGDP", "balance": "GGXCNL_NGDP", "spending": "GGX_NGDP",
               "revenue": "GGR_NGDP", "inflation": "PCPIPCH"}
@@ -57,13 +58,18 @@ def last_recorded_year(text) -> int:
     return int(found.group()) if found else 0
 
 
-def read_weo(xml: bytes, places: set) -> tuple:
+def read_weo(xml: bytes, places: set, groups: dict | None = None) -> tuple:
     """({indicator: {iso3: {year: value}}} without estimates, {(indicator, iso3): last recorded year}, release)"""
     root = ET.fromstring(xml)
     tag = lambda element: element.tag.rpartition("}")[2]
     iso3 = lambda element: CODE_FIX.get(element.get("COUNTRY"), element.get("COUNTRY"))
     last = {(e.get("INDICATOR"), iso3(e)): last_recorded_year(e.get("LATEST_ACTUAL_ANNUAL_DATA"))
             for e in root.iter() if tag(e) == "Group"}
+    # Most groups have no last recorded year of their own: it is that of the last member
+    for group, members in (groups or {}).items():
+        for indicator in WEO_SERIES.values():
+            if not last.get((indicator, group)):
+                last[indicator, group] = min(last.get((indicator, member), 0) for member in members)
     series = defaultdict(dict)
     for element in root.iter():
         if tag(element) != "Series" or iso3(element) not in places:
@@ -149,8 +155,13 @@ def encode(series: dict) -> list:
 
 def main() -> None:
     places = set(json.loads((DATA / "indicators.json").read_text(encoding="utf-8"))["names"]) - {"WLD"}
-    weo, last, release = read_weo(fetch(WEO_API.format("+".join(WEO_SERIES.values()))), places)
-    recent = {name: weo[code] for name, code in WEO_SERIES.items()}
+    groups = {g["id"]: g["members"].split() for g in json.loads((DATA / "groups.json").read_text(encoding="utf-8")) if g["id"] in GROUPS}
+    weo, last, release = read_weo(fetch(WEO_API.format("+".join(WEO_SERIES.values()))), places | set(groups), groups)
+    # The IMF's public finances of the G7 start in 2001: the app calculates the same figures from 1980.
+    # Inflation in the EU and the euro area comes from the World Bank.
+    of_groups = {name: {g: encode(weo[code][g]) for g in (("G7",) if name == "inflation" else ("EMU", "EUU"))}
+                 for name, code in WEO_SERIES.items()}
+    recent = {name: {iso3: years for iso3, years in weo[code].items() if iso3 in places} for name, code in WEO_SERIES.items()}
     # A country's budget figures end together; its debt can end earlier
     end_of = lambda name: {iso3: year for (code, iso3), year in last.items()
                            if year and code == WEO_SERIES["debt" if name == "debt" else "spending"]}
@@ -183,7 +194,7 @@ def main() -> None:
     both = f"{weo_credit}; earlier years: {FPP_CREDIT.partition(', ')[2]}"
     credits = {**dict.fromkeys(metrics, both), "interest": FPP_CREDIT, "inflation": weo_credit}
     built = date.today().isoformat()
-    (DATA / "imf.json").write_text(json.dumps({"meta": {"built": built, "sources": credits}, "metrics": metrics},
+    (DATA / "imf.json").write_text(json.dumps({"meta": {"built": built, "sources": credits}, "metrics": metrics, "groups": of_groups},
                                               separators=(",", ":")) + "\n", encoding="utf-8")
     for name, countries in metrics.items():
         values = [v for _, *series in countries.values() for v in series if v is not None]

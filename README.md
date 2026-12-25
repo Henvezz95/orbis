@@ -12,7 +12,8 @@ An interactive 3D globe of world indicators since 1960. **[Open the app](https:/
 - Every chart, image and CSV file credits its source, with a link to the publisher
 - Chart windows that dock like on a desktop: half the screen at an edge, a quarter in a corner, all of it at the top; or all charts arranged side by side, with the globe in the remaining space
 - On phones, and tablets under 1000 px of width: a full-screen globe with a resizable sheet of charts (swipe between them, hold one to merge or move it), full screen and home-screen install
-- Compare up to 8 countries, with 3D arcs linking each one to its chart
+- Compare up to 8 countries, or groups such as the EU, G7, BRICS and ASEAN, with 3D arcs linking each country to its chart
+- Microstates and small islands as dots you can click
 - Gapminder-style bubble chart with trend line and R², and a bar chart race, animated over time
 - Wars, famines and economic crises marked on the charts
 - PNG and CSV export, and links that restore the exact view
@@ -42,6 +43,8 @@ one for each further indicator (`world-regions/`, `imf/`). It loads d3, earcut a
 | `data/world_region_shapes.json` | Which map shapes make up each OECD region (edit by hand) |
 | `data/regions.json`, `data/region_map.json` | European regions: data and boundaries (generated) |
 | `data/world_regions.json`, `data/world_region_map.json` | The world's regions: data and boundaries (generated) |
+| `data/groups.json`, `data/small_places.json` | Groups of countries that can join a comparison, and places shown as dots (edit by hand) |
+| `data/group_values.json`, `data/group_rules.json`, `data/group_ages.json` | Figures of the groups, and how to combine their members (generated) |
 | `data/imf.json` | Public finances, and inflation where the World Bank has none (generated) |
 | `data/indicators.json`, `data/owid_catalogue.json` | Data snapshot and chart details (generated) |
 | `scripts/` | Build, download and data preparation |
@@ -74,6 +77,7 @@ new data is consistent with the old and all tests pass. To run it by hand:
 ```sh
 python scripts/fetch_data.py      # downloads to raw/, takes a few minutes
 python scripts/prepare_data.py    # rewrites data/indicators.json
+python scripts/prepare_groups.py  # the same for groups of countries, rewrites data/group_values.json
 python scripts/prepare_owid.py    # checks every chart, rewrites data/owid_catalogue.json
 python scripts/prepare_regions.py # downloads regional data, rewrites data/regions.json
 python scripts/prepare_world_regions.py # the same from the OECD, rewrites data/world_regions.json
@@ -83,6 +87,13 @@ The app shows recorded years only. For many countries the World Bank continues i
 with UN projections, without marking them; `scripts/un_projections.py` finds them by comparing with the
 UN's own file, and they are left out of the snapshot and of the live downloads. After a new edition of
 the UN's World Population Prospects the refresh prints a warning: then update `UN_EDITION` there.
+
+Groups of countries (the EU, ASEAN...) use the World Bank's own figure, then one from the IMF or from
+the charts of Our World in Data. Otherwise their members are combined, only for years when all have data: here for the
+built-in indicators, in the browser for the others (`src/js/04_groups.js`).
+`scripts/prepare_group_rules.py` works out how to combine each World Bank indicator and tests it on the
+groups the World Bank does publish; run it by hand when indicators are added. After a change of members
+in `data/groups.json`, run `scripts/prepare_group_ages.py` and `scripts/prepare_groups.py`.
 
 The IMF's figures are not part of the monthly refresh: its World Economic Outlook appears in April and
 October, and the IMF asks for permission before regular automatic downloads. After a new edition, run

@@ -2,15 +2,43 @@
 // DATA STORE: metricKey -> Map(iso3 -> entry)
 //    entry = { iso3, points: [{year, value}], byYear, first, latest, peak, min, source }
 // =========================================================================
+// The values of one indicator: place -> entry. Groups of countries (04_groups.js) are found by get()
+// and has() only, so whatever goes through all places (map, ranks, colours) sees countries alone.
+class SeriesMap extends Map {
+  constructor(dataKey) {
+    super();
+    this.dataKey = dataKey;
+    this.groups = new Map();    // group -> entry, or null if there is none
+    this.published = new Set(); // groups whose figures came with the indicator
+  }
+
+  set(id, entry) {
+    if (!GROUPS.has(id)) return super.set(id, entry);
+    this.groups.set(id, entry);
+    this.published.add(id);
+    return this;
+  }
+
+  get(id) {
+    return GROUPS.has(id) ? groupEntry(this, id) : super.get(id);
+  }
+
+  has(id) {
+    return GROUPS.has(id) ? !!groupEntry(this, id) : super.has(id);
+  }
+}
+
 const store = new Map();
 const yearRange = new Map(); // metricKey -> [firstYear, lastYear] across countries
 const liveState = new Map(); // metricKey -> "pending" | "live" | "failed" (see 25_live_refresh.js)
 
 // The World Bank's figures include UN projections, which are left out here too: only places with
-// statistics of their own have later years (found by scripts/un_projections.py)
-function isProjection(wbCode, iso3, year) {
+// statistics of their own have later years (found by scripts/un_projections.py), and groups of them
+function isProjection(wbCode, id, year) {
   const limit = BUNDLE.lastRecorded[wbCode]; // [last recorded year, "ITA DEU ..." with later ones]
-  return !!limit && year > limit[0] && !(limit[1] || "").includes(iso3);
+  if (!limit || year <= limit[0]) return false;
+  const places = GROUPS.has(id) ? GROUPS.get(id).members : [id];
+  return !places.every(iso3 => (limit[1] || "").includes(iso3));
 }
 
 function buildEntry(iso3, points, source) {
@@ -48,15 +76,13 @@ function recomputeYearRange(dataKey) {
 }
 
 // Series are packed as { place: [firstYear, value, value, null, ...] }
+const unpackSeries = ([first, ...values], scale) => values
+  .map((value, i) => ({ year: first + i, value: value === null ? null : value * scale }))
+  .filter(p => p.value !== null);
 function loadPackedSeries(dataKey, raw, scale) {
-  const map = new Map();
-  for (const [iso3, arr] of Object.entries(raw)) {
-    const y0 = arr[0];
-    const pts = [];
-    for (let i = 1; i < arr.length; i++) {
-      if (arr[i] !== null) pts.push({ year: y0 + i - 1, value: arr[i] * scale });
-    }
-    const entry = buildEntry(iso3, pts, "snapshot");
+  const map = new SeriesMap(dataKey);
+  for (const [iso3, packed] of Object.entries(raw)) {
+    const entry = buildEntry(iso3, unpackSeries(packed, scale), "snapshot");
     if (entry) map.set(iso3, entry);
   }
   store.set(dataKey, map);
@@ -66,6 +92,7 @@ DATA_SERIES.forEach(({ dataKey, scale }) => loadPackedSeries(dataKey, BUNDLE.met
 
 // Does the list of places on screen have anything to show for this one?
 function hasAnyData(iso3) {
+  if (GROUPS.has(iso3)) return !level.isRegions;
   for (const [dataKey, map] of store) {
     if (levelOfKey(dataKey) === level.id && map.has(iso3)) return true;
   }

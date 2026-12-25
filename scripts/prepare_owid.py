@@ -86,6 +86,8 @@ def check_chart(chart: dict, names: set) -> dict:
         "years": [min(years), max(years)],
         "countries": len(countries),
         "source": clean_citation(info["citationShort"]),
+        # For groups without a figure in the chart: as in data/group_rules.json, or not at all
+        **({"combine": chart["combine"]} if "combine" in chart else {}),
     }
 
 

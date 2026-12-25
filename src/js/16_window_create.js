@@ -17,14 +17,14 @@ function createWindow(countries, pos) {
       </div>
       <div class="popup-actions">
         <button class="popup-dl" title="Download as PNG image or CSV data">&#10515;</button>
-        <button class="popup-add" title="Add a ${level.one} to compare (or Shift+click it on the globe)">+</button>
+        <button class="popup-add" title="Add a ${level.one}${level.isRegions ? "" : " or a group, such as the EU,"} to compare (or Shift+click it on the globe)">+</button>
         <button class="popup-place" title="Place it on half or a quarter of the screen (or drag it to an edge)" aria-label="Layout">${LAYOUT_ICON}</button>
         <button class="popup-opts" title="Chart options" aria-label="Chart options">${OPTIONS_ICON}</button>
         <button class="popup-close" title="Close">×</button>
       </div>
     </div>
     <div class="add-bar">
-      <input class="add-input" type="text" placeholder="Add ${level.one} to compare..." autocomplete="off" />
+      <input class="add-input" type="text" placeholder="Add ${level.isRegions ? level.one : "country or group"} to compare..." autocomplete="off" />
       <div class="add-results search-results"></div>
     </div>
     <div class="stat-grid"></div>
@@ -89,7 +89,7 @@ function createWindow(countries, pos) {
   });
 
   state.measureBtns = buildMeasureGroup(winEl.querySelector(".measure-bar .measure-group"));
-  state.regionsBtn.addEventListener("click", () => showRegionsOf(state.countries[0]));
+  state.regionsBtn.addEventListener("click", () => (GROUPS.has(state.countries[0]) ? showMembers : showRegionsOf)(state.countries[0]));
 
   openWindows.set(id, state);
   makeDraggable(state);

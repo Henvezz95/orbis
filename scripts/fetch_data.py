@@ -17,6 +17,7 @@ WB_INDICATORS = [
     "NY.GDP.PCAP.CD", "NY.GDP.PCAP.KD", "NY.GDP.PCAP.PP.KD",
 ]
 WB_INDICATORS += [code for code in WB_CODES if code not in WB_INDICATORS]  # to find the UN's projections
+WB_INDICATORS.append("SH.DYN.MORT")  # child mortality of groups of countries
 OWID_CHARTS = [
     "children-born-per-woman", "population", "life-expectancy",
     "child-mortality", "human-development-index", "median-age",
@@ -55,6 +56,7 @@ def main() -> None:
     for chart in OWID_CHARTS:
         jobs.append((f"{OWID}/{chart}.csv{OWID_QUERY}", f"owid_{chart}.csv", is_owid_csv))
         jobs.append((f"{OWID}/{chart}.metadata.json{OWID_QUERY}", f"owid_{chart}.json", is_owid_metadata))
+    jobs.append((f"{OWID}/continents-according-to-our-world-in-data.csv{OWID_QUERY}", "owid_continents.csv", is_owid_csv))
     jobs.append((UN_URL, UN_FILE, is_gzip))
     for url, filename, is_valid in jobs:
         try:

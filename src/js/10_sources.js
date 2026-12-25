@@ -30,10 +30,11 @@ function sourceOf(m) {
 
 // "Source: World Bank", each name linked to its page; the full citation shows on hover,
 // or in place of the name when there is room for it
-function showSources(element, metrics, inFull = false) {
+function showSources(element, metrics, inFull = false, places = []) {
   const byName = new Map(metrics.map(sourceOf).flatMap(s => (s.also && !inFull ? [s, s.also] : [s])).map(s => [s.name, s]));
   element.textContent = byName.size > 1 ? "Sources: " : "Source: ";
-  element.title = Array.from(new Set(metrics.map(m => sourceOf(m).detail))).join("\n");
+  const groups = groupCredits(metrics, places);
+  element.title = Array.from(new Set([...metrics.map(m => sourceOf(m).detail), ...groups.map(g => g.full)])).join("\n");
   Array.from(byName.values()).forEach((s, i) => {
     const link = makeEl("a", "", inFull ? s.detail : s.name);
     link.href = s.url;
@@ -41,10 +42,11 @@ function showSources(element, metrics, inFull = false) {
     link.rel = "noopener";
     element.append(i ? ", " : "", link);
   });
+  groups.forEach(g => element.append(` · ${g.short}`));
 }
 
 // Plain-text credit for images and CSV files
-function creditText(metrics) {
-  const credits = Array.from(new Set(metrics.map(m => sourceOf(m).detail)));
+function creditText(metrics, places = []) {
+  const credits = Array.from(new Set([...metrics.map(m => sourceOf(m).detail), ...groupCredits(metrics, places).map(g => g.full)]));
   return `${credits.length > 1 ? "Sources" : "Source"}: ${credits.join("; ")}`;
 }

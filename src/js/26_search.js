@@ -5,9 +5,9 @@ const searchInput = byId("country-search");
 const searchResults = byId("search-results");
 
 // Lower-case text that also finds a place, e.g. a region's English name or its country
-const searchExtra = id => (level.searchText ? level.searchText.get(id) || "" : "");
+const searchExtra = id => (GROUPS.has(id) ? plain(GROUPS.get(id).alias || "") : level.searchText ? level.searchText.get(id) || "" : "");
 // What tells two places with the same name apart
-const placeDetail = id => (level.isRegions ? level.parentName(id) || (id === level.aggregate ? "" : "whole country") : "");
+const placeDetail = id => (GROUPS.has(id) ? memberCount(id) : level.isRegions ? level.parentName(id) || (id === level.aggregate ? "" : "whole country") : "");
 
 const byNameStart = q => (a, b) => (plain(a.name).startsWith(q) ? 0 : 1) - (plain(b.name).startsWith(q) ? 0 : 1) ||
   a.name.localeCompare(b.name);
@@ -16,11 +16,12 @@ const byNameStart = q => (a, b) => (plain(a.name).startsWith(q) ? 0 : 1) - (plai
 function searchCountries(query, limit) {
   const q = plain(query.trim());
   if (!q) return [];
+  const isShortName = c => GROUPS.has(c.iso3) && [plain(c.name), ...searchExtra(c.iso3).split(" ")].includes(q); // "EU"
   return Array.from(countryNames.keys())
     .filter(hasAnyData)
     .map(iso3 => ({ iso3, name: countryNames.get(iso3) }))
-    .filter(c => plain(c.name).includes(q) || c.iso3.toLowerCase().includes(q) || searchExtra(c.iso3).includes(q))
-    .sort(byNameStart(q))
+    .filter(c => plain(c.name).includes(q) || searchExtra(c.iso3).includes(q) || (!GROUPS.has(c.iso3) && c.iso3.toLowerCase().includes(q)))
+    .sort((a, b) => isShortName(b) - isShortName(a) || byNameStart(q)(a, b))
     .slice(0, limit);
 }
 
@@ -81,7 +82,8 @@ async function openPlaceElsewhere(place) {
 
 // The results for the search box (both layouts). close() runs before anything opens.
 function searchSections(query, close) {
-  const here = searchCountries(query, 12).map(c => {
+  const found = searchCountries(query, 12);
+  const here = found.map(c => {
     const pt = pointAt(activeMetric, c.iso3, viewYear);
     return {
       name: c.name,
@@ -103,8 +105,8 @@ function searchSections(query, close) {
       openPlaceElsewhere(p);
     }
   }));
-  const found = searchIndicators(query);
-  const indicators = found.slice(0, 6).map(d => ({
+  const entries = searchIndicators(query);
+  const indicators = entries.slice(0, 6).map(d => ({
     name: d.name,
     detail: d.note,
     run: () => {
@@ -112,17 +114,17 @@ function searchSections(query, close) {
       showIndicator(d.key);
     }
   }));
-  if (found.length > 6) {
+  if (entries.length > 6) {
     indicators.push({
-      name: `All ${found.length} matching indicators ›`,
+      name: `All ${entries.length} matching indicators ›`,
       run: () => {
         close();
         openIndicatorList({ query });
       }
     });
   }
-  if (!found.length) {
-    searchOtherIndicators(query, 3).forEach(({ inText, entries }) => indicators.push(...entries.map(d => ({
+  if (!entries.length) {
+    searchOtherIndicators(query, 3).forEach(({ inText, entries: others }) => indicators.push(...others.map(d => ({
       name: d.name,
       detail: `${d.note} · only for ${inText}`,
       run: () => {
@@ -132,7 +134,7 @@ function searchSections(query, close) {
     }))));
   }
   const sections = [
-    { title: level.isRegions ? "Regions" : "Countries", rows: here },
+    { title: level.isRegions ? "Regions" : found.some(c => GROUPS.has(c.iso3)) ? "Countries and groups" : "Countries", rows: here },
     { title: level.isRegions ? "On other maps" : "Regions", rows: elsewhere },
     { title: "Indicators", rows: indicators }
   ].filter(s => s.rows.length);
@@ -154,23 +156,30 @@ function searchRow(result) {
   return row;
 }
 
+const FEATURED_GROUPS = ["EUU", "EMU", "G7", "BRICS", "ASEAN", "OED", "AFRICA", "LCN"];
+function placeChips(ids, pick) {
+  const chips = makeEl("div", "li-chips");
+  ids.filter(hasAnyData).forEach(id => {
+    const chip = makeEl("button", "li-chip", placeName(id));
+    chip.addEventListener("click", event => pick(id, event));
+    chips.append(chip);
+  });
+  return chips;
+}
+
 // Fills "container" with results, or with suggestions while the box is empty
 function renderSearch(container, query, close) {
   container.innerHTML = "";
   if (!query.trim()) {
-    container.append(makeEl("div", "li-head", level.isRegions ? "Regions to start from" : "Countries to start from"));
-    const chips = makeEl("div", "li-chips");
-    level.featured.filter(hasAnyData).forEach(iso3 => {
-      const chip = makeEl("button", "li-chip", placeName(iso3));
-      chip.addEventListener("click", event => {
-        close();
-        focusCountry(iso3);
-        if (event.shiftKey) addToFrontWindow(iso3);
-        else openCountryWindow(iso3);
-      });
-      chips.append(chip);
-    });
-    container.append(chips, makeEl("div", "li-note", "Also finds regions and indicators: try Texas, Tuscany, unemployment or CO2"));
+    const open = (iso3, event) => {
+      close();
+      focusCountry(iso3);
+      if (event.shiftKey) addToFrontWindow(iso3);
+      else openCountryWindow(iso3);
+    };
+    container.append(makeEl("div", "li-head", level.isRegions ? "Regions to start from" : "Countries to start from"), placeChips(level.featured, open));
+    if (!level.isRegions) container.append(makeEl("div", "li-head", "Groups of countries"), placeChips(FEATURED_GROUPS, open));
+    container.append(makeEl("div", "li-note", "Also finds regions and indicators: try Texas, Tuscany, unemployment or CO2"));
     return;
   }
   const sections = searchSections(query, close);

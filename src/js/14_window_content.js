@@ -65,6 +65,7 @@ function updatePopupValues(state) {
     }
     state.rowEls.forEach((row, iso3) => {
       const pt = pointAt(m, iso3, viewYear);
+      row.querySelector(".vl").title = !pt && GROUPS.has(iso3) ? noGroupData(m, iso3) : "";
       setHtml(row.querySelector(".vl"), pt
         ? `${m.fmtShort(pt.value)}<em>'${String(pt.year).slice(-2)}</em>`
         : `<em>no data</em>`);
@@ -151,10 +152,10 @@ function buildCompareList(state) {
   state.countries.forEach(iso3 => {
     const row = document.createElement("div");
     row.className = "cmp-row";
-    row.title = `Click to rotate the globe to this ${level.one}`;
+    row.title = `Click to rotate the globe to ${GROUPS.has(iso3) ? "these countries" : `this ${level.one}`}`;
     row.innerHTML = `
       <span class="sw" style="background:${seriesColor(state, iso3)}"></span>
-      <span class="nm" title="${level.parentName(iso3)}">${countryNames.get(iso3) || iso3}</span>
+      <span class="nm" title="${placeDetail(iso3)}">${countryNames.get(iso3) || iso3}</span>
       <span class="vl"></span>
       <span class="dl"></span>
       <button class="rm" title="Remove from this chart" aria-label="Remove ${escapeHtml(placeName(iso3))}">×</button>`;
@@ -210,9 +211,10 @@ function renderPopup(state, animate) {
   state.el.classList.toggle("compare", multi);
   state.el.classList.toggle("has-measure", !!m.variants);
   buildIndicatorCells(state);
-  showSources(state.sourceEl, [m]);
-  const regions = multi ? "" : regionsText(state.countries[0]);
-  state.regionsBtn.textContent = regions && `See ${regions} ›`;
+  showSources(state.sourceEl, [m], false, state.countries);
+  const only = multi ? null : state.countries[0];
+  const regions = only && regionsText(only);
+  state.regionsBtn.textContent = GROUPS.has(only) ? `${memberCount(only)} ›` : regions ? `See ${regions} ›` : "";
   if (!state.countries.includes(state.highlight)) state.highlight = null;
 
   if (multi) {
@@ -220,7 +222,7 @@ function renderPopup(state, animate) {
     state.nameEl.textContent = state.countries.map(i => countryNames.get(i) || i).join(" · ");
     buildCompareList(state);
   } else {
-    state.isoEl.textContent = state.countries[0];
+    state.isoEl.textContent = GROUPS.has(only) ? "GROUP" : only;
     state.nameEl.textContent = countryNames.get(state.countries[0]) || state.countries[0];
     state.cmpListEl.innerHTML = "";
     state.rowEls = new Map();

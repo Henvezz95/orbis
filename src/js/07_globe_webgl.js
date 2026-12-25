@@ -132,6 +132,37 @@ const GLSL = {
       depth = dot(mix(start, end, far), toward);
       color = lineColor;
     }`, HIDE_FAR_SIDE_GLSL],
+  dots: [`${VIEW_GLSL}
+    in vec3 center;
+    in vec4 fill, border;          // from 0 to 1
+    in vec2 size;                  // radius and width of the border, in px
+    flat out vec4 fillColor, borderColor;
+    flat out vec2 dotSize;
+    out vec2 offset;
+    out float depth;
+    void main() {
+      offset = (vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2.0 - 1.0) * (size.x + size.y + 1.0);
+      gl_Position = position(toScreen(center) + offset);
+      depth = dot(center, toward);
+      fillColor = fill;
+      borderColor = border;
+      dotSize = size;
+    }`, `#version 300 es
+    precision highp float;
+    uniform float resolution;
+    flat in vec4 fillColor, borderColor;
+    flat in vec2 dotSize;
+    in vec2 offset;
+    in float depth;
+    out vec4 result;
+    void main() {
+      if (depth < 0.03) discard;
+      float distance = length(offset);
+      float edge = 0.5 / resolution;
+      float inside = 1.0 - smoothstep(dotSize.x - dotSize.y * 0.5 - edge, dotSize.x - dotSize.y * 0.5 + edge, distance);
+      float a = 1.0 - smoothstep(dotSize.x + dotSize.y * 0.5 - edge, dotSize.x + dotSize.y * 0.5 + edge, distance);
+      result = vec4(mix(borderColor.rgb, fillColor.rgb, inside) * a, a);
+    }`],
   ocean: [`${VIEW_GLSL}
     out vec2 px;
     void main() {
@@ -234,6 +265,20 @@ function createGlobeGl(earcut) {
       outlines: lineBuffer(mesh.outlines)
     };
   }
+  // Dots are few: all their numbers are sent again for every picture
+  const DOT_PARTS = [["center", 3], ["fill", 4], ["border", 4], ["size", 2]];
+  const DOT_NUMBERS = d3.sum(DOT_PARTS, ([, count]) => count);
+  const dotArray = gl.createVertexArray();
+  const dotBuffer = gl.createBuffer();
+  gl.bindVertexArray(dotArray);
+  gl.bindBuffer(gl.ARRAY_BUFFER, dotBuffer);
+  DOT_PARTS.reduce((offset, [name, count]) => {
+    const attribute = programs.dots.attribute(name);
+    gl.enableVertexAttribArray(attribute);
+    gl.vertexAttribPointer(attribute, count, gl.FLOAT, false, DOT_NUMBERS * 4, offset);
+    gl.vertexAttribDivisor(attribute, 1);
+    return offset + count * 4;
+  }, 0);
   const graticule = lineBuffer(Float32Array.from(segmentsOf(GRATICULE)));
 
   return {
@@ -294,6 +339,19 @@ function createGlobeGl(earcut) {
         mesh.outlines.pointAt(shape.outlineAt);
         drawLines({ array: mesh.outlines.array, size: shape.outlineSize }, shape.outline, 1.6);
       });
+      if (map.dots.length) {
+        const share = color => numbersOf(color).map(v => v / 255);
+        const numbers = map.dots.flatMap(({ at, fill, outline }) => [
+          ...at, ...share(fill), ...share(outline || DOT_BORDER.color),
+          dotRadius(view.k) + (outline ? 1 : 0), outline ? 2 : DOT_BORDER.width
+        ]);
+        use(programs.dots);
+        gl.uniform1f(programs.dots.uniform("resolution"), resolution);
+        gl.bindVertexArray(dotArray);
+        gl.bindBuffer(gl.ARRAY_BUFFER, dotBuffer);
+        gl.bufferData(gl.ARRAY_BUFFER, Float32Array.from(numbers), gl.DYNAMIC_DRAW);
+        gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, map.dots.length);
+      }
       drawOceanPart(true);
       return true;
     },

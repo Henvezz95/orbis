@@ -180,8 +180,8 @@ async function loadWorldBank(entry) {
 
   const points = new Map();
   json[1].forEach(row => {
-    if (typeof row.value !== "number" || isProjection(entry.code, row.countryiso3code, +row.date)) return;
-    addPoint(points, row.countryiso3code, +row.date, row.value);
+    const place = row.countryiso3code || WB_INCOME_GROUPS[row.country && row.country.id];
+    if (typeof row.value === "number" && !isProjection(entry.code, place, +row.date)) addPoint(points, place, +row.date, row.value);
   });
   const { label, unit } = splitWorldBankName(entry.code, meta.name || entry.fullName);
   const gaps = FILLED_BY_IMF[entry.code];
@@ -240,10 +240,18 @@ function parseOwidCsv(text, column) {
     throw new Error("Our World in Data has changed this chart's format; it should work again after the next monthly refresh");
   }
   const points = new Map();
+  const bestName = new Map(); // group -> how good the name is that its values come from
   rows.forEach(row => {
     // Blank or text cells mean "no data": Number("") would silently become 0
     const cell = (row[col] || "").trim();
-    if (NUMBER_PATTERN.test(cell)) addPoint(points, OWID_CODES[row[1]] || row[1], +row[2], +cell);
+    if (!NUMBER_PATTERN.test(cell)) return;
+    const [group, rank] = GROUP_OF_ENTITY.get(row[0]) || [];
+    if (group) {
+      if (rank > (bestName.get(group) ?? Infinity)) return;
+      if (rank !== bestName.get(group)) points.delete(group);
+      bestName.set(group, rank);
+    }
+    addPoint(points, group || OWID_CODES[row[1]] || row[1], +row[2], +cell);
   });
   return points;
 }

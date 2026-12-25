@@ -193,13 +193,10 @@ function renderCompareSearch(list, query, chart) {
   const isNew = iso3 => !chart.countries.includes(iso3);
   list.innerHTML = "";
   if (!query.trim()) {
-    const chips = makeEl("div", "li-chips");
-    level.featured.filter(id => hasAnyData(id) && isNew(id)).forEach(id => {
-      const chip = makeEl("button", "li-chip", placeName(id));
-      chip.addEventListener("click", () => add(id));
-      chips.append(chip);
-    });
-    list.append(makeEl("div", "li-note", `Search, or tap a ${level.one} on the map`), chips);
+    list.append(makeEl("div", "li-note", `Search, or tap a ${level.one} on the map`));
+    const ideas = comparisonIdeas(chart);
+    if (ideas.length) list.append(makeEl("div", "li-head", "Groups of countries"), placeChips(ideas, add), makeEl("div", "li-head", "Countries"));
+    list.append(placeChips(level.featured.filter(isNew), add));
     return;
   }
   const found = searchCountries(query, 30).filter(c => isNew(c.iso3));

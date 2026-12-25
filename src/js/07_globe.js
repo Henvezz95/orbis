@@ -45,12 +45,15 @@ const fitGlobe = () => placeGlobe(globeFrame());
 // their series (the front window wins)
 function updateCountryFills() {
   const outline = new Map();
-  Array.from(openWindows.values())
+  const shown = Array.from(openWindows.values())
     .sort((a, b) => (+a.el.style.zIndex || 0) - (+b.el.style.zIndex || 0))
-    .forEach(st => st.countries.forEach(iso3 => outline.set(iso3, seriesColor(st, iso3))));
+    .flatMap(st => st.countries.map(id => [id, seriesColor(st, id)]));
+  // A group outlines all its countries, except those with a line of their own
+  shown.filter(([id]) => GROUPS.has(id)).forEach(([id, color]) => GROUPS.get(id).members.forEach(iso3 => outline.set(iso3, color)));
+  shown.forEach(([id, color]) => outline.set(id, color));
   const map = currentMap();
   if (map) {
-    map.places.forEach(shape => {
+    [...map.places, ...map.dots].forEach(shape => {
       shape.fill = getCountryFill(shape.id);
       shape.outline = outline.get(shape.id) || null;
     });
@@ -164,7 +167,7 @@ globeCanvas.addEventListener("gestureend", (e) => {
 // Smoothly rotate globe to a country's centroid
 function focusCountry(iso3) {
   if (phone.on && !phoneReadyToFocus(iso3)) return;
-  const centroid = countryAnchor.get(iso3);
+  const centroid = GROUPS.has(iso3) ? groupCentre(iso3) : countryAnchor.get(iso3);
   if (!centroid || isNaN(centroid[0])) return;
   const target = [-centroid[0], -Math.max(-70, Math.min(70, centroid[1])), 0];
   const interp = d3.interpolate(projection.rotate(), target);
@@ -209,9 +212,11 @@ globeCanvas.addEventListener("pointerleave", hideTooltip);
 globeCanvas.addEventListener("click", event => {
   if (wasDragged) return;
   const [x, y] = d3.pointer(event, globeCanvas);
-  const shape = shapeAt(x, y);
-  // Fingers are wide: a tap in the sea next to a small island or country counts for it
-  const near = !shape && (phone.on || event.pointerType === "touch") && currentMap() && smallPlaceNear(x, y, { size: 22, reach: 12 });
+  const isTouch = phone.on || event.pointerType === "touch";
+  // Fingers are wide: a tap in the sea next to a small island or country counts for it. On land,
+  // the dot of a microstate needs a larger map, or it would get the taps on the country around it.
+  const shape = shapeAt(x, y, !isTouch || projection.scale() > 450 ? 2 : 0);
+  const near = !shape && isTouch && currentMap() && smallPlaceNear(x, y, { size: 22, reach: 12 });
   if (shape || near) pickPlace(event, (shape || near.shape).id);
 });
 

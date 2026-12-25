@@ -1,4 +1,4 @@
-"""Compare refreshed indicators and regions with the committed ones; fail if they look wrong.
+"""Compare refreshed indicators, groups and regions with the committed ones; fail if they look wrong.
 
 Usage: python scripts/check_refresh.py folder_with_the_previous_files
 Guards the automatic refresh against partial downloads and silent changes such as a
@@ -11,7 +11,7 @@ from pathlib import Path
 
 from common import DATA
 
-FILES = ("indicators.json", "regions.json", "world_regions.json")
+FILES = ("indicators.json", "group_values.json", "regions.json", "world_regions.json")
 MAX_LOST_COUNTRIES = 0.03
 MAX_MEDIAN_CHANGE = 0.05  # typical revision of values both versions have
 

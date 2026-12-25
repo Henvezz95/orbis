@@ -65,7 +65,7 @@ function exportCsv(st) {
   const data = st.csv ? st.csv() : countryWindowCsv(st);
   if (!data) return;
   const metrics = st.kind === "bubble" ? bubbleMetrics(st) : [st.metric || activeMetric];
-  const meta = metrics.map(m => `# ${m.label} — ${m.unit}. ${creditText([m])}\n`).join("");
+  const meta = metrics.map(m => `# ${m.label} — ${m.unit}. ${creditText([m], st.countries)}\n`).join("");
   const text = meta + [data.header, ...data.lines].map(row => row.map(csvCell).join(",")).join("\n") + "\n";
   downloadBlob(new Blob([text], { type: "text/csv;charset=utf-8" }), `${slug(data.name)}.csv`);
   showToast(`Downloaded ${slug(data.name)}.csv`);
@@ -112,7 +112,7 @@ async function exportPng(st) {
     ? `${st.countries.map(c => countryNames.get(c) || c).join(" · ")} — ${m.label}`
     : st.pngTitle();
   const subtitle = isCountry ? `${m.unit}${viewYear !== null ? ` · marker at ${viewYear}` : ""}` : st.pngSubtitle();
-  const source = isCountry ? creditText([m]) : st.pngSource();
+  const source = isCountry ? creditText([m], st.countries) : st.pngSource();
   const legend = isCountry
     ? (st.countries.length > 1 ? st.countries.map(c => ({ color: seriesColor(st, c), text: countryNames.get(c) || c })) : [])
     : st.pngLegend();
@@ -184,7 +184,7 @@ const toastEl = document.createElement("div");
 toastEl.className = "toast";
 document.body.appendChild(toastEl);
 let toastTimer = null;
-function showToast(text, action = null) { // action: { label, run }
+function showToast(text, action = null, time = action ? 6000 : 2600) { // action: { label, run }
   toastEl.textContent = text;
   toastEl.classList.toggle("has-action", !!action);
   if (action) {
@@ -198,5 +198,5 @@ function showToast(text, action = null) { // action: { label, run }
   }
   toastEl.classList.add("show");
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => toastEl.classList.remove("show"), action ? 6000 : 2600);
+  toastTimer = setTimeout(() => toastEl.classList.remove("show"), time);
 }

@@ -70,7 +70,8 @@ async function downloadIndicator(entry) {
   if (provider.open) return provider.open(entry);
   const { points, label, short, unit, format, credit, source, built } = await provider.load(entry);
 
-  const map = new Map();
+  const dataKey = `catalogue:${entry.key}`;
+  const map = new SeriesMap(dataKey);
   points.forEach((pts, iso3) => {
     const series = buildEntry(iso3, pts, "live");
     if (series) map.set(iso3, series);
@@ -81,7 +82,6 @@ async function downloadIndicator(entry) {
   const display = inferDisplay(format, latestValues, WARM_COLOR_LIMITS[entry.key]);
   // The full history may go below zero even if the latest values do not
   display.allowNegative = Array.from(map.values()).some(e => e.min.value < 0);
-  const dataKey = `catalogue:${entry.key}`;
   store.set(dataKey, map);
   recomputeYearRange(dataKey);
   colorScales.set(dataKey, makeColorScale(display.color));

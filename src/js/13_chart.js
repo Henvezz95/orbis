@@ -87,7 +87,9 @@ function renderChart(state, animate) {
     empty.className = "chart-empty";
     empty.textContent = multi
       ? `No data for ${m.label} in these ${level.many}.`
-      : `${countryNames.get(state.countries[0]) || state.countries[0]}: no data for ${m.label}.`;
+      : GROUPS.has(state.countries[0])
+        ? `${placeName(state.countries[0])}, ${m.label}: ${noGroupData(m, state.countries[0])}.`
+        : `${placeName(state.countries[0])}: no data for ${m.label}.`;
     box.appendChild(empty);
     return;
   }

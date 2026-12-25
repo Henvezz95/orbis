@@ -109,13 +109,13 @@ function setupAddBar(state) {
 
   function render() {
     const q = input.value;
-    if (!q.trim()) {
+    const ideas = comparisonIdeas(state).map(iso3 => ({ iso3, name: placeName(iso3) }));
+    const matches = q.trim() ? searchCountries(q, 10).filter(c => !state.countries.includes(c.iso3)) : ideas;
+    results.innerHTML = "";
+    if (!q.trim() && !ideas.length) {
       results.classList.remove("open");
-      results.innerHTML = "";
       return;
     }
-    const matches = searchCountries(q, 10).filter(c => !state.countries.includes(c.iso3));
-    results.innerHTML = "";
     if (!matches.length) {
       results.innerHTML = `<div class="search-item" style="cursor:default;opacity:0.6;">No matching ${level.one}</div>`;
     }
@@ -123,11 +123,12 @@ function setupAddBar(state) {
       const pt = pointAt(state.metric, c.iso3, viewYear);
       const row = document.createElement("div");
       row.className = "search-item";
-      row.innerHTML = `<span>${c.name}${level.isRegions ? ` <i>${placeDetail(c.iso3)}</i>` : ""}</span><span class="val">${pt ? state.metric.fmtShort(pt.value) : "—"}</span>`;
+      const detail = placeDetail(c.iso3);
+      row.innerHTML = `<span>${escapeHtml(c.name)}${detail ? ` <i>${detail}</i>` : ""}</span><span class="val">${pt ? state.metric.fmtShort(pt.value) : "—"}</span>`;
       row.addEventListener("click", () => {
         addCountryToWindow(state, c.iso3);
         input.value = "";
-        results.classList.remove("open");
+        render();
         input.focus();
       });
       results.appendChild(row);
@@ -144,6 +145,7 @@ function setupAddBar(state) {
       close();
     } else {
       state.el.classList.add("adding");
+      render();
       input.focus();
       scheduleArcs();
     }
@@ -158,4 +160,5 @@ function setupAddBar(state) {
     }
   });
   state.closeAddBar = close;
+  state.renderAddBar = render;
 }

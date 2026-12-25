@@ -30,6 +30,9 @@ REGION_SHORT = {
     "Middle East, North Africa, Afghanistan & Pakistan": "Middle East, N. Africa, Afg. & Pak.",
 }
 
+# The World Bank's data has no three-letter code for these
+WB_INCOME_GROUPS = {"XD": "HIC", "XT": "UMC", "XN": "LMC", "XM": "LIC"}
+
 # Shown in the app as data credits; {chart-name} becomes that chart's current citation
 SOURCES = {
     "fertility": "World Bank WDI SP.DYN.TFRT.IN{no-projections}; Taiwan: UN WPP via OWID",
@@ -81,20 +84,34 @@ def load_wb(code: str, universe: set) -> dict:
     """World Bank indicator -> {iso3: {year: value}}."""
     out = defaultdict(dict)
     for row in read_wb(code):
-        iso3, year = row["countryiso3code"], int(row["date"])
+        iso3, year = row["countryiso3code"] or WB_INCOME_GROUPS.get(row["country"]["id"]), int(row["date"])
         if row["value"] is not None and iso3 in universe and YEAR_MIN <= year <= YEAR_MAX:
             out[iso3][year] = float(row["value"])
     return out
 
 
+def owid_rows(chart: str, column: str, factor: float):
+    with open(RAW / f"owid_{chart}.csv", encoding="utf-8", newline="") as f:
+        for row in csv.DictReader(f):
+            if row.get(column) and YEAR_MIN <= int(row["year"]) <= YEAR_MAX:
+                yield row["entity"], row["code"], int(row["year"]), float(row[column]) * factor
+
+
 def load_owid(chart: str, column: str, universe: set, factor: float = 1.0) -> dict:
     """Our World in Data chart -> {iso3: {year: value}}."""
     out = defaultdict(dict)
-    with open(RAW / f"owid_{chart}.csv", encoding="utf-8", newline="") as f:
-        for row in csv.DictReader(f):
-            iso3, year = OWID_CODE_FIX.get(row["code"], row["code"]), int(row["year"])
-            if row.get(column) and iso3 in universe and YEAR_MIN <= year <= YEAR_MAX:
-                out[iso3][year] = float(row[column]) * factor
+    for _, code, year, value in owid_rows(chart, column, factor):
+        iso3 = OWID_CODE_FIX.get(code, code)
+        if iso3 in universe:
+            out[iso3][year] = value
+    return out
+
+
+def load_owid_entities(chart: str, column: str, factor: float = 1.0) -> dict:
+    """The same by name, for groups of countries: {name: {year: value}}."""
+    out = defaultdict(dict)
+    for name, _, year, value in owid_rows(chart, column, factor):
+        out[name][year] = value
     return out
 
 

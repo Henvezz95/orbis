@@ -9,6 +9,8 @@ import pytest
 DATA = Path(__file__).resolve().parent.parent / "data"
 sys.path.insert(0, str(DATA.parent / "scripts"))
 from check_refresh import find_problems  # noqa: E402
+from prepare_group_rules import natural_rule  # noqa: E402
+from prepare_groups import combine  # noqa: E402
 from prepare_regions import prepare, read_table  # noqa: E402
 from prepare_imf import join, last_recorded_year, missing_years, read_coverage, read_weo  # noqa: E402
 from prepare_owid import Unusable, read_columns  # noqa: E402
@@ -205,6 +207,8 @@ def test_imf_series_are_well_formed():
         for iso3, (first, *values) in series.items():
             assert 1960 <= first and first + len(values) - 1 < built.year, (key, iso3)
             assert values[0] is not None and values[-1] is not None, (key, iso3)
+    for key in ("debt", "balance", "spending", "revenue"):
+        assert set(data["groups"][key]) == {"EMU", "EUU"}, key
 
 
 def test_imf_estimates_are_left_out():
@@ -217,6 +221,10 @@ def test_imf_estimates_are_left_out():
     series, _, release = read_weo(xml.encode(), {"ITA", "VEN", "XKX"})
     assert series == {"X": {"ITA": {2019: 19.0, 2020: 20.0, 2021: 21.0}, "XKX": {2019: 19.0}}}
     assert release == date(2026, 10, 13)
+    # A group ends with the first of its members to do so
+    xml = xml.replace('Series COUNTRY="VEN"', 'Series COUNTRY="G119"').replace('INDICATOR="X"', 'INDICATOR="PCPIPCH"')
+    series, _, _ = read_weo(xml.encode(), {"G7"}, {"G7": ["ITA", "XKX"]})
+    assert series == {"PCPIPCH": {"G7": {2019: 19.0}}}
 
 
 def test_imf_datasets_join_where_they_agree():
@@ -251,3 +259,76 @@ def test_imf_lines_have_no_false_leaps():
         first, *values = spending[country]
         assert first >= first_year, country
         assert all(abs(b - a) < 10 for a, b in zip(values, values[1:]) if None not in (a, b)), country
+
+
+def group_files():
+    return load("groups.json"), load("group_values.json"), load("group_rules.json")
+
+
+def test_groups_are_well_formed():
+    listed, values, _ = group_files()
+    names = load("indicators.json")["names"]
+    groups = {g["id"]: g for g in values["groups"]}
+    assert [g["id"] for g in listed] == list(groups) and not set(groups) & set(names)
+    for gid, group in groups.items():
+        members = group["members"].split()
+        assert len(members) == len(set(members)) >= 5 and set(members) <= set(names) - {"WLD"}, gid
+    sizes = {gid: len(groups[gid]["members"].split()) for gid in ("EUU", "EMU", "G7", "BRICS", "ASEAN", "OED", "NATO", "ARB")}
+    assert sizes == {"EUU": 27, "EMU": 21, "G7": 7, "BRICS": 11, "ASEAN": 11, "OED": 38, "NATO": 32, "ARB": 22}
+    assert set(load("small_places.json")) <= set(names)
+
+
+def test_group_values_fit_their_members():
+    """Sums and averages of the members, whether published or calculated."""
+    _, values, _ = group_files()
+    bundle = load("indicators.json")
+    metrics, limits = bundle["metrics"], bundle["lastRecorded"]
+    at = lambda series, year: dict(enumerate(series[1:], start=series[0])).get(year)
+    for group in values["groups"]:
+        gid, members = group["id"], group["members"].split()
+        for key in ("population", "gdp"):
+            total = values["metrics"][key].get(gid)
+            parts = [at(metrics[key][m], 2023) if m in metrics[key] else None for m in members]
+            if total and None not in parts and at(total, 2023):
+                assert abs(sum(parts) / at(total, 2023) - 1) < 0.02, (gid, key)  # some continents have a few more territories
+        low, high = (f(at(metrics["lifeexp"][m], 2022) for m in members) for f in (min, max))
+        assert low < at(values["metrics"]["lifeexp"][gid], 2022) < high, gid
+        # Projections of a single member are enough to end the series
+        population = values["metrics"]["population"][gid]
+        own = set(limits["SP.POP.TOTL"][1].split())
+        assert set(members) <= own or population[0] + len(population) - 2 <= limits["SP.POP.TOTL"][0], gid
+    assert values["origin"]["gdp"]["EUU"] == "wb" and values["origin"]["gdp"]["ASEAN"] == "sum"
+
+
+def test_groups_need_data_from_every_member():
+    values = {"AAA": {2000: 1.0, 2001: 2.0, 2004: 4.0}, "BBB": {2001: 4.0, 2002: 5.0, 2004: 8.0}}
+    assert combine(values, ["AAA", "BBB"], None) == {2001: 6.0, 2004: 12.0}
+    weights = {"AAA": {2001: 3.0}, "BBB": {2001: 1.0}}  # also used for the three years after
+    assert combine(values, ["AAA", "BBB"], weights) == {2001: 2.5, 2004: 5.0}
+    assert combine(values, ["AAA", "BBB"], {"AAA": {2001: 3.0}}) == {}
+    assert combine(values, ["AAA", "CCC"], None) == {}
+
+
+def test_group_rules_follow_the_denominator():
+    names = {code: name for code, name, _ in load("indicators.json")["wdi"]["list"]}
+    rule = lambda code, method="Weighted average": natural_rule(code, names[code], method, names, {
+        "NY.GDP.MKTP.KD": "Gap-filled total", "NY.GDP.PCAP.KD": "Weighted average"})
+    assert rule("NY.GDP.MKTP.CD", "Gap-filled total") == "sum"
+    assert rule("NE.EXP.GNFS.ZS") == "gdp" and rule("IT.NET.USER.ZS") == "population"
+    assert rule("SP.DYN.IMRT.IN") == "births" and rule("SL.UEM.TOTL.ZS") == "labor"
+    assert rule("SL.TLF.CACT.FE.ZS") == "women" and rule("SP.ADO.TFRT") == "women_15_19"
+    assert rule("NY.GDP.MKTP.KD.ZG") == "growth:NY.GDP.MKTP.KD" and rule("NY.GDP.PCAP.KD.ZG") == "growth:NY.GDP.PCAP.KD"
+    assert rule("FP.CPI.TOTL.ZG", "Median") == "median"
+    for code in ("SI.POV.GINI", "NY.GDP.MKTP.CN", "PA.NUS.FCRF", "GOV_WGI_CC_EST", "EN.BIR.THRD.NO"):
+        assert rule(code) is None, code
+
+
+def test_group_rules_are_complete():
+    _, _, rules = group_files()
+    codes = {code for code, _, _ in load("indicators.json")["wdi"]["list"]}
+    simple = {"sum", "median", "average"}
+    assert set(rules["rules"]) <= simple | set(rules["weights"])
+    assert {chart.get("combine") for chart in load("owid_catalogue.json")} <= simple | set(rules["weights"]) | {None}
+    factors = {f.lstrip("-") for _, products in rules["weights"].values() for product in products for f in product}
+    assert {f for f in factors if not f.startswith("owid:")} <= codes
+    assert set(rules["growth"].values()) <= set(rules["rules"]["sum"]) | set(rules["rules"]["population"])

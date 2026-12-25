@@ -18,3 +18,7 @@ const countryNames = new Map(Object.entries(BUNDLE.names));
 Object.values(ISO_NUM_MAP).forEach(([iso3, name]) => {
   if (countryNames.has(iso3)) countryNames.set(iso3, name);
 });
+
+// Groups of countries, such as the EU (04_groups.js): id -> { id, name, alias, members: [iso3, ...] }
+const GROUPS = new Map(BUNDLE.groups.map(group => [group.id, { ...group, members: group.members.split(" ") }]));
+GROUPS.forEach(({ name }, id) => countryNames.set(id, name));

@@ -73,6 +73,8 @@ def build_bundle() -> dict:
         "owid": load_json("owid_catalogue.json"),
         "imf": imf_coverage(),
         "regionLists": region_lists(),
+        "groups": load_json("group_values.json")["groups"],
+        "smallPlaces": load_json("small_places.json"),
     }
 
 
@@ -121,7 +123,16 @@ def write_imf() -> None:
     """One small file per indicator; the IMF's own service cannot be used from a web page."""
     imf = load_json("imf.json")
     for key, series in imf["metrics"].items():
-        write_json(DIST / "imf" / f"{key}.json", {"source": imf["meta"]["sources"][key], "built": imf["meta"]["built"], "series": series})
+        write_json(DIST / "imf" / f"{key}.json", {
+            "source": imf["meta"]["sources"][key], "built": imf["meta"]["built"], "series": {**series, **imf["groups"].get(key, {})},
+        })
+
+
+def write_groups() -> None:
+    """Groups of countries: values of the built-in indicators, and how to combine the others."""
+    values = load_json("group_values.json")
+    del values["groups"]  # in the page
+    write_json(DIST / "groups.json", {**values, **load_json("group_rules.json")})
 
 
 def build() -> Path:
@@ -130,6 +141,7 @@ def build() -> Path:
     out.write_text(render_page(), encoding="utf-8")
     write_regions()
     write_imf()
+    write_groups()
     shutil.copytree(SITE, DIST, dirs_exist_ok=True)
     print(f"Built {out.relative_to(ROOT)} ({out.stat().st_size / 1e6:.2f} MB)")
     return out

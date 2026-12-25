@@ -50,7 +50,7 @@ function coarseGeometry(detailed, simplified) {
   };
 }
 
-// ---- The map of a list: { places, others, lines, features }, see 07_globe_canvas.js ----
+// ---- The map of a list: { places, others, dots, lines, features }, see 07_globe_canvas.js ----
 function buildRegionMap(map) {
   // One topology for both kinds of shapes, or one each
   const topologyOf = name => (map.objects ? map : map[name]);
@@ -88,6 +88,7 @@ function buildRegionMap(map) {
     features: regions.features,
     places: regions.shapes,
     others: [...rest, ...neighbours.shapes],
+    dots: [],
     lines: [
       { versions: [0, 1].map(v => rest.map(shape => shape.versions[v])), color: "#8b929a", width: 0.55 },
       borders("neighbours", undefined, "#8b929a", 0.5),

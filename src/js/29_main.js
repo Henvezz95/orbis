@@ -58,6 +58,10 @@ loadWorldTopology()
         id: f.properties.iso3, name: f.properties.displayName, isPlace: true, ...shapeVersions(f.geometry)
       })),
       others: [],
+      dots: Object.entries(BUNDLE.smallPlaces).map(([id, place]) => {
+        countryAnchor.set(id, place);
+        return { id, name: placeName(id), isPlace: true, at: Array.from(unitVectors([place])) };
+      }),
       lines: [{ versions: [borders, borders], color: "#2a2f36", width: 0.55 }]
     };
     updateCountryFills();

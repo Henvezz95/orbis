@@ -1,8 +1,9 @@
 // =========================================================================
 // DRAWING THE GLOBE — on a canvas, instead of an element per country, so that it turns
 // smoothly on phones and tablets. While it moves, 07_globe_webgl.js draws it if it can.
-//     A map is { places, others, lines, features }:
+//     A map is { places, others, dots, lines }:
 //       places    shapes coloured by the indicator, others: shapes around them
+//       dots      { id, name, at, fill, outline }: places too small for a shape, such as Malta
 //       lines     borders, each drawn once: [{ versions, color, width }]
 //     A shape is { id, name, versions, polygons, fill, outline }. Its versions, detailed and coarse,
 //     hold the points as unit vectors, so turning the globe takes two multiplications each.
@@ -211,12 +212,14 @@ function paintGlobe(isMoving) {
   if (map) {
     map.others.forEach(shape => fillShape(shape, view));
     map.places.forEach(shape => fillShape(shape, view));
-    if (hovered && hovered.isPlace) fillShape({ ...hovered, fill: d3.color(hovered.fill).darker(0.234) }, view);
+    const hoveredShape = hovered && hovered.isPlace && !hovered.at ? hovered : null;
+    if (hoveredShape) fillShape({ ...hovered, fill: d3.color(hovered.fill).darker(0.234) }, view);
     map.lines.forEach(({ versions, color, width: lineWidth }) => strokeLines(versions[view.version], view, color, lineWidth));
     map.places.forEach(shape => {
       if (shape.outline) strokeLines([shape.versions[view.version]], view, shape.outline, 1.6);
     });
-    if (hovered && hovered.isPlace && !hovered.outline) strokeLines([hovered.versions[view.version]], view, "#000", 1.35);
+    if (hoveredShape && !hovered.outline) strokeLines([hovered.versions[view.version]], view, "#000", 1.35);
+    drawDots(map.dots, view);
   }
   globeCtx.beginPath();
   globeCtx.arc(view.cx, view.cy, view.k, 0, 2 * Math.PI);
@@ -287,10 +290,45 @@ function scheduleRepaint() {
   });
 }
 
+// ---- Dots: as large as needed to be seen, and slightly larger on a larger globe ----
+const dotRadius = k => 2.3 + 2.7 * Math.max(0, Math.min(1, (k - 150) / 1400));
+const dotPosition = ({ at: [x, y, z] }, { right: [rx, ry], up: [ux, uy, uz], toward: [tx, ty, tz], cx, cy, k }) => (
+  x * tx + y * ty + z * tz > 0.03 ? [cx + k * (x * rx + y * ry), cy - k * (x * ux + y * uy + z * uz)] : null); // null: behind
+
+const DOT_BORDER = { color: "#2a2f36", width: 0.9 };
+function drawDots(dots, view) {
+  dots.forEach(dot => {
+    const at = dotPosition(dot, view);
+    if (!at) return;
+    const isHovered = dot === hovered;
+    globeCtx.beginPath();
+    globeCtx.arc(at[0], at[1], dotRadius(view.k) + (dot.outline || isHovered ? 1 : 0), 0, 2 * Math.PI);
+    globeCtx.fillStyle = isHovered ? d3.color(dot.fill).darker(0.234) : dot.fill;
+    globeCtx.fill();
+    globeCtx.strokeStyle = dot.outline || (isHovered ? "#000" : DOT_BORDER.color);
+    globeCtx.lineWidth = dot.outline ? 2 : isHovered ? 1.35 : DOT_BORDER.width;
+    globeCtx.stroke();
+  });
+}
+
+// The nearest dot up to "reach" px outside its edge: { shape, distance } or null
+function dotNear(x, y, reach) {
+  const view = currentView();
+  let best = null;
+  currentMap().dots.forEach(shape => {
+    const at = dotPosition(shape, view);
+    const distance = at ? Math.hypot(at[0] - x, at[1] - y) - dotRadius(view.k) : Infinity;
+    if (distance <= reach && (!best || distance < best.distance)) best = { shape, distance };
+  });
+  return best;
+}
+
 // ---- Which shape is at a point of the canvas ----
-function shapeAt(x, y) {
+function shapeAt(x, y, dotReach = 2) {
   const map = currentMap();
   const view = currentView();
+  const dot = map && dotReach && dotNear(x, y, dotReach);
+  if (dot) return dot.shape;
   const [across, along] = [(x - view.cx) / view.k, (view.cy - y) / view.k];
   const depth = 1 - across * across - along * along;
   if (!map || depth < 0) return null;
@@ -319,10 +357,10 @@ function containsPoint({ cap, lines }, [x, y, z]) {
 
 // The place whose coast is nearest to a point, among those too small to be hit: { shape, distance } or null
 function smallPlaceNear(x, y, { size, reach }) {
+  let best = dotNear(x, y, reach);
   const view = currentView();
   const { right: [rx, ry], up: [ux, uy, uz], cx, cy, k } = view;
   const distanceTo = (px, py, pz) => Math.hypot(cx + k * (px * rx + py * ry) - x, cy - k * (px * ux + py * uy + pz * uz) - y);
-  let best = null;
   currentMap().places.forEach(shape => {
     const { cap, lines } = shape.versions[view.version];
     const radius = Math.sin(cap.radius) * k;

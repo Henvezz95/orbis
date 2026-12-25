@@ -796,3 +796,92 @@ def test_live_refresh_does_not_bring_projections_back(open_app):
     page.wait_for_selector(f"{WINDOWS}:has-text('Nigeria'):has-text('60.0M')")
     nigeria = page.locator(WINDOWS, has_text="Nigeria").first.inner_text()
     assert str(limit) in nigeria and "70.0M" not in nigeria
+
+
+GROUPS = {g["id"]: g["members"].split() for g in json.loads((ROOT / "data" / "group_values.json").read_text(encoding="utf-8"))["groups"]}
+
+
+def test_groups_are_found_and_compared(open_app):
+    page = open_app("#m=gdppc&w=ITA")
+    page.fill("#country-search", "eu")
+    assert page.locator("#search-results .li-row b").first.inner_text() == "European Union"
+    page.fill("#country-search", "")
+    page.mouse.click(700, 890)
+    page.click(f"{WINDOWS} .popup-add")
+    ideas = page.locator(".add-results .search-item")
+    page.wait_for_function("document.querySelector('.add-results .val').textContent.startsWith('$')")
+    assert ideas.first.inner_text().startswith("European Union 27 countries")
+    names = " ".join(ideas.all_inner_texts())
+    assert "Eurozone" in names and "G7" in names and "World" in names
+    assert "ASEAN" not in names and "Europe 4" not in names  # not Italy's; no data for this indicator
+    ideas.first.click()
+    page.wait_for_selector(".cmp-row:has-text('European Union') .vl:has-text('$')")
+    assert page.locator(".series-line").count() == 2
+    assert page.locator("g.arc").count() == 1  # groups have no arc: their countries are outlined
+    page.wait_for_function("location.hash.includes('w=ITA,EUU')")
+
+
+def test_a_group_shows_its_members(open_app):
+    page = open_app("#m=population&w=EUU")
+    page.wait_for_selector(f"{WINDOWS} .stat-big:has-text('M')")
+    window = page.locator(WINDOWS).first
+    assert window.locator(".popup-iso").inner_text() == "GROUP"
+    window.locator(".see-regions").click()
+    page.wait_for_selector(".toast.show")
+    assert "Austria, Belgium" in page.inner_text(".toast") and "27 countries" in window.inner_text()
+
+
+def test_groups_stay_out_of_rankings_and_counts(open_app):
+    page = open_app("#m=gdp&w=EUU,OED&k=top")
+    page.wait_for_selector(".tool-rank svg text")
+    text = page.inner_text(".tool-rank")
+    assert "United States" in text and "OECD" not in text and "European Union" not in text
+
+
+def test_members_are_combined_with_weights(open_app):
+    """Internet users of the G7: weighted by population, and only for years when all seven have data."""
+    rows = [{"countryiso3code": code, "date": str(year), "value": 90.0 if code == "USA" else 50.0, "countryname": ""}
+            for code in GROUPS["G7"] + ["ESP", "CHN"] for year in range(2010, 2024) if not (code == "JPN" and year == 2023)]
+    rows += [{"countryiso3code": "EUU", "date": "2023", "value": 77.7, "countryname": ""}]
+    answer = lambda route: route.fulfill(json=[{}, rows], headers={"Access-Control-Allow-Origin": "*"})
+    page = open_app("#m=IT.NET.USER.ZS&w=G7;EUU", before=lambda p: p.route("**/api.worldbank.org/**IT.NET.USER.ZS**", answer))
+    page.wait_for_selector(f"{WINDOWS}:has-text('G7: average of its 7 members')")
+    metrics = BUNDLED["metrics"]["population"]
+    people = {code: metrics[code][2022 - metrics[code][0] + 1] for code in GROUPS["G7"]}
+    expected = 50 + 40 * people["USA"] / sum(people.values())
+    g7 = page.locator(WINDOWS, has_text="G7").first
+    assert f"{expected:.1f}%" in g7.inner_text() and "2022" in g7.inner_text() and "2023" not in g7.inner_text()
+    assert "weighted by population" in g7.locator(".source-names").get_attribute("title")
+    published = page.locator(WINDOWS, has_text="European Union").first.inner_text()
+    assert "77.7%" in published and "average of" not in published
+
+
+def test_what_cannot_be_combined_says_so(open_app):
+    rows = [{"countryiso3code": code, "date": str(year), "value": 30.0 + year % 5, "countryname": ""}
+            for code in GROUPS["G7"] for year in range(2015, 2022)]
+    answer = lambda route: route.fulfill(json=[{}, rows], headers={"Access-Control-Allow-Origin": "*"})
+    page = open_app("#m=SI.POV.GINI&w=G7", charts=False, before=lambda p: p.route("**/api.worldbank.org/**GINI**", answer))
+    page.wait_for_selector(f"{WINDOWS} .chart-empty:has-text('cannot be added up or averaged')")
+
+
+def test_microstates_are_dots(open_app):
+    page = open_app("#m=gdppc&w=ITA&r=-14.5,-36.0,1.00")
+    wait_for_globe(page)
+    left, _, right, _ = globe_box(page)
+    radius = (right - left) / 2
+    x, y = globe_centre(page)
+    page.mouse.move(x, y)  # Malta, in the middle
+    page.wait_for_selector("#globe-tooltip:has-text('Malta')")
+    page.mouse.click(x, y)
+    page.wait_for_selector(f"{WINDOWS} .popup-name:has-text('Malta')")
+    page.wait_for_function("document.querySelectorAll('g.arc').length === 2")
+    page.mouse.move(x, y - radius * 0.05)  # open sea, or Sicily: not Malta any more
+    page.wait_for_timeout(200)
+    assert "Malta" not in page.inner_text("#tt-name") or not page.locator("#globe-tooltip").is_visible()
+
+
+def test_groups_on_phones(open_app):
+    page = open_app("#m=gdppc&w=ITA", viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
+    page.locator(f"{WINDOWS} .popup-add").first.tap()
+    page.locator(".ph-search-list .li-chip", has_text="Eurozone").tap()
+    page.wait_for_selector(".cmp-row:has-text('Eurozone') .vl:has-text('$')")
