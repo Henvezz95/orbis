@@ -1,6 +1,7 @@
 // =========================================================================
-// NOTES ON THE DATA — the "i" under a chart, shown only when there is something to say:
-//     figures that are contested, or joined or calculated from several sources.
+// NOTES ON THE DATA — the "i" under a chart: what the indicator measures, in its publisher's
+//     words if it is downloaded. It is red when there is more to know: figures that are contested, estimated, or
+//     joined or calculated from several sources, and errors that were left out.
 //     For places with disputed borders, it also says how the map draws them.
 //     Written by hand in data/notes.json; the World Bank's own remarks on single countries are
 //     collected by scripts/prepare_notes.py. For groups the text is worked out here.
@@ -15,6 +16,13 @@ const BORDER_NOTES = new Map(BUNDLE.notes.borders.flatMap(({ places, text, sourc
 const WORLD_BANK_NOTES = BUNDLE.notes.worldBank;
 const WORLD_BANK_SOURCE = [BUNDLE.notes.sources.wb];
 const codeOf = m => m.wbCode || m.key;
+const definitionOf = m => [m.about || []].flat(); // one text, or a definition and a footnote
+
+// A note that several indicators of Our World in Data share; without a source of its own: their page
+function aboutNote(key, page) {
+  const { text, sources } = BUNDLE.notes.about[key];
+  return { text, sources: sources ? sources.split(" ").map(name => BUNDLE.notes.sources[name]) : [["Our World in Data", page]] };
+}
 
 function worldBankRemarks(code, id) {
   const { exchange, ppp, joined, breaks } = WORLD_BANK_NOTES;
@@ -58,8 +66,9 @@ function dataNotes(m, ids) {
   const aboutPlaces = ids.flatMap(id => (GROUPS.has(id)
     ? groupRemarks(m, id).map(text => ({ place: id, text, sources: [] }))
     : [...DATA_NOTES.filter(note => note.place === id && note.matches.test(code)),
+      ...(m.removed && m.removed.has(id) ? [{ place: id, text: m.removed.get(id), sources: [] }] : []),
       ...worldBankRemarks(code, id).map(text => ({ place: id, text, sources: WORLD_BANK_SOURCE }))]));
-  return [...aboutPlaces, ...DATA_NOTES.filter(note => !note.place && note.matches.test(code))];
+  return [...aboutPlaces, ...DATA_NOTES.filter(note => !note.place && note.matches.test(code)), ...(m.notes || [])];
 }
 
 const borderNotes = ids => ids.filter(id => BORDER_NOTES.has(id)).map(id => BORDER_NOTES.get(id));
@@ -73,6 +82,12 @@ let notesButton = null; // the one that opened it
 
 function fillNotes(panel, { metric, countries }) {
   const [aboutData, aboutBorders] = [dataNotes(metric, countries), borderNotes(countries)];
+  const definition = definitionOf(metric);
+  if (definition.length) {
+    const sources = metric.aboutSource ? [metric.aboutSource] : [];
+    addNotes(panel, definition.map((text, i) => ({ text, sources: i === definition.length - 1 ? sources : [] })), "What it measures");
+    if (aboutData.length) panel.append(makeEl("div", "notes-part", "Good to know"));
+  }
   addNotes(panel, aboutData, metric.label);
   if (aboutData.length) addHelpLink(panel, "How the data is chosen ›", "help-data");
   if (!aboutBorders.length) return;

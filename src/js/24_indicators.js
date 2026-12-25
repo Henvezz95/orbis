@@ -12,6 +12,9 @@ function plainNumber(v) {
   return d3.format(".2~r")(v); // two significant digits below 1
 }
 
+// For counts and ratings: "3", not "3.00"; the average of a group can still have decimals
+const wholeNumber = v => (Number.isInteger(v) && Math.abs(v) < 1e4 ? d3.format(",d")(v) : plainNumber(v));
+
 function axisNumber(v) {
   return Math.abs(v) >= 1e4 ? fmtCompactAxis(v) : fmtTrim(+v.toPrecision(3));
 }
@@ -19,13 +22,17 @@ function axisNumber(v) {
 const signedDegrees = digits => v => `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v).toFixed(digits)} °C`;
 
 // format: "percent", "dollar", "temperature" (a change in °C) or "number"
-function inferDisplay(format, values, warmLimit) {
+function inferDisplay(format, values, { warmLimit, isWhole }) {
   const isPct = format === "percent";
   const isUsd = format === "dollar";
   const sorted = values.slice().sort(d3.ascending);
   const lo = d3.quantileSorted(sorted, 0.05);
   const hi = d3.quantileSorted(sorted, 0.95);
   const min = sorted[0];
+  // Amounts such as harvests: zero in many countries, and very different in size in the others
+  const above0 = sorted.filter(v => v > 0);
+  const [low, middle] = [0.1, 0.5].map(p => d3.quantileSorted(above0, p));
+  const isAmount = !isPct && min === 0 && above0.length > 20 && hi / low > 1000 && hi / middle > 10;
 
   let color;
   let legendTicks;
@@ -36,9 +43,10 @@ function inferDisplay(format, values, warmLimit) {
     const m = Math.max(-lo, hi);
     color = { type: "diverging", domain: [-m, 0, m], interpolator: d3.interpolateRdBu, t0: 0 };
     legendTicks = d3.scaleLinear().domain([-m, m]).ticks(4);
-  } else if (min >= 0 && lo > 0 && hi / lo > 30) {
-    color = { type: "log", domain: [lo, hi], interpolator: d3.interpolatePuBuGn, t0: 0.1 };
-    legendTicks = yTicksFor(d3.scaleLog().domain([lo, hi]), true).slice(0, 6);
+  } else if (isAmount || (min >= 0 && lo > 0 && hi / lo > 30)) {
+    const domain = [isAmount ? low : lo, hi];
+    color = { type: "log", domain, interpolator: d3.interpolatePuBuGn, t0: 0.1 };
+    legendTicks = yTicksFor(d3.scaleLog().domain(domain), true).slice(0, 6);
   } else {
     const max = sorted[sorted.length - 1];
     // Mostly identical values (often zeros): fall back to the full range
@@ -48,7 +56,8 @@ function inferDisplay(format, values, warmLimit) {
   }
 
   const isTemperature = format === "temperature";
-  const fmt = isTemperature ? signedDegrees(2) : isUsd ? (v => fmtCompact(v, "$")) : isPct ? (v => `${plainNumber(v)}%`) : plainNumber;
+  const number = isWhole ? wholeNumber : plainNumber;
+  const fmt = isTemperature ? signedDegrees(2) : isUsd ? (v => fmtCompact(v, "$")) : isPct ? (v => `${number(v)}%`) : number;
   const fmtAxis = isTemperature ? (v => `${axisNumber(v)}°`) : isUsd ? (v => fmtCompactAxis(v, "$")) : isPct ? (v => `${axisNumber(v)}%`) : axisNumber;
   const maxAbs = d3.max(values, v => Math.abs(v));
   return {
@@ -57,7 +66,7 @@ function inferDisplay(format, values, warmLimit) {
     fmt,
     fmtAxis,
     allowNegative: min < 0,
-    chartModes: color.type === "log"
+    chartModes: color.type === "log" && min > 0
       ? [{ id: "lin", label: "Lin" }, { id: "log", label: "Log" }]
       : [{ id: "auto", label: "Auto" }, { id: "lin", label: "From 0" }],
     deltaDigits: maxAbs < 10 ? 2 : maxAbs < 1000 ? 1 : 0,
@@ -68,7 +77,7 @@ function inferDisplay(format, values, warmLimit) {
 async function downloadIndicator(entry) {
   const provider = PROVIDERS[entry.provider];
   if (provider.open) return provider.open(entry);
-  const { points, label, short, unit, format, credit, source, built } = await provider.load(entry);
+  const { points, label, short, unit, format, credit, source, built, about, aboutSource, notes, removed } = await provider.load(entry);
 
   const dataKey = `catalogue:${entry.key}`;
   const map = new SeriesMap(dataKey);
@@ -79,7 +88,8 @@ async function downloadIndicator(entry) {
   const latestValues = Array.from(map.entries()).filter(([k]) => k !== WORLD).map(([, e]) => e.latest.value);
   if (latestValues.length < 5) throw new Error(`only ${countText(latestValues.length, "country has", "countries have")} data for it`);
 
-  const display = inferDisplay(format, latestValues, WARM_COLOR_LIMITS[entry.key]);
+  const isWhole = Array.from(points.values()).every(list => list.every(p => Number.isInteger(p.value)));
+  const display = inferDisplay(format, latestValues, { warmLimit: WARM_COLOR_LIMITS[entry.key], isWhole });
   // The full history may go below zero even if the latest values do not
   display.allowNegative = Array.from(map.values()).some(e => e.min.value < 0);
   store.set(dataKey, map);
@@ -107,6 +117,10 @@ async function downloadIndicator(entry) {
     worldLabel: "World",
     sourceText: credit,
     source,
+    about,
+    aboutSource,
+    notes,
+    removed,
     built,
     liveLabel: `Live ${provider.name}`
   };

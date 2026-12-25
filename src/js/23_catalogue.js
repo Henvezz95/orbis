@@ -16,15 +16,20 @@ const THEMES = [
   { id: "health", name: "Health" },
   { id: "education", name: "Education & science" },
   { id: "environment", name: "Energy & environment" },
+  { id: "food", name: "Food & farming" },
   { id: "society", name: "Society" }
 ];
 
-const OWID_THEMES = {
-  "Income & work": "work", "Health": "health", "Education & research": "education",
-  "Emissions & climate": "environment", "Energy & electricity": "environment",
-  "Environment": "environment", "Food & agriculture": "environment",
-  "Democracy & rights": "society", "War & violence": "society", "Wellbeing & society": "society"
-};
+const OWID_THEMES = Object.fromEntries(Object.entries({
+  economy: ["Trade, taxes & savings", "Tourism & travel", "Mining & raw materials", "Foreign aid"],
+  work: ["Income & work"],
+  population: ["Births, deaths & ageing"],
+  health: ["Health", "Causes of death", "Cancer", "Infections & vaccines", "Alcohol, tobacco & drugs"],
+  education: ["Education & research", "Technology & space"],
+  environment: ["Emissions & climate", "CO₂ by source", "Energy & electricity", "Environment", "Forests", "Disasters"],
+  food: ["Food & diet", "Crops: harvest", "Crops: yield", "Animals & fish", "Farmland & fertilizer"],
+  society: ["Wellbeing & society", "Values & beliefs", "Democracy & rights", "How power works", "Women & men", "Crime & justice", "War & violence"]
+}).flatMap(([theme, topics]) => topics.map(topic => [topic, theme])));
 
 const owidGroup = chart => `${chart.topic}, from Our World in Data`;
 
@@ -52,7 +57,9 @@ const WB_FAMILIES = [
   [/^EN\.GHG/, "environment", "Greenhouse gases"],
   [/^EN\.ATM/, "environment", "Air pollution"],
   [/^EG/, "environment", "Energy"],
-  [/^AG/, "environment", "Land and farming"],
+  [/^AG\.(PRD|YLD|CON)|^AG\.LND\.(AGRI|ARBL|CREL|CROP|IRIG|TRAC)/, "food", "Farming"],
+  [/^ER\.FSH/, "food", "Fishing"],
+  [/^AG/, "environment", "Land and forests"],
   [/^(EN|ER)/, "environment", "Water, nature and disasters"],
   [/^SL\.UEM/, "work", "Unemployment"],
   [/^SL\.TLF/, "work", "Labour force"],
@@ -81,11 +88,16 @@ const WB_FAMILIES = [
 // ---- Public finances, from the IMF ----
 const IMF_GROUP = "Government budget";
 const IMF_INDICATORS = [
-  { id: "debt", name: "Public debt", short: "DEBT", unit: "% of GDP", popular: true, words: "national sovereign government gross debt" },
-  { id: "balance", name: "Budget deficit or surplus", short: "DEFICIT", unit: "% of GDP, below 0 = deficit", popular: true, words: "public deficit budget balance net lending borrowing" },
-  { id: "spending", name: "Government spending", short: "SPENDING", unit: "% of GDP", words: "public expenditure expense" },
-  { id: "revenue", name: "Government revenue", short: "REVENUE", unit: "% of GDP", words: "public income taxes" },
-  { id: "interest", name: "Interest on public debt", short: "INTEREST", unit: "% of GDP", words: "government interest payments cost of debt" }
+  { id: "debt", name: "Public debt", short: "DEBT", unit: "% of GDP", popular: true, words: "national sovereign government gross debt",
+    about: "What the government owes, before subtracting what it owns. In most countries it includes regions, cities and social security." },
+  { id: "balance", name: "Budget deficit or surplus", short: "DEFICIT", unit: "% of GDP, below 0 = deficit", popular: true, words: "public deficit budget balance net lending borrowing",
+    about: "What the government takes in minus what it spends in a year, interest included." },
+  { id: "spending", name: "Government spending", short: "SPENDING", unit: "% of GDP", words: "public expenditure expense",
+    about: "Everything the government spends in a year, including investment and interest. In most countries it includes regions, cities and social security." },
+  { id: "revenue", name: "Government revenue", short: "REVENUE", unit: "% of GDP", words: "public income taxes",
+    about: "Taxes, social contributions, grants and other income of the government. In most countries it includes regions, cities and social security." },
+  { id: "interest", name: "Interest on public debt", short: "INTEREST", unit: "% of GDP", words: "government interest payments cost of debt",
+    about: "What the government pays in interest on its debt in a year." }
 ];
 const IMF_PAGES = {
   weo: { name: "IMF", url: "https://data.imf.org/en/datasets/IMF.RES:WEO" },
@@ -179,6 +191,8 @@ async function loadWorldBank(entry) {
     unit,
     format: /%/.test(unit) ? "percent" : /US\$/.test(unit) ? "dollar" : "number",
     credit: `World Bank WDI ${entry.code}${org ? ` — ${shortenWords(org, 150)}` : ""}${limit ? `; without UN projections (after ${limit[0]})` : ""}`,
+    about: definitionFrom(meta.sourceNote),
+    aboutSource: ["World Bank", `https://data.worldbank.org/indicator/${entry.code}`],
     source: { name: "World Bank", url: `https://data.worldbank.org/indicator/${entry.code}` }
   };
   return gaps ? fillGaps(result, gaps) : result;
@@ -203,7 +217,7 @@ async function fillGaps(result, fileName) {
 }
 
 async function loadImf(entry) {
-  const { id, unit, name, short } = entry.imf;
+  const { id, unit, name, short, about } = entry.imf;
   const file = await fetchBesidePage(`imf/${id}.json`, entry.key);
   const points = new Map();
   Object.entries(file.series).forEach(([iso3, [first, ...values]]) => {
@@ -212,7 +226,7 @@ async function loadImf(entry) {
     });
   });
   return {
-    points, label: name, short, unit, format: "percent", credit: file.source, built: file.built,
+    points, about, label: name, short, unit, format: "percent", credit: file.source, built: file.built,
     source: id === "interest" ? IMF_PAGES.history : IMF_PAGES.weo
   };
 }
@@ -241,31 +255,91 @@ function parseOwidCsv(text, column) {
   return points;
 }
 
-// A running total stays the same in years without a row
-function keepRunningTotals(points) {
-  const lastYear = d3.max(points.values(), list => d3.max(list, p => p.year));
-  points.forEach(list => {
-    list.sort((a, b) => a.year - b.year).slice().forEach((p, i, all) => {
-      const next = i + 1 < all.length ? all[i + 1].year : lastYear + 1;
-      for (let year = p.year + 1; year < next; year++) list.push({ year, value: p.value });
-    });
+// [2012, 2013, 2014, 2016] -> "2012–2014 and 2016"
+function yearRanges(years) {
+  const ranges = [];
+  years.slice().sort((a, b) => a - b).forEach(year => {
+    const last = ranges[ranges.length - 1];
+    if (last && year === last[1] + 1) last[1] = year;
+    else ranges.push([year, year]);
   });
-  return points;
+  return ranges.map(([a, b]) => (a === b ? a : `${a}–${b}`)).join(", ").replace(/, ([^,]*)$/, " and $1");
+}
+
+// Takes out errors of the source, as data/owid_charts.json says; scripts/prepare_owid.py does the
+// same. Returns what is missing now: Map(place -> why)
+function removeErrors(points, { limits: [low, high] = [-Infinity, Infinity], leave_out: known = {}, until = Infinity }) {
+  const removed = new Map();
+  points.forEach((list, place) => {
+    const { years = [], why } = known[place] || {};
+    const isImpossible = p => p.value < low || p.value > high;
+    const impossible = list.filter(isImpossible);
+    const listed = list.filter(p => years.includes(p.year));
+    if (impossible.length) {
+      const [from, to] = d3.extent(impossible, p => p.value).map(plainNumber);
+      removed.set(place, `Left out: ${yearRanges(impossible.map(p => p.year))}. The source has ${from === to ? from : `values from ${from} to ${to}`}, which is not plausible.`);
+    } else if (listed.length) {
+      removed.set(place, `Left out: ${yearRanges(listed.map(p => p.year))}. ${why[0].toUpperCase()}${why.slice(1)}.`);
+    }
+    const kept = list.filter(p => !isImpossible(p) && !years.includes(p.year) && p.year <= until);
+    if (kept.length) points.set(place, kept);
+    else points.delete(place);
+  });
+  return removed;
+}
+
+// Years without a row: a running total stays the same, and no events are zero events
+function fillMissingYears(points, missing) {
+  const [first, last] = d3.extent(Array.from(points.values()).flat(), p => p.year);
+  points.forEach(list => {
+    const values = new Map(list.map(p => [p.year, p.value]));
+    let total = 0;
+    for (let year = missing === "same" ? d3.min(values.keys()) : first; year <= last; year++) {
+      if (values.has(year)) total = values.get(year);
+      else list.push({ year, value: missing === "same" ? total : 0 });
+    }
+  });
+}
+
+// What an indicator measures, in the words of its publisher: without links and markup, and not too long
+const LONGEST_DEFINITION = 600;
+function definitionFrom(...texts) {
+  const clean = texts.filter(Boolean).map(text => text.replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/(\*\*|\b_|_\b)/g, "").replace(/^\s*[-*] /gm, "").replace(/\s+/g, " ").trim());
+  // The second text only if the first one says little
+  const text = clean.length > 1 && clean[0].length < 60 ? clean.slice(0, 2).join(" ") : clean[0] || "";
+  if (text.length <= LONGEST_DEFINITION) return text;
+  const start = text.slice(0, LONGEST_DEFINITION);
+  return `${start.slice(0, Math.max(start.lastIndexOf(". ") + 1, 300)).trim()} …`;
 }
 
 async function loadOwid(entry) {
-  const { slug, column, unit, format, source, publisher, size, running_total: isRunningTotal } = entry.owid;
-  const text = await download(
-    `https://ourworldindata.org/grapher/${slug}.csv?v=1&csvType=full&useColumnShortNames=true`, "Our World in Data",
-    { key: entry.key, meter: sizeMeter(size) });
+  const { slug, view, column, unit, format, source, publisher, size, missing, footnote = true, people_projected_from: projectedFrom } = entry.owid;
+  const address = kind => `${OWID_PAGE}${slug}.${kind}?v=1&csvType=full&useColumnShortNames=true${view ? `&${view}` : ""}`;
+  const [text, details] = await Promise.all([
+    download(address("csv"), "Our World in Data", { key: entry.key, meter: sizeMeter(size) }),
+    download(address("metadata.json"), "Our World in Data").then(JSON.parse).catch(() => ({ chart: {}, columns: {} })) // then without a definition
+  ]);
   const points = parseOwidCsv(text, column);
+  const removed = removeErrors(points, entry.owid);
+  if (missing) fillMissingYears(points, missing);
+  const page = `${OWID_PAGE}${slug}${view ? `?${view}` : ""}`;
+  const notes = (entry.owid.notes || []).map(key => aboutNote(key, page));
+  if (missing) notes.push({ text: missing === "same" ? "A running total: it stays the same in years when the source has nothing to add." : "Years without an entry in the source count as zero.", sources: [] });
+  if (projectedFrom) notes.push({ text: `From ${projectedFrom} on, the number of people it is divided by is the UN’s projection.`, sources: [] });
   return {
-    points: isRunningTotal ? keepRunningTotals(points) : points,
+    points,
+    removed,
+    notes,
+    about: [
+      definitionFrom(details.chart.subtitle, (details.columns[column] || {}).descriptionShort),
+      footnote ? definitionFrom(details.chart.note) : ""
+    ].filter(Boolean),
+    aboutSource: ["Our World in Data", page],
     label: entry.name,
     unit,
     format,
     credit: `${shortenWords(source, 150)}, via Our World in Data (CC BY)`,
-    source: { name: `${publisher || shorten(source.split(/ \(|;/)[0], 40)}, ${VIA_OWID}`, url: `${OWID_PAGE}${slug}` }
+    source: { name: `${publisher || shorten(source.split(/ \(|;/)[0], 40)}, ${VIA_OWID}`, url: page }
   };
 }
 
@@ -309,7 +383,7 @@ METRICS.forEach(m => addIndicator({
 }, `${m.tab} ${wbWords.get(m.key) || ""}`));
 
 BUNDLE.owid.forEach(chart => addIndicator({
-  key: `owid:${chart.slug}`, code: `owid:${chart.slug}`, level: "countries", provider: "owid", owid: chart,
+  key: `owid:${chart.id || chart.slug}`, code: `owid:${chart.id || chart.slug}`, level: "countries", provider: "owid", owid: chart,
   theme: OWID_THEMES[chart.topic], group: owidGroup(chart), popular: !!chart.popular,
   name: chart.name,
   note: `${chart.unit} · ${chart.countries} countries, ${chart.years.join("–")} · Our World in Data`

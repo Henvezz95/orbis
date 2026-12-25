@@ -34,7 +34,8 @@ def load(name: str):
 
 # ---- Downloads, kept in raw/owid/; an empty file means that the chart may not be downloaded ----
 def cached(url: str) -> bytes:
-    path = CACHE / re.sub(r"\?.*", "", url.rsplit("/", 1)[1])
+    name, _, view = url.rsplit("/", 1)[1].replace(OWID_QUERY, "").partition("&")
+    path = CACHE / (f"{view.replace('&', '_')}.{name}" if view else name)
     if not path.exists():
         try:
             path.write_bytes(fetch(url))
@@ -51,6 +52,10 @@ def settings_of(slug: str) -> dict | None:
         return json.loads(cached(f"{OWID}/{slug}.config.json"))
     except DownloadError:
         return None
+
+
+def key_of(chart: dict) -> str:
+    return chart.get("id", chart["slug"])
 
 
 def charts_to_check(known: set) -> tuple:
@@ -162,18 +167,18 @@ def likeness(x: np.ndarray, y: np.ndarray, correlation: float, places: int) -> s
 def main() -> None:
     CACHE.mkdir(parents=True, exist_ok=True)
     names = set(load("indicators.json")["names"])
-    in_app = {chart["slug"]: chart for chart in load("owid_charts.json")}
+    in_app = {key_of(chart): chart for chart in load("owid_charts.json")}
     review = DATA / "owid_review.csv"
     decisions = {}
     if review.exists():
         with review.open(encoding="utf-8", newline="") as file:
             decisions = {row["slug"]: row["decision"] for row in csv.DictReader(file)}
 
-    charts, pages = charts_to_check(set(in_app))
+    charts, pages = charts_to_check({chart["slug"] for chart in in_app.values()})
     slugs = [*charts, *sorted(pages), *in_app]
     with concurrent.futures.ThreadPoolExecutor(4) as pool:
         for slug in slugs:
-            pool.submit(prepare_owid.download_chart, slug, cached)
+            pool.submit(prepare_owid.download_chart, in_app.get(slug, {"slug": slug}), cached)
     table, entries, problems = Table(sorted(names)), {}, Counter()
     add_indicators_of_the_app(table)
     for slug in slugs:

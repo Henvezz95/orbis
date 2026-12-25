@@ -27,8 +27,14 @@ class QuietHandler(http.server.SimpleHTTPRequestHandler):
 
 def fake_owid(route):
     """A tiny chart: blank and future values must be ignored, zeros kept."""
-    slug = route.request.url.split("/grapher/")[1].split(".csv")[0]
-    column = next(chart["column"] for chart in OWID_CHARTS if chart["slug"] == slug)
+    slug, _, kind = route.request.url.split("/grapher/")[1].split("?")[0].partition(".")
+    column = next(chart["column"] for chart in OWID_CHARTS
+                  if chart["slug"] == slug and route.request.url.endswith(chart.get("view", "")))
+    if kind == "metadata.json":
+        details = {"chart": {"subtitle": "Emissions from [fossil fuels](#dod:fossil) and industry, **without** land use, as countries report them."},
+                   "columns": {column: {"descriptionShort": "Not needed."}}}
+        route.fulfill(body=json.dumps(details), content_type="application/json", headers={"Access-Control-Allow-Origin": "*"})
+        return
     rows = [f"entity,code,year,{column}"]
     for i, code in enumerate(["ITA", "KOR", "FRA", "DEU", "ESP", "USA", "CHN", "OWID_KOS", "OWID_WRL"], start=1):
         rows += [f"x,{code},1990,{i}", f"x,{code},2000,", f"x,{code},2010,0", f"x,{code},2020,{i * 2}", f"x,{code},2099,999"]
@@ -301,7 +307,7 @@ def test_indicator_from_the_list(open_app):
     page.click(".wh-list .li-row:has-text('CO₂ emissions per capita')")
     page.wait_for_selector("#legend-title:text('CO₂ emissions per capita')")
     assert page.inner_text("#legend-coverage") == "8 countries · 1990–2020 · latest values all from 2020"
-    assert page.inner_text(".stat-big") == "2.00"
+    assert page.inner_text(".stat-big") == "2"
     assert "Our World in Data" in page.text_content("#legend-source")
     set_year(page, 2010)
     assert page.inner_text(".stat-big") == "0"
@@ -895,7 +901,8 @@ def test_notes_explain_contested_and_calculated_figures(open_app):
     page = open_app("#m=population&w=CYP,EUU;ITA;VAT")
     page.wait_for_function("""document.querySelector('.popup-win .cmp-list').innerText.includes("452M")""")
     windows = page.locator(".popup-win")
-    assert windows.nth(1).locator(".notes-btn").is_hidden()  # nothing to say about Italy
+    assert "quiet" in windows.nth(1).locator(".notes-btn").get_attribute("class")  # only a definition for Italy
+    assert "quiet" not in windows.nth(0).locator(".notes-btn").get_attribute("class")
     assert windows.nth(2).locator(".source-line").inner_text().endswith("Source: UN, via Our World in Data")
 
     windows.nth(2).locator(".popup-close").click()  # it lies over the first one
@@ -927,6 +934,48 @@ def test_notes_on_phones(open_app):
     assert "average of its 11 members, weighted by population" in panel.inner_text() and "multinational" in panel.inner_text()
     panel.locator(".notes-more").tap()
     assert page.locator("#help-data").is_visible()
+
+
+def test_definitions_errors_and_other_views_of_a_page(open_app):
+    chart = next(c for c in OWID_CHARTS if c["slug"] == "co-emissions-per-capita")
+    asked = []
+
+    def before(page):
+        rows = [f"entity,code,year,{chart['column']}", *(f"x,{code},{year},{value}" for code, year, value in (
+            ("ITA", 2018, 5), ("ITA", 2019, 6), ("OMN", 2018, 15), ("OMN", 2019, 1), ("SXM", 1990, 600), ("SXM", 2000, 20),
+            ("FRA", 2018, 5), ("DEU", 2018, 9), ("ESP", 2018, 5.5)))]
+        page.route("**/co-emissions-per-capita.csv**", lambda route: route.fulfill(
+            body="\n".join(rows), headers={"Access-Control-Allow-Origin": "*"}))
+        page.on("request", lambda request: asked.append(request.url))
+
+    page = open_app(f"#m={CO2}&w=ITA;OMN,SXM", before=before)
+    page.wait_for_selector("#legend-title:text('CO₂ emissions per capita')")
+    italy, islands = page.locator(f"{WINDOWS} .notes-btn").all()
+    italy.click()
+    notes = page.locator(".notes-menu")
+    assert "Emissions from fossil fuels and industry, without land use, as countries report them." in notes.inner_text()
+    assert notes.locator("a:has-text('Our World in Data')").first.get_attribute("href").endswith("/grapher/co-emissions-per-capita")
+    page.keyboard.press("Escape")
+    islands.click()
+    assert "Left out: 2019. The source has almost no emissions from oil" in notes.inner_text()
+    assert "Left out: 1990. The values before 1992" in notes.inner_text()
+    page.keyboard.press("Escape")
+    set_year(page, 2019)
+    assert "15.0" in page.locator(".cmp-row:has-text('Oman')").inner_text()  # still the value of 2018
+
+    page = open_app("#m=owid:oil-production-by-region&w=ITA", before=before)
+    page.wait_for_selector("#legend-title:text('Oil production')")
+    assert any("/fossil-fuels.csv?" in url and url.endswith("fuel=oil&metric=production&per_capita=total") for url in asked)
+
+
+def test_years_without_an_event_count_as_zero(open_app):
+    page = open_app("#m=owid:significant-earthquakes&w=ITA")
+    page.wait_for_selector("#btn-indicator:has-text('arthquakes')")
+    for year, value in ((1990, "1"), (2005, "0"), (2020, "2")):
+        set_year(page, year)
+        assert page.inner_text(".stat-big") == value
+    page.locator(f"{WINDOWS} .notes-btn").click()
+    assert "Years without an entry in the source count as zero" in page.locator(".notes-menu").inner_text()
 
 
 def test_disputed_areas_are_striped_and_explained(open_app):
@@ -1096,7 +1145,7 @@ def test_running_totals_stay_in_years_without_a_new_value(open_app):
     """Objects launched into space: the source has a row only for years with a launch."""
     page = open_app("#m=owid:cumulative-number-of-objects-launched-into-outer-space&w=ITA")
     page.wait_for_selector("#btn-indicator:has-text('Objects launched')")
-    assert page.inner_text(".stat-big") == "2.00"  # fake_owid: 1 in 1990, 0 in 2010, 2 in 2020
-    for year, value in ((2005, "1.00"), (2019, "0"), (2021, "2.00")):
+    assert page.inner_text(".stat-big") == "2"  # fake_owid: 1 in 1990, 0 in 2010, 2 in 2020
+    for year, value in ((2005, "1"), (2019, "0"), (2021, "2")):
         set_year(page, year)
         assert page.inner_text(".stat-big") == value

@@ -237,7 +237,8 @@ function fillIndicatorList(panel, { query, choose, title }) {
       const stars = starredEntries();
       list.append(...section("Your starred indicators", stars));
       if (!stars.length) list.append(makeEl("div", "li-note", "Tap a star to keep an indicator at hand"));
-      list.append(...section(level.isRegions ? "More" : "Popular", own.filter(d => d.popular && !stars.includes(d))));
+      const order = d => 2 * THEMES.findIndex(t => t.id === d.theme) + (d.provider === "owid" ? 1 : 0);
+      list.append(...section(level.isRegions ? "More" : "Popular", d3.sort(own.filter(d => d.popular && !stars.includes(d)), order)));
       if (Array.isArray(starred[level.id])) {
         const restore = makeEl("button", "li-link", "Restore the original stars");
         restore.addEventListener("click", () => {

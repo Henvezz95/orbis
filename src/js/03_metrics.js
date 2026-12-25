@@ -5,6 +5,7 @@
 //    wbCode:     World Bank indicator used for the optional live refresh
 //    color:      globe color scale (t0 trims the near-white end of the ramp)
 //    theme:      where it is listed (THEMES in 23_catalogue.js)
+//    about:      what it measures, shown behind the "i" under a chart
 //    chartModes: Y-axis options in chart windows ("auto", "lin", "log" or a fixed domain)
 //    goodDir:    which direction colors the footer delta green (null = neutral)
 // =========================================================================
@@ -22,6 +23,7 @@ let gdpMeasure = "nominal";
 const METRICS = [
   {
     key: "gdp", theme: "economy", tab: "GDP", label: "GDP", short: "GDP",
+    about: "The value of all goods and services produced in a country in a year. Nominal: in the prices and exchange rates of that year. Real: without inflation, in the prices of 2015. PPP: adjusted for the different price levels of countries, in the prices of 2021.",
     // unit, unitShort, color, legendTicks, wbCode and dataKey come from the selected GDP measure
     variants: {
       nominal: {
@@ -49,6 +51,7 @@ const METRICS = [
   },
   {
     key: "gdppc", theme: "economy", tab: "GDP/capita", label: "GDP per capita", short: "GDP/CAP",
+    about: "GDP divided by the number of people: how much a country produces per person, not how much people earn. Nominal: in the prices and exchange rates of that year. Real: without inflation, in the prices of 2015. PPP: adjusted for the different price levels of countries, in the prices of 2021.",
     variants: {
       nominal: {
         dataKey: "gdppc_nom", scale: 1, wbCode: "NY.GDP.PCAP.CD",
@@ -75,6 +78,7 @@ const METRICS = [
   },
   {
     key: "fertility", theme: "population", tab: "Fertility", label: "Fertility rate", short: "TFR",
+    about: "How many children a woman would have in her life if the birth rates of that year stayed the same at every age. Without migration, a population keeps its size at about 2.1.",
     unit: "children per woman (total fertility rate)", unitShort: "children / woman",
     scale: 1, wbCode: "SP.DYN.TFRT.IN",
     color: { type: "linear", domain: [0.8, 6.5], interpolator: d3.interpolateYlOrRd, t0: 0 },
@@ -89,6 +93,7 @@ const METRICS = [
   },
   {
     key: "u5mr", theme: "health", tab: "Child mortality", label: "Under-5 mortality", short: "U5MR",
+    about: "How many of 1,000 children born alive would die before their fifth birthday at the death rates of that year.",
     unit: "deaths before age 5 per 1,000 live births", unitShort: "per 1,000 births",
     scale: 1, wbCode: "SH.DYN.MORT",
     color: { type: "log", domain: [2, 150], interpolator: d3.interpolateRdPu, t0: 0.08 },
@@ -101,6 +106,7 @@ const METRICS = [
   },
   {
     key: "lifeexp", theme: "health", tab: "Life exp.", label: "Life expectancy", short: "LIFE",
+    about: "How many years a newborn would live if the death rates of that year stayed the same. It is not a forecast for the children born then.",
     unit: "years, at birth", unitShort: "years at birth",
     scale: 1, wbCode: "SP.DYN.LE00.IN",
     color: { type: "linear", domain: [50, 85], interpolator: d3.interpolateYlGnBu, t0: 0.08 },
@@ -112,6 +118,7 @@ const METRICS = [
   },
   {
     key: "hdi", theme: "society", tab: "HDI", label: "Human Development Index", short: "HDI",
+    about: "An index of the UN Development Programme from 0 to 1. It combines life expectancy, years of schooling (those of adults and those expected for children) and income per person.",
     unit: "UNDP index, 0–1", unitShort: "index 0–1",
     scale: 1, wbCode: null,
     color: { type: "linear", domain: [0.35, 0.95], interpolator: d3.interpolateViridis, t0: 0 },
@@ -125,6 +132,7 @@ const METRICS = [
   },
   {
     key: "medage", theme: "population", tab: "Median age", label: "Median age", short: "AGE",
+    about: "Half of the people are younger than this, and half are older.",
     unit: "years", unitShort: "years",
     scale: 1, wbCode: null,
     color: { type: "linear", domain: [15, 50], interpolator: d3.interpolateBlues, t0: 0.12 },
@@ -136,6 +144,7 @@ const METRICS = [
   },
   {
     key: "population", theme: "population", tab: "Population", label: "Population", short: "POP",
+    about: "All residents in the middle of the year, whatever their citizenship or legal status.",
     unit: "total population", unitShort: "people",
     scale: 1e3, wbCode: "SP.POP.TOTL",
     color: { type: "log", domain: [2e5, 1.5e9], interpolator: d3.interpolatePurples, t0: 0.15 },

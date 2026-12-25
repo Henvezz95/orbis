@@ -1,93 +1,447 @@
 slug,name,unit,countries,first_year,last_year,found,like,decision
 scholarly-publications-on-artificial-intelligence-per-million-people,AI research papers,publications per million people,190,2016,2024,in the app,,
 academic-freedom-index,Academic Freedom Index,"index 0–1, higher = freer",175,1960,2025,in the app,,
+civil-society-participation-index,Active civil society,"index 0–1, higher = more active",175,1960,2025,in the app,,
+adjusted-net-savings-per-person,Adjusted net savings per person,current US$,165,1990,2021,in the app,,
+share-of-adults-who-are-overweight,Adults who are overweight or obese,% of adults,196,1980,2024,in the app,,
+age-of-electoral-democracy,Age of the democracy,years without interruption,116,1960,2025,in the app,,
 pm25-air-pollution,Air pollution (PM2.5),"µg/m³, average exposure",218,1998,2024,in the app,,
+exposure-to-outdoor-air-pollution-in-urban-areas,Air pollution in cities (PM2.5),"µg/m³, average exposure",213,2010,2023,in the app,,
+air-passenger-kilometers,Air travel,passenger-kilometers per year,216,2017,2024,in the app,,
 total-alcohol-consumption-per-capita-litres-of-pure-alcohol,Alcohol consumption per person,liters of pure alcohol per adult per year,187,2000,2020,in the app,,
+alcohol-expenditure-as-share-of-total,"Alcohol, share of household spending",%,54,1990,2017,in the app,,
+almond-yields,Almonds: yield,tonnes per hectare,50,1961,2024,in the app,,
 annual-co2-emissions-per-country,Annual CO₂ emissions,tonnes,206,1960,2025,in the app,,
 scientific-publications-per-million,Annual articles published in scientific and technical journals per million people,articles per million people,197,1996,2023,in the app,,
 annual-change-forest-area,Annual change in forest area,hectares,214,1991,2025,in the app,,
 annual-working-hours-per-worker,Annual working hours per worker,hours per worker,130,1960,2023,in the app,,
+antibiotic-consumption-rate,Antibiotic use,"daily doses per 1,000 people",73,2016,2023,in the app,,
+apple-production,Apples: harvest,tonnes per year,95,1961,2024,in the app,,
+annual-area-burnt-by-wildfires,Area burnt by wildfires,hectares per year,218,2012,2025,in the app,,
 international-tourist-trips-per-1000-people,"Arrivals of tourists from abroad per 1,000 people","arrivals per 1,000 people",198,1995,2024,in the app,,
+ratio-of-inbound-to-outbound-tourists,Arriving tourists for each departing one,above 1 = more people come than go,124,1995,2024,in the app,,
 share-attending-religious-services,Attendance at religious services,% attending at least once a month,113,1984,2022,in the app,,
 period-average-age-of-mothers,Average age of mothers at childbirth,years,218,1960,2023,in the app,,
+age-at-marriage-women,Average age of women at first marriage,years,41,2001,2021,in the app,,
+mean-body-mass-index-bmi-in-adult-males,Average body mass index of men,"kg/m², 25 or more = overweight",188,1975,2016,in the app,,
+mean-body-mass-index-bmi-in-adult-women,Average body mass index of women,"kg/m², 25 or more = overweight",188,1975,2016,in the app,,
+average-hourly-earnings,Average hourly earnings,international-$ in 2021 prices,127,1990,2025,in the app,,
 average-harmonized-learning-outcome-scores,Average learning outcomes,harmonized test score,174,2010,2020,in the app,,
+average-effective-retirement-men,Average retirement age of men,years,49,1970,2018,in the app,,
+average-effective-retirement-women,Average retirement age of women,years,49,1970,2018,in the app,,
+annual-area-burnt-per-wildfire,Average size of a wildfire,hectares,191,2012,2025,in the app,,
 average-length-of-stay,Average stay of visitors from abroad,days,160,1995,2024,in the app,,
 average-annual-surface-temperature,Average temperature,"°C, average of the year",188,1960,2025,in the app,,
 years-of-schooling,Average years of schooling (adults),years,193,1990,2025,in the app,,
+avocado-production,Avocados: harvest,tonnes per year,95,1961,2024,in the app,,
+banana-production,Bananas: harvest,tonnes per year,146,1961,2024,in the app,,
+banana-yields,Bananas: yield,tonnes per hectare,124,1961,2024,in the app,,
+barley-production,Barley: harvest,tonnes per year,106,1961,2024,in the app,,
+barley-yields,Barley: yield,tonnes per hectare,106,1961,2024,in the app,,
+bauxite-mine-production,Bauxite mining,tonnes per year,46,1960,2025,in the app,,
+beef-and-buffalo-meat-production-tonnes,Beef production,tonnes per year,191,1961,2024,in the app,,
 beer-consumption-per-person,Beer consumption,liters of pure alcohol per person aged 15+ per year,186,1960,2022,in the app,,
+beer-as-share-alcohol-consumption,"Beer, share of all alcohol drunk",%,183,2000,2018,in the app,,
+bladder-cancer-death-rate,Bladder cancer deaths,"deaths per 100,000 people",112,1979,2024,in the app,,
+colon-and-rectum-cancer-death-rate,Bowel cancer deaths,"deaths per 100,000 people",112,1960,2024,in the app,,
+sex-ratio-at-five-years-old,Boys for every 100 girls at age 5,boys per 100 girls,218,1960,2023,in the app,,
+brain-and-nervous-system-cancer-death-rate,Brain cancer deaths,"deaths per 100,000 people",112,1979,2024,in the app,,
+breast-cancer-death-rate-in-women,"Breast cancer deaths, women","deaths per 100,000 women",112,1960,2024,in the app,,
+religion-buddhists,Buddhists,% of people,194,2010,2020,in the app,,
+ratio-of-business-trips-to-trips-for-personal-reasons,Business trips for each private trip,"visitors from abroad, above 1 = mostly business",173,1995,2024,in the app,,
 co-emissions-per-capita,CO₂ emissions per capita,tonnes per person,206,1960,2025,in the app,,
+annual-co2-including-land-use,CO₂ emissions with land-use change,tonnes per year,192,1960,2025,in the app,,
+per-capita-co2-including-land,CO₂ emissions with land-use change per person,tonnes per year,192,1960,2025,in the app,,
+annual-co2-cement,CO₂ from cement,tonnes per year,203,1960,2024,in the app,,
+per-capita-co2-cement,CO₂ from cement per person,tonnes per year,203,1960,2024,in the app,,
+cumulative-co2-cement,"CO₂ from cement, all years added up","tonnes, running total",203,1960,2024,in the app,,
+annual-co2-coal,CO₂ from coal,tonnes per year,168,1960,2025,in the app,,
+per-capita-co2-coal,CO₂ from coal per person,tonnes per year,168,1960,2025,in the app,,
+cumulative-co2-coal,"CO₂ from coal, all years added up","tonnes, running total",168,1960,2025,in the app,,
+co2-emissions-domestic-aviation,CO₂ from domestic flights,tonnes per year,162,2013,2024,in the app,,
+per-capita-co2-emissions-from-domestic-aviation,CO₂ from domestic flights per person,kilograms per year,162,2013,2024,in the app,,
+annual-co2-gas,CO₂ from gas,tonnes per year,145,1960,2025,in the app,,
+annual-co2-flaring,CO₂ from gas flaring,tonnes per year,206,1960,2025,in the app,,
+per-capita-co2-flaring,CO₂ from gas flaring per person,tonnes per year,206,1960,2025,in the app,,
+cumulative-co2-flaring,"CO₂ from gas flaring, all years added up","tonnes, running total",206,1960,2025,in the app,,
+per-capita-co2-gas,CO₂ from gas per person,tonnes per year,145,1960,2025,in the app,,
+cumulative-co2-gas,"CO₂ from gas, all years added up","tonnes, running total",145,1960,2025,in the app,,
+co2-international-aviation,CO₂ from international flights,"tonnes per year, by country of departure",193,2013,2024,in the app,,
+per-capita-co2-international-aviation,CO₂ from international flights per person,"kilograms per year, by country of departure",193,2013,2024,in the app,,
+co2-land-use,CO₂ from land-use change,"tonnes per year, below 0 = more is absorbed",195,1960,2025,in the app,,
+co2-land-use-per-capita,CO₂ from land-use change per person,"tonnes per year, below 0 = more is absorbed",192,1960,2025,in the app,,
+cumulative-co2-land-use,"CO₂ from land-use change, all years added up","tonnes, running total",195,1960,2025,in the app,,
+annual-co2-oil,CO₂ from oil,tonnes per year,206,1960,2025,in the app,,
+per-capita-co2-oil,CO₂ from oil per person,tonnes per year,206,1960,2025,in the app,,
+cumulative-co2-oil,"CO₂ from oil, all years added up","tonnes, running total",205,1960,2025,in the app,,
+annual-co2-other-industry,CO₂ from other industry,tonnes per year,46,1960,2024,in the app,,
+cumulative-co-emissions-from-other-industry,"CO₂ from other industry, all years added up","tonnes, running total",46,1960,2024,in the app,,
+per-capita-co2-international-flights-adjusted,CO₂ from the international flights of residents,"kilograms per person per year, tourists left out",97,2013,2024,in the app,,
+per-capita-co2-transport,CO₂ from transport per person,kilograms per year,189,1990,2023,in the app,,
+annual-carbon-dioxide-emissions,CO₂ from wildfires,tonnes per year,218,2003,2025,in the app,,
+co-emissions-embedded-in-global-trade,CO₂ in imports minus exports,"tonnes, above 0 = net importer",120,1990,2024,in the app,,
+imported-or-exported-co-emissions-per-capita,"CO₂ in imports minus exports, per person","tonnes, above 0 = net importer",120,1990,2024,in the app,,
+share-co2-embedded-in-trade,"CO₂ in imports minus exports, share of own emissions","%, above 0 = net importer, can exceed 100",120,1990,2024,in the app,,
+consumption-based-carbon-intensity,CO₂ of what is consumed per dollar of GDP,kilograms per international-$,119,1990,2022,in the app,,
+minimum-requirement-calories,Calories a person needs at least,kilocalories per day,194,2000,2025,in the app,,
 cancer-death-rate-who-mdb,Cancer death rate,"deaths per 100,000 people, age-standardized",112,1960,2024,in the app,,
 co2-intensity,Carbon intensity: CO₂ emissions per dollar of GDP,kilograms per international-$,164,1960,2022,in the app,,
+weighted-carbon-price-ets,Carbon price through emissions trading,"constant 2021 US$ per tonne, average of all emissions",200,1989,2025,in the app,,
+emissions-weighted-carbon-price,Carbon price through taxes,"constant 2021 US$ per tonne, average of all emissions",200,1989,2025,in the app,,
 cardiovascular-disease-death-rate-who-mdb,Cardiovascular disease death rate,"deaths per 100,000 people, age-standardized",112,1960,2024,in the app,,
+cassava-production,Cassava: harvest,tonnes per year,96,1961,2024,in the app,,
+cassava-yields,Cassava: yield,tonnes per hectare,96,1961,2024,in the app,,
+cattle-livestock-count-heads,Cattle,animals,190,1961,2024,in the app,,
 cereal-yield,Cereal yields,tonnes per hectare,182,1961,2024,in the app,,
+share-cereal-human-food,Cereals eaten by people,% of the cereals used in the country,190,1961,2024,in the app,,
+share-cereals-animal-feed,Cereals fed to animals,% of the cereals used in the country,190,1961,2024,in the app,,
+share-cereals-industrial-uses,Cereals used by industry,% of the cereals used in the country,182,1961,2024,in the app,,
+cervical-cancer-death-rate-in-women,"Cervical cancer deaths, women","deaths per 100,000 women",112,1960,2024,in the app,,
 probability-that-a-male-will-outlive-a-female,Chance that a man outlives a woman,% if both are picked at random,218,1960,2023,in the app,,
+global-precipitation-anomaly,Change in rain and snow,mm above or below the 1991–2020 average,188,1960,2025,in the app,,
+change-in-total-mangrove-area,Change of the mangrove area,% since 2000,109,2007,2020,in the app,,
+chicken-meat-production,Chicken production,tonnes per year,192,1961,2024,in the app,,
+poultry-livestock-count,Chickens and other poultry,birds,192,1961,2024,in the app,,
 share-of-births-outside-marriage,Children born outside marriage,% of births,43,1960,2024,in the app,,
+share-enrolled-in-private-institutions-at-the-pre-primary-education-level,Children in private preschools,% of preschool children,210,1970,2025,in the app,,
+share-of-children-living-with-a-single-parent,Children living with a single parent,% of children,40,2001,2023,in the app,,
+children-died-before-five-per-woman,Children lost per woman,deaths under age five for each woman,197,1960,2024,in the app,,
+child-adolescent-obesity,Children who are overweight or obese,% of children aged 5–19,196,1980,2024,in the app,,
+primary-school-attendance-selected-countries,Children who attend primary school,"% of that age group, from household surveys",125,2000,2025,in the app,,
+out-of-school-pre-primary,Children who miss the last year before school,% of children not in pre-primary or primary school,195,1998,2025,in the app,,
+religion-christians,Christians,% of people,194,2010,2020,in the app,,
+participatory-political-institutions-index,Citizens take part in politics,"index 0–1, higher = more participation",175,1960,2025,in the app,,
+share-of-urban-population-living-in-inadequate-housing,City residents in inadequate housing,% of urban population,45,2003,2025,in the app,,
+civil-liberties-rating-fh,Civil liberties (Freedom House),"rating 1–7, 1 = most liberties",199,1972,2025,in the app,,
+number-of-clinical-trials,Clinical trials completed,"per year, registered on ClinicalTrials.gov",191,2000,2024,in the app,,
+coal-production,Coal production,terawatt-hours,207,1960,2025,in the app,,
+coal-consumption-by-region,Coal use,terawatt-hours,79,1965,2025,in the app,,
+cocoa-bean-production,Cocoa beans: harvest,tonnes per year,60,1961,2024,in the app,,
+cocoa-bean-yields,Cocoa beans: yield,tonnes per hectare,59,1961,2024,in the app,,
 chocolate-consumption-per-person,Cocoa supply per person,kilograms per person per year (beans and products),190,1961,2024,in the app,,
-coffee-bean-production,Coffee production,tonnes of green beans,81,1961,2024,in the app,,
+coffee-bean-production,Coffee: harvest,tonnes of green beans per year,81,1961,2024,in the app,,
+coffee-yields,Coffee: yield,tonnes per hectare,79,1961,2024,in the app,,
+share-of-firms-that-say-corruption-is-a-big-problem-for-them,Companies that call corruption a big problem,"% of companies, survey",168,2006,2024,in the app,,
+political-centralization-index,Concentration of power in the government,"index 0–1, higher = more concentrated",175,1960,2025,in the app,,
+contribution-temp-rise-degrees,Contribution to global warming,"°C, from all emissions so far",206,1960,2024,in the app,,
+global-warming-land,Contribution to global warming from farming and land use,"°C, from all emissions so far",198,1960,2024,in the app,,
+global-warming-fossil,Contribution to global warming from fossil fuels,"°C, from all emissions so far",205,1960,2024,in the app,,
+copper-mine-production,Copper mining,tonnes per year,82,1970,2025,in the app,,
+maize-production,Corn: harvest,tonnes per year,172,1961,2024,in the app,,
+maize-yields,Corn: yield,tonnes per hectare,167,1960,2025,in the app,,
+maize-yield-gap,Corn: yield that could still be gained,tonnes per hectare,117,2000,2025,in the app,,
+statutory-corporate-income-tax-rate,Corporate income tax rate,"% of profits, national and local taxes together",89,2000,2018,in the app,,
 corruption-perceptions-index,Corruption Perceptions Index,"score 0–100, higher = less corrupt",182,2012,2024,in the app,,
+executive-corruption-index,Corruption in the government,"index 0–1, higher = more corrupt",175,1960,2025,in the app,,
+public-sector-corruption-index,Corruption in the public sector,"index 0–1, higher = more corrupt",175,1960,2025,in the app,,
+cost-healthy-diet,Cost of a healthy diet,international-$ in 2021 prices per person per day,175,2017,2024,in the app,,
+cotton-yield,Cotton: yield,tonnes per hectare,99,1961,2024,in the app,,
+judicial-constraints-on-the-executive-index,Courts control the government,"index 0–1, higher = more control",175,1960,2025,in the app,,
+cropland-per-person-over-the-long-term,Cropland per person (HYDE),hectares,190,1960,2023,in the app,,
 daily-per-capita-protein-supply,Daily per capita protein supply,grams of protein per day per capita,190,1961,2024,in the app,,
 daily-per-capita-caloric-supply,Daily supply of calories per person,kilocalories per day,190,1960,2024,in the app,,
 death-rate-road-traffic-injuries,Death rate due to road traffic injuries,"per 100,000 population",182,2000,2019,in the app,,
 death-rate-in-armed-conflicts,Death rate in armed conflicts based on where they occurred,"deaths per 100,000 people",197,1989,2025,in the app,,
+deaths-and-disappearances-during-migration,Deaths and disappearances of migrants,"recorded per year, where they happened",149,2014,2025,in the app,,
+deaths-from-aids-un,Deaths from AIDS,deaths per year,145,1990,2024,in the app,,
+death-rate-from-alzheimers-other-dementias-ghe,Deaths from Alzheimer's and other dementias,"deaths per 100,000 people",192,2000,2021,in the app,,
+death-rate-from-hivaids-who,Deaths from HIV/AIDS,"deaths per 100,000 people",192,2000,2021,in the app,,
+death-rate-from-parkinsons-disease-ghe,Deaths from Parkinson's disease,"deaths per 100,000 people",192,2000,2021,in the app,,
+death-rates-from-alcohol-use-disorders-ghe,Deaths from alcohol use disorders,"deaths per 100,000 people",192,2000,2021,in the app,,
+death-rate-amphetamine-who,Deaths from amphetamine use disorders,"deaths per 100,000 people",192,2000,2021,in the app,,
+chronic-respiratory-diseases-death-rate-who-mdb,Deaths from chronic lung diseases,"deaths per 100,000 people, age-standardized",112,1960,2024,in the app,,
+death-rates-cocaine-who,Deaths from cocaine use disorders,"deaths per 100,000 people",192,2000,2021,in the app,,
+death-rate-from-ischaemic-heart-disease-who-ghe-age-standardized,Deaths from coronary heart disease,"deaths per 100,000 people, age-standardized",192,2000,2021,in the app,,
+death-rate-from-diabetes-who-mdb,Deaths from diabetes,"deaths per 100,000 people, age-standardized",112,1960,2024,in the app,,
+death-rate-from-diarrheal-diseases-who,Deaths from diarrheal diseases,"deaths per 100,000 people",192,2000,2021,in the app,,
+death-rate-from-digestive-diseases-who-mdb,Deaths from digestive diseases,"deaths per 100,000 people, age-standardized",112,1960,2024,in the app,,
+deaths-and-missing-persons-due-to-natural-disasters,"Deaths from disasters, as reported","dead and missing per 100,000 people",174,2005,2025,in the app,,
+death-rate-from-drowning-ghe,Deaths from drowning,"deaths per 100,000 people",192,2000,2021,in the app,,
+death-rates-from-drug-use-disorders-who,Deaths from drug use disorders,"deaths per 100,000 people",192,2000,2021,in the app,,
+earthquake-deaths,Deaths from earthquakes,deaths per year,95,1960,2024,in the app,,
+death-rate-from-falls,Deaths from falls,"deaths per 100,000 people",192,2000,2021,in the app,,
+death-rate-from-fires-and-burns-who,Deaths from fires and burns,"deaths per 100,000 people",192,2000,2021,in the app,,
+infectious-and-parasitic-diseases-death-rate-who-mdb,Deaths from infectious diseases,"deaths per 100,000 people, age-standardized",112,1960,2024,in the app,,
+death-rate-from-malnutrition-ghe,Deaths from malnutrition,"deaths per 100,000 people",192,2000,2021,in the app,,
+death-rate-from-meningitis-who,Deaths from meningitis,"deaths per 100,000 people",192,2000,2021,in the app,,
+death-rate-from-mental-health-and-substance-use-disorders-who,Deaths from mental and substance use disorders,"deaths per 100,000 people",192,2000,2021,in the app,,
+death-rate-from-natural-disasters,Deaths from natural disasters,"deaths per 100,000 people",192,2000,2021,in the app,,
+death-rate-from-opioid-use-who,Deaths from opioid use disorders,"deaths per 100,000 people",192,2000,2021,in the app,,
+death-rate-from-pneumonia-ghe,Deaths from pneumonia,"deaths per 100,000 people",192,2000,2021,in the app,,
+reported-rabies-deaths,Deaths from rabies,reported per year,169,2010,2024,in the app,,
+respiratory-infection-death-rate-who-mdb,Deaths from respiratory infections,"deaths per 100,000 people, age-standardized",112,1960,2024,in the app,,
+death-rate-from-strokes-who,Deaths from stroke,"deaths per 100,000 people, age-standardized",192,2000,2021,in the app,,
+terrorism-deaths-rate,Deaths from terrorism,"per 100,000 people",182,1970,2021,in the app,,
+tsunami-deaths,Deaths from tsunamis,deaths per year,46,1960,2024,in the app,,
+tuberculosis-death-rate,Deaths from tuberculosis,"deaths per 100,000 people",208,2000,2024,in the app,,
 deaths-in-armed-conflicts-by-region,Deaths in armed conflicts,deaths,197,1989,2025,in the app,,
+deaths-in-intrastate-conflicts,Deaths in civil wars,"deaths per year, fighting that involves a government",197,1989,2025,in the app,,
+deaths-in-non-state-conflicts,Deaths in fighting between armed groups,"deaths per year, no government involved",197,1989,2025,in the app,,
+deaths-in-interstate-conflicts,Deaths in wars between states,"deaths per year, where they happened",197,1989,2025,in the app,,
+deaths-from-one-sided-violence,Deaths of civilians in targeted attacks,deaths per year,197,1989,2025,in the app,,
+deaths-registered-with-an-ill-defined-cause-of-death,Deaths registered without a clear cause,% of registered deaths,114,1960,2024,in the app,,
+deliberative-political-institutions-index,Decisions through open debate,"index 0–1, higher = more debate",175,1960,2025,in the app,,
+annual-deforestation,Deforestation,hectares per year,133,1990,2020,in the app,,
+imported-deforestation,Deforestation abroad for imports,hectares per year,178,2005,2023,in the app,,
+exported-deforestation,Deforestation at home for exports,hectares per year,178,2005,2023,in the app,,
+consumption-deforestation-per-person,Deforestation behind what is consumed,square meters per person per year,178,2005,2023,in the app,,
+commodity-driven-deforestation,Deforestation for farming,hectares per year,184,2001,2024,in the app,,
+deforestation-embedded-trade,Deforestation in imports minus exports,"hectares per year, above 0 = net importer",178,2005,2023,in the app,,
+deforestation-share-forest-area,"Deforestation, share of the forest",% of forest area per year,129,1990,2020,in the app,,
+deliberative-democracy-index-vdem,Deliberative democracy,"index 0–1, higher = more open debate",175,1960,2025,in the app,,
+dentistry-personnel-per-1000,Dentists and dental staff,"per 10,000 people",191,2000,2024,in the app,,
+direct-democracy-index,Direct democracy,"index 0–1, higher = easier for citizens to vote on issues",175,1960,2025,in the app,,
 divorces-per-1000-people,Divorce rate,"per 1,000 people",45,1960,2022,in the app,,
+domestic-policy-free-from-interference-of-other-states-score,Domestic policy free from other states,"score, 0 = average, higher = more independent",175,1960,2025,in the app,,
+trips-by-domestic-tourists-per-person,Domestic trips per person,overnight trips per person per year,89,1995,2024,in the app,,
+drinkers-had-a-heavy-session-in-past-30-days,Drinkers with a heavy session in the past month,% of drinkers aged 15+,187,2000,2020,in the app,,
+bean-production,Dry beans: harvest,tonnes per year,134,1961,2024,in the app,,
+bean-yields,Dry beans: yield,tonnes per hectare,131,1961,2024,in the app,,
+pea-production,Dry peas: harvest,tonnes per year,100,1961,2024,in the app,,
+pea-yields,Dry peas: yield,tonnes per hectare,98,1961,2024,in the app,,
+share-of-e-coli-bloodstream-infections-due-to-antimicrobial-resistant-bacteria,E. coli infections that resist antibiotics,% resistant to cephalosporins,98,2016,2022,in the app,,
+economic-complexity-rankings,"Economic complexity, rank","rank, 1 = most complex exports",124,1964,2016,in the app,,
+egalitarian-democracy-index-vdem,Egalitarian democracy,"index 0–1, higher = more equal power",175,1960,2025,in the app,,
+egg-production-thousand-tonnes,Egg production,tonnes per year,191,1961,2024,in the app,,
 per-capita-egg-consumption-kilograms-per-year,Egg supply per person,kilograms per person per year,190,1961,2024,in the app,,
+egg-yield-per-bird,Eggs per hen,kilograms per animal per year,191,1961,2024,in the app,,
 electoral-democracy-index,Electoral Democracy Index,"index 0–1, higher = freer",175,1960,2025,in the app,,
+electricity-generation,Electricity generation,terawatt-hours,204,1960,2025,in the app,,
 per-capita-electricity-generation,Electricity generation per person,kilowatt-hours per person,204,1960,2025,in the app,,
+electronic-waste-recycling-rate,Electronic waste recycled,% of electronic waste,43,2005,2023,in the app,,
+consumption-energy-intensity,"Energy behind what is consumed, per dollar","kilowatt-hours per $ of GDP, imports included",43,1995,2020,in the app,,
+consumption-based-energy-per-capita,"Energy behind what is consumed, per person","megawatt-hours per year, imports included",43,1995,2020,in the app,,
+energy-embedded-traded-goods,Energy in imports minus exports,"terawatt-hours, above 0 = net importer",43,1995,2020,in the app,,
+traded-energy-share-domestic,"Energy in imports minus exports, share of own use","%, above 0 = net importer, can exceed 100",43,1995,2020,in the app,,
 energy-intensity,Energy intensity,kilowatt-hours per dollar,165,1965,2022,in the app,,
+share-of-total-energy-used-in-agriculture-and-forestry,"Energy used by farming, forestry and fishing",% of final energy,174,1990,2023,in the app,,
+equal-access-to-power-index,Equal access to power,"index 0–1, higher = more equal",175,1960,2025,in the app,,
+equal-resource-distribution-index,Equal distribution of resources,"index 0–1, higher = more equal",175,1960,2025,in the app,,
+women-business-and-the-law-index,Equal economic rights for women,"score 0–100, 100 = same laws for women and men",190,1970,2025,in the app,,
+equality-of-civil-liberties-across-social-groups-score,Equal freedoms for all social groups,"score, 0 = average, higher = more equal",175,1960,2025,in the app,,
+equality-of-political-power-across-social-groups-score,Equal political power of social groups,"score, 0 = average, higher = more equal",175,1960,2025,in the app,,
+egalitarian-political-institutions-index,Equal power and resources,"index 0–1, higher = more equal",175,1960,2025,in the app,,
+equal-rights-protection-index,Equal protection of rights,"index 0–1, higher = more equal",175,1960,2025,in the app,,
 expected-years-of-schooling,Expected years of schooling (children),years,195,1990,2025,in the app,,
 share-of-population-in-extreme-poverty,Extreme poverty,% living below $3 a day,171,1963,2025,in the app,,
+machinery-per-agricultural-land,Farm machinery,horsepower per hectare of farmland,174,1961,2019,in the app,,
+agricultural-output-dollars,Farm output,constant 2014–2016 US$ per year,158,1961,2024,in the app,,
+agricultural-area-per-capita,Farmland per person,"hectares, pastures included",210,1961,2024,in the app,,
+total-agricultural-land-use-per-person,Farmland per person (HYDE),"hectares, pastures included",190,1960,2023,in the app,,
+daily-per-capita-fat-supply,Fat supply per person,grams per day,190,1961,2024,in the app,,
+fatal-occupational-injuries-among-employees,Fatal accidents at work,"per 100,000 employees per year",96,2000,2024,in the app,,
 fertilizer-use-per-hectare-of-cropland,Fertilizer use per hectare of cropland,kilograms per hectare,194,1961,2024,in the app,,
+annual-pm25-emissions-from-wildfires,Fine dust from wildfires,tonnes of PM2.5 per year,218,2003,2025,in the app,,
 fish-and-seafood-consumption-per-capita,Fish and seafood consumption per capita,kilograms per year per capita,190,1961,2024,in the app,,
+bottom-trawling,Fish caught by bottom trawling,tonnes per year,130,1960,2018,in the app,,
+fish-discards,Fish thrown back into the sea,tonnes per year,161,1960,2018,in the app,,
+food-aid-received,Food aid received,constant 2016 US$ per year,121,2002,2016,in the app,,
+net-food-trade-as-a-share-of-domestic-supply,Food exports minus imports,"% of the food supply, below 0 = net importer",190,1961,2024,in the app,,
+foreign-aid-given-per-capita,Foreign aid given per person,constant 2024 US$,49,1960,2025,in the app,,
+foreign-policy-free-from-interference-of-other-states-score,Foreign policy free from other states,"score, 0 = average, higher = more independent",175,1960,2025,in the app,,
+proportion-of-forest-area-certified-under-an-independently-verified-certification-scheme,Forest certified as sustainable,hectares,216,1990,2024,in the app,,
+annual-forest-expansion,Forest expansion,"hectares per year, planted or natural",122,1990,2020,in the app,,
+fossil-fuel-subsidies,Fossil fuel subsidies,current US$ per year,193,2010,2024,in the app,,
+fossil-fuel-subsidies-per-capita,Fossil fuel subsidies per person,current US$ per year,193,2010,2024,in the app,,
+fossil-fuel-subsidies-gdp,"Fossil fuel subsidies, share of GDP",% of GDP,192,2010,2024,in the app,,
+free-and-fair-elections-index,Free and fair elections,"index 0–1, higher = freer",175,1960,2025,in the app,,
 freedom-score-fh,Freedom Score (Freedom House),"score 0–100, higher = freer",197,2002,2025,in the app,,
+physical-integrity-rights-index-vdem,Freedom from torture and political killings,"index 0–1, higher = freer",175,1960,2025,in the app,,
 freedom-of-expression-index,Freedom of Expression Index,"index 0–1, higher = freer",175,1960,2025,in the app,,
+freedom-of-association-index,Freedom of association,"index 0–1, higher = freer",175,1960,2025,in the app,,
 fruit-consumption-per-capita,Fruit supply per person,kilograms per person per year,190,1961,2024,in the app,,
 gdp-per-capita-maddison-project-database,GDP per capita (Maddison),international-$ in 2011 prices,165,1960,2022,in the app,,
 gender-development-index,Gender Development Index,"women’s HDI divided by men’s, 1 = equal",184,1990,2025,in the app,,
 gender-inequality-index-from-the-human-development-report,Gender Inequality Index,"index 0–1, higher = more unequal",181,1990,2025,in the app,,
 economic-inequality-gini-index,Gini coefficient,"0–1, higher = more unequal",171,1963,2025,in the app,,
+global-hunger-index,Global Hunger Index,"score 0–100, higher = more hunger",125,2000,2018,in the app,,
+gold-mine-production,Gold mining,tonnes per year,117,1975,2025,in the app,,
+share-of-central-government-expenditures-funded-by-taxes,Government spending covered by taxes,"% of central government spending, can exceed 100",180,2000,2023,in the app,,
+grapes-production,Grapes: harvest,tonnes per year,99,1961,2024,in the app,,
+grazing-land-use-over-the-long-term,Grazing land (HYDE),hectares,190,1960,2023,in the app,,
 total-ghg-emissions,Greenhouse gas emissions,tonnes of CO₂ equivalents,196,1960,2024,in the app,,
+growth-rate-of-real-gdp-per-employed-person,Growth of output per worker,"% per year, adjusted for inflation",186,2000,2025,in the app,,
+annual-growth-rate-of-urban-population-share,Growth of the urban share,"% per year, average of five years",218,1960,2025,in the app,,
 inequality-adjusted-human-development-index,HDI adjusted for inequality,"index 0–1, higher = more and more equal development",177,2010,2025,in the app,,
+reduction-in-hdi-when-adjusting-for-inequalities,HDI lost to inequality,% lower than the plain HDI,177,2010,2025,in the app,,
+hazardous-waste-generated-per-capita,Hazardous waste per person,kilograms per year,98,2000,2022,in the app,,
 healthy-life-expectancy-at-birth,Healthy life expectancy,years at birth,185,2000,2021,in the app,,
+burden-of-disease-who,Healthy years lost to disease and early death,"per 100,000 people per year",192,2000,2021,in the app,,
+rate-of-disease-burden-from-drug-use-disorders-who,Healthy years lost to drug use disorders,"per 100,000 people per year",192,2000,2021,in the app,,
 hypertension-adults-30-79,High blood pressure,% of adults aged 30–79 (WHO estimate),192,1990,2019,in the app,,
+religion-hindus,Hindus,% of people,194,2010,2020,in the app,,
 homicide-rate-unodc,Homicide rate,"homicides per 100,000 population",190,1990,2024,in the app,,
+child-homicide-rate,Homicides of children,"per 100,000 people under 20",112,1960,2024,in the app,,
+homicide-rates-from-firearms,Homicides with firearms,"per 100,000 people",99,2005,2023,in the app,,
+judicial-corruption-score,Honest courts,"score, 0 = average, higher = less corrupt",175,1960,2025,in the app,,
+media-corruption-score,Honest media,"score, 0 = average, higher = less corrupt",175,1960,2025,in the app,,
+legislative-corruption-score,Honest parliament,"score, 0 = average, higher = less corrupt",175,1960,2025,in the app,,
+municipal-waste-recycled,Household waste recycled,tonnes per year,109,2000,2024,in the app,,
+wastewater-safely-treated,Household wastewater safely treated,%,152,2020,2024,in the app,,
 human-rights-index-vdem,Human Rights Index,"index 0–1, higher = freer",175,1960,2025,in the app,,
+augmented-human-development-index,Human development with freedom (AHDI),"0–1, higher = more developed",162,1960,2020,in the app,,
+hydropower-generation-by-region,Hydropower generation,terawatt-hours,79,1965,2025,in the app,,
+rigorous-and-impartial-public-administration-score,Impartial public administration,"score, 0 = average, higher = more impartial",175,1960,2025,in the app,,
+china-imports-as-share-of-gdp,"Imports from China, compared with GDP","% of GDP, very high where many ships are registered",199,1960,2025,in the app,,
+share-of-total-imports-of-goods-that-comes-from-china,"Imports from China, share of all imports",% of goods imports,205,1960,2025,in the app,,
+income-inequality-atkinson-index-undp,Income inequality (Atkinson index),"0–1, higher = more unequal",179,2010,2025,in the app,,
+gini-after-tax-lis,"Income inequality after taxes (Gini, LIS)","0–1, higher = more unequal",54,1963,2025,in the app,,
+gini-after-tax-wid,"Income inequality after taxes (Gini, WID)","0–1, higher = more unequal",154,1960,2024,in the app,,
+gini-before-tax-wid,"Income inequality before taxes (Gini, WID)","0–1, higher = more unequal",154,1960,2024,in the app,,
+palma-ratio-after-tax-lis,Income of the richest 10% compared with the poorest 40%,"ratio after taxes (Palma), higher = more unequal",54,1963,2025,in the app,,
 income-share-top-1-before-tax-wid,Income share of the richest 1%,% of income before tax,154,1960,2024,in the app,,
+strong-civil-society-index,Independent civil society,"index 0–1, higher = freer from the state",175,1960,2025,in the app,,
+inequality-in-education,Inequality in education,"0–1, higher = more unequal",188,2010,2025,in the app,,
+inequality-in-life-expectancy,Inequality in length of life,"0–1, higher = more unequal",195,2010,2025,in the app,,
+reduction-in-income-inequality,Inequality removed by taxes and benefits,% less than before (Gini),45,1976,2024,in the app,,
+insecticide-use,Insecticide use,tonnes per year,199,1990,2024,in the app,,
 installed-solar-pv-capacity,Installed solar energy capacity,gigawatts,209,2000,2025,in the app,,
 cumulative-installed-wind-energy-capacity-gigawatts,Installed wind energy capacity,gigawatts,150,2000,2025,in the app,,
+religion-jews,Jews,% of people,194,2010,2020,in the app,,
+manufacturing-share-of-total-employment,Jobs in manufacturing,% of employment,197,2000,2025,in the app,,
+public-sector-employment-as-a-share-of-total-employment,Jobs in the public sector,% of employment,139,2000,2022,in the app,,
+proportion-of-important-sites-for-freshwater-biodiversity-covered-by-protected-areas,Key freshwater sites that are protected,"% of their area, average",160,2000,2025,in the app,,
+protected-area-coverage-of-marine-key-biodiversity-areas,Key marine sites that are protected,"% of their area, average",163,2000,2025,in the app,,
+coverage-by-protected-areas-of-important-sites-for-mountain-biodiversity,Key mountain sites that are protected,"% of their area, average",171,2000,2025,in the app,,
+protected-terrestrial-biodiversity-sites,Key nature sites on land that are protected,"% of their area, average",212,2000,2025,in the app,,
 lgbt-rights-index,LGBT+ Rights Index,"score, higher = more rights, below 0 = mostly restrictive laws",195,1991,2025,in the app,,
 share-of-the-total-land-area-burnt-by-wildfires-each-year,Land burnt by wildfires,% of land area per year,217,2012,2025,in the app,,
+share-of-land-covered-by-lakes-and-rivers,Land covered by lakes and rivers,% of land area,208,2000,2022,in the app,,
+land-use-palm-oil,Land planted with oil palms,hectares,44,1961,2024,in the app,,
+lead-mine-production,Lead mining,tonnes per year,70,1970,2025,in the app,,
+common-good-justifications-score,Leaders appeal to the common good,"score, 0 = average, higher = more often",175,1960,2025,in the app,,
+elected-political-leaders-index,Leaders are elected,"index 0–1, higher = more elected",175,1960,2025,in the app,,
+elite-consultations-score,Leaders consult widely,"score, 0 = average, higher = more consultation",175,1960,2025,in the app,,
+justified-political-positions-score,Leaders give reasons for their positions,"score, 0 = average, higher = more often",175,1960,2025,in the app,,
+respect-for-counterarguments-score,Leaders respect other views,"score, 0 = average, higher = more respect",175,1960,2025,in the app,,
+reported-cases-of-leprosy,Leprosy cases,reported per year,192,2005,2024,in the app,,
+lettuce-yields,Lettuce: yield,tonnes per hectare,108,1961,2024,in the app,,
 liberal-democracy-index,Liberal Democracy Index,"index 0–1, higher = freer",175,1960,2025,in the app,,
 difference-in-female-and-male-life-expectancy-at-birth,"Life expectancy gap, women − men",years,218,1960,2023,in the app,,
 carbon-intensity-electricity,Lifecycle carbon intensity of electricity,grams of CO₂ equivalents per kilowatt-hour,204,1990,2025,in the app,,
+liberal-political-institutions-index,Limits on power and rights of the individual,"index 0–1, higher = stronger limits",175,1960,2025,in the app,,
+liver-cancer-death-rate,Liver cancer deaths,"deaths per 100,000 people",111,1979,2024,in the app,,
+lung-cancer-death-rates-males,"Lung cancer deaths, men","deaths per 100,000 men",112,1960,2024,in the app,,
 marriage-rate-per-1000-inhabitants,Marriage rates,"per 1,000 people",46,1960,2022,in the app,,
 maternal-mortality,Maternal mortality ratio,"deaths per 100,000 live births",187,1960,2020,in the app,,
+area-meadows-and-pastures,Meadows and pastures,% of land area,198,1961,2024,in the app,,
+reported-cases-of-measles,Measles cases,reported per year,208,1974,2024,in the app,,
+chicken-meat-yields-per-animal,Meat per chicken,kilograms per animal,192,1961,2024,in the app,,
+cattle-meat-yields-hectograms-100-grams-per-animal,Meat per head of cattle,kilograms per animal,191,1961,2024,in the app,,
+pig-yields-meat-per-animal-in-hectograms-100-grams,Meat per pig,kilograms per animal,173,1961,2024,in the app,,
+global-meat-production,Meat production,tonnes per year,195,1961,2024,in the app,,
 meat-supply-per-person,Meat supply per person,kilograms per year per capita,190,1961,2024,in the app,,
+sex-ratio-at-sixty-years-old,Men for every 100 women at age 60,men per 100 women,218,1960,2023,in the app,,
 methane-emissions,Methane emissions,tonnes of CO₂ equivalents,196,1960,2024,in the app,,
+per-capita-methane-emissions,Methane emissions per person,tonnes of CO₂ equivalents,196,1960,2024,in the app,,
 military-personnel-as-a-share-of-total-population,Military personnel as a share of total population,%,195,1960,2022,in the app,,
 military-spending-as-a-share-of-gdp-sipri,Military spending as a share of GDP,% of GDP,167,1960,2025,in the app,,
+military-spending-per-military-personnel,Military spending per soldier,constant 2022 US$,170,1960,2022,in the app,,
+milk-yields-per-animal,Milk per cow or other dairy animal,kilograms per animal per year,186,1961,2024,in the app,,
+milk-production-tonnes,Milk production,tonnes per year,186,1961,2024,in the app,,
 per-capita-milk-consumption,Milk supply per person,kilograms per year per capita,190,1961,2024,in the app,,
-natural-gas-production-by-region-terawatt-hours-twh,Natural gas production,terawatt-hours,49,1970,2025,in the app,,
+millet-yield,Millet: yield,tonnes per hectare,88,1961,2024,in the app,,
+private-investment-in-artificial-intelligence-cset,Money raised by private AI companies,constant 2021 US$ per year,119,2016,2025,in the app,,
+share-of-mothers-receiving-at-least-four-antenatal-visits-during-pregnancy,Mothers with four or more check-ups in pregnancy,%,166,1990,2024,in the app,,
+religion-muslims,Muslims,% of people,194,2010,2020,in the app,,
+natural-gas-production-by-region-terawatt-hours-twh,Natural gas production,terawatt-hours,207,1960,2025,in the app,,
+change-forest-area-share-total,Net change of the forest area,% per year,210,1991,2025,in the app,,
+reported-rate-of-new-cervical-cancer-cases,New cases of cervical cancer,"per 100,000 women",45,1960,2023,in the app,,
+bev-share-new-ev,New electric cars that are fully electric,"% of new electric cars, the rest are plug-in hybrids",60,2010,2025,in the app,,
+annual-afforestation,New forest planted,hectares per year,121,1990,2020,in the app,,
+nitrogen-fertilizer-application-per-hectare-of-cropland,Nitrogen fertilizer use,kilograms per hectare of cropland,194,1961,2024,in the app,,
+per-capita-nitrous-oxide,Nitrous oxide emissions per person,tonnes of CO₂ equivalents,197,1960,2024,in the app,,
+per-capita-nitrous-oxide-agriculture,Nitrous oxide from farming per person,kilograms of CO₂ equivalents,191,1990,2023,in the app,,
+non-fatal-occupational-injuries-per-100000,Non-fatal accidents at work,"per 100,000 employees per year",94,2000,2024,in the app,,
 nuclear-warhead-stockpiles,Nuclear warheads,warheads,10,1960,2025,in the app,,
+annual-number-of-births-by-world-region,Number of births,births per year,218,1960,2023,in the app,,
+number-of-deaths,Number of deaths,deaths per year,218,1960,2023,in the app,,
+annual-number-of-fires,Number of wildfires,fires per year,218,2012,2025,in the app,,
 cumulative-number-of-objects-launched-into-outer-space,Objects launched into space,"in total since 1957, satellites included",102,1960,2025,in the app,,
-oil-production-by-region,Oil production,terawatt-hours,50,1965,2025,in the app,,
+yearly-number-of-objects-launched-into-outer-space,Objects launched into space per year,satellites included,102,1960,2025,in the app,,
+palm-oil-yields,Oil palm fruit: yield,tonnes per hectare,44,1961,2024,in the app,,
+oil-production-by-region,Oil production,terawatt-hours,207,1960,2025,in the app,,
+oil-consumption-by-region-terawatt-hours-twh,Oil use,terawatt-hours,79,1965,2025,in the app,,
 one-person-households,One-person households,% of households,148,1960,2018,in the app,,
+orange-production,Oranges: harvest,tonnes per year,136,1961,2024,in the app,,
+orange-yields,Oranges: yield,tonnes per hectare,117,1961,2024,in the app,,
 share-of-arable-land-which-is-organic,Organic farmland,% of arable land,168,2004,2024,in the app,,
+share-of-fish-stocks-overexploited,Overfished stocks,% of fish stocks,92,2016,2024,in the app,,
+pisa-mathematics,PISA test: mathematics,average score of 15-year-old students,96,2003,2025,in the app,,
+pisa-reading,PISA test: reading,average score of 15-year-old students,96,2000,2025,in the app,,
+pisa-science,PISA test: science,average score of 15-year-old students,96,2006,2025,in the app,,
+palm-oil-imports,Palm oil imports,tonnes per year,190,1961,2024,in the app,,
+palm-oil-production,Palm oil: production,tonnes per year,50,1961,2023,in the app,,
+pancreatic-cancer-death-rate,Pancreatic cancer deaths,"deaths per 100,000 people",112,1979,2024,in the app,,
+legislative-constraints-on-the-executive-index,Parliament controls the government,"index 0–1, higher = more control",175,1960,2025,in the app,,
+participatory-democracy-index,Participatory democracy,"index 0–1, higher = more participation",175,1960,2025,in the app,,
 patent-applications-per-million,Patent applications,per million people,158,1980,2021,in the app,,
+patents-ccs,Patents for carbon capture and storage,"patents per year, recent years incomplete",71,2000,2025,in the app,,
+patents-for-renewables-by-country,Patents in sustainable energy,"patents per year, recent years incomplete",81,2000,2025,in the app,,
+groundnuts-yield,Peanuts: yield,tonnes per hectare,118,1961,2024,in the app,,
+bribery-prevalence-un,People asked for a bribe,% of people in contact with an official in the past year,141,2004,2024,in the app,,
+engaged-society-score,People discuss politics,"score, 0 = average, higher = more discussion",175,1960,2025,in the app,,
+share-with-4g-mobile-network-coverage,People in range of a 4G network,%,212,2012,2024,in the app,,
+religion-any-religion,People who belong to a religion,% of people,194,2010,2020,in the app,,
+share-healthy-diet-unaffordable,People who cannot afford a healthy diet,%,152,2017,2024,in the app,,
+share-of-people-saying-they-do-not-want-homosexual-neighbors,People who don't want homosexual neighbors,"% of people, survey",112,1993,2022,in the app,,
+neighbors-different-religion,People who don't want neighbors of another religion,"% of people, survey",99,1998,2022,in the app,,
+share-of-adults-who-drank-alcohol-in-last-year,People who drank alcohol in the past year,% of people aged 15+,187,2000,2020,in the app,,
+safety-walking-alone,People who feel safe walking alone at night,"% of people, survey",56,2009,2024,in the app,,
+share-of-population-who-never-drink-alcohol,People who have never drunk alcohol,% of people aged 15+,187,2000,2020,in the app,,
+share-population-mobile-phone,People who own a mobile phone,%,194,2013,2025,in the app,,
+share-of-people-who-say-accepting-a-bribe-is-never-justifiable,People who say a bribe is never justifiable,"% of people, survey",116,1984,2022,in the app,,
+share-agrees-vaccines-are-important-wellcome,People who say children need vaccines,"% of people, survey",119,2015,2025,in the app,,
+share-of-people-who-think-homosexuality-is-never-justified,People who say homosexuality is never or rarely justified,"% of people, survey",114,1984,2022,in the app,,
+share-agree-vaccines-are-safe-wellcome,People who say vaccines are safe,"% of people, survey",119,2015,2025,in the app,,
+share-who-agree-vaccines-are-effective,People who say vaccines work,"% of people, survey",119,2015,2025,in the app,,
+share-of-population-with-large-household-expenditures-on-health-10pc,People who spend over 10% of their budget on health,%,169,1985,2021,in the app,,
+large-household-expenditures-health,People who spend over 25% of their budget on health,%,169,1985,2021,in the app,,
+share-of-the-population-with-completed-tertiary-education,People with some university education,% of people aged 25–64,110,1960,2010,in the app,,
+suffrage,People with the right to vote,% of adult citizens,175,1960,2025,in the app,,
+religion-religiously-unaffiliated,People without a religion,% of people,194,2010,2020,in the app,,
 consumption-co2-per-capita,Per capita consumption-based CO₂ emissions,tonnes per person,120,1990,2024,in the app,,
 per-capita-ghg-emissions,Per capita greenhouse gas emissions,tonnes of CO₂ equivalents per person,196,1960,2024,in the app,,
 pesticide-use-per-hectare-of-cropland,Pesticide use,kilograms per hectare of cropland,190,1990,2024,in the app,,
+pharmaceutical-personnel-per-1000,Pharmacists,"per 10,000 people",189,2000,2024,in the app,,
+phosphate-application-per-hectare-of-cropland,Phosphate fertilizer use,kilograms per hectare of cropland,194,1961,2024,in the app,,
+phosphate-rock-mine-production,Phosphate rock mining,tonnes per year,48,1960,2025,in the app,,
+pig-livestock-count-heads,Pigs,animals,172,1961,2024,in the app,,
+reported-paralytic-polio-cases-per-1-million-people,Polio cases,reported per million people,195,1980,2023,in the app,,
 political-corruption-index,Political Corruption Index,"index 0–1, higher = more corrupt",175,1960,2025,in the app,,
+political-polarization-score,Political polarization,"score, 0 = average, higher = more hostile camps",175,1960,2025,in the app,,
+political-rights-rating-fh,Political rights (Freedom House),"rating 1–7, 1 = most rights",199,1972,2025,in the app,,
+pigmeat-production-tonnes,Pork production,tonnes per year,173,1961,2024,in the app,,
+potash-fertilizer-application-per-hectare-of-cropland,Potash fertilizer use,kilograms per hectare of cropland,194,1961,2024,in the app,,
+potato-production,Potatoes: harvest,tonnes per year,158,1961,2024,in the app,,
+potato-yields,Potatoes: yield,tonnes per hectare,158,1961,2024,in the app,,
+power-outages-in-firms-per-month,Power cuts in companies,"per month, as companies report them",156,2006,2023,in the app,,
 press-freedom-index-rsf,Press Freedom Index,"score 0–100, higher = less free",178,2013,2021,in the app,,
 primary-energy-cons,Primary energy use,terawatt-hours,206,1965,2025,in the app,,
 per-capita-energy-use,Primary energy use per person,kilowatt-hours per person,206,1965,2025,in the app,,
 prison-population-rate,Prison population,"prisoners per 100,000 people",211,1993,2025,in the app,,
+share-of-prisoners-that-are-pre-trial-detainees,Prisoners still waiting for a verdict,% of prisoners,204,1998,2025,in the app,,
+private-civil-liberties-index,Private freedoms,"index 0–1, higher = freer",175,1960,2025,in the app,,
 labor-productivity-per-hour-pennworldtable,Productivity: output per hour worked,international-$ in 2021 prices per hour,130,1960,2023,in the app,,
+prostate-cancer-death-rate-in-men,"Prostate cancer deaths, men","deaths per 100,000 men",112,1960,2024,in the app,,
+social-spending-oecd-longrun,Public social spending,% of GDP,42,1960,2024,in the app,,
 average-precipitation-per-year,Rain and snow,mm per year,188,1960,2025,in the app,,
+rapeseed-production,Rapeseed: harvest,tonnes per year,67,1961,2024,in the app,,
+rapeseed-yields,Rapeseed: yield,tonnes per hectare,65,1961,2024,in the app,,
 red-list-index,Red List Index,"index 0–1, lower = species at more risk",216,1980,2025,in the app,,
 number-of-refugees-per-100000,Refugees by country of origin,"people per 100,000 inhabitants of that country",206,1960,2025,in the app,,
+renewable-electricity-generating-capacity-per-capita,Renewable power capacity per person,watts,208,2000,2024,in the app,,
+revenue-from-corporate-income-taxes-gdp,Revenue from corporate income taxes,"% of GDP, natural resources included",168,1980,2017,in the app,,
+rice-production,Rice: harvest,tonnes per year,140,1961,2024,in the app,,
+rice-yields,Rice: yield,tonnes per hectare,122,1961,2024,in the app,,
+road-accident-deaths-per-passenger-kilometers,Road deaths compared with traffic,per billion passenger-kilometers,44,1970,2022,in the app,,
 rule-of-law-index,Rule of Law Index,"index 0–1, higher = freer",175,1960,2025,in the app,,
+rye-production,Rye: harvest,tonnes per year,66,1961,2024,in the app,,
+rye-yield,Rye: yield,tonnes per hectare,65,1961,2024,in the app,,
+citizen-satisfaction-with-democracy,Satisfaction with democracy,"score from many surveys, 0 = average",132,1973,2020,in the app,,
 happiness-cantril-ladder,Self-reported life satisfaction,"average score, 0–10 ladder",165,2011,2025,in the app,,
+sesame-seed-production,Sesame seeds: harvest,tonnes per year,78,1961,2024,in the app,,
+labor-share-of-gdp,Share of GDP that goes to workers,% of GDP,93,2004,2025,in the app,,
 adult-obesity,Share of adults who are obese,"% of adults, age-standardized",196,1980,2024,in the app,,
 share-of-adults-who-smoke,Share of adults who smoke or use other tobacco,% of adults,166,2000,2024,in the app,,
 share-car-stocks-electric,Share of cars in use that are electric,"% of cars, plug-in hybrids included",45,2010,2025,in the app,,
@@ -98,6 +452,7 @@ share-electricity-nuclear,Share of electricity generation from nuclear,%,202,196
 share-electricity-renewables,Share of electricity generation from renewables,%,204,1960,2025,in the app,,
 share-electricity-solar,Share of electricity generation from solar,%,204,1960,2025,in the app,,
 share-electricity-wind,Share of electricity generation from wind,%,203,1960,2025,in the app,,
+electricity-as-a-share-of-primary-energy,Share of energy that is electricity,% of primary energy,79,1965,2025,in the app,,
 share-of-cumulative-co2,Share of global cumulative CO₂ emissions,%,206,1960,2025,in the app,,
 electric-car-sales-share,Share of new cars sold that are electric,%,60,2010,2025,in the app,,
 share-of-children-vaccinated-against-measles,Share of one-year-olds vaccinated against measles,%,193,1980,2025,in the app,,
@@ -106,30 +461,108 @@ share-pray-frequently,Share of people who pray often,% praying several times a w
 share-of-people-who-say-they-are-happy,Share of people who say they are happy,% very or rather happy,116,1984,2022,in the app,,
 fossil-fuels-share-energy,Share of primary energy from fossil fuels,%,79,1965,2025,in the app,,
 renewable-share-energy,Share of primary energy from renewables,%,79,1965,2025,in the app,,
+share-expenditure-alcohol-tobacco,Share of spending that goes to alcohol and tobacco,% of consumer spending,104,2017,2023,in the app,,
 share-of-consumer-expenditure-spent-on-food,Share of spending that goes to food,"% of consumer spending, meals out not included",104,2017,2023,in the app,,
 migrant-stock-share,Share of the population born in another country,%,216,1990,2024,in the app,,
+share-of-global-merchandise-exports,Share of the world's goods exports,% of world exports,208,2000,2024,in the app,,
+share-plastic-waste-exports,Share of the world's plastic waste exports,%,185,1988,2025,in the app,,
+share-plastic-waste-imports,Share of the world's plastic waste imports,%,194,1988,2024,in the app,,
 share-of-women-in-parliament,Share of women in parliament,% of seats,175,1960,2025,in the app,,
+silver-mine-production,Silver mining,tonnes per year,89,1970,2025,in the app,,
 share-of-single-parent-households,Single-parent households,% of households,170,1960,2021,in the app,,
+solar-energy-generation-by-region,Solar power generation,terawatt-hours,79,1965,2025,in the app,,
+sorghum-yield,Sorghum: yield,tonnes per hectare,114,1961,2024,in the app,,
+soybean-production,Soybeans: harvest,tonnes per year,117,1961,2024,in the app,,
+soybean-yields,Soybeans: yield,tonnes per hectare,110,1961,2024,in the app,,
+spending-by-international-visitors-while-visiting-a-country-as-a-share-of-gdp,Spending by visitors from abroad,% of GDP,201,1995,2024,in the app,,
+food-expenditure-per-person-per-year,Spending on food per person,"current US$ per year, meals out not included",104,2017,2023,in the app,,
 spirits-consumption-per-person,Spirits consumption,liters of pure alcohol per person aged 15+ per year,186,1960,2022,in the app,,
+spirits-as-share-total-alcohol-consumption,"Spirits, share of all alcohol drunk",%,183,2000,2018,in the app,,
+share-of-s-aureus-bloodstream-infections-that-are-resistant-to-antibiotics,Staph infections that resist antibiotics (MRSA),% resistant to methicillin,98,2016,2022,in the app,,
+utilization-of-statins,Statin use,"daily doses per 1,000 people",70,2019,2020,in the app,,
+stillbirth-rate,Stillbirths,per 100 births,196,2000,2023,in the app,,
+stomach-cancer-death-rate,Stomach cancer deaths,"deaths per 100,000 people",112,1960,2024,in the app,,
+strong-elected-local-governments-index,Strong elected local governments,"index 0–1, higher = stronger",175,1960,2025,in the app,,
+strong-elected-regional-governments-index,Strong elected regional governments,"index 0–1, higher = stronger",175,1960,2025,in the app,,
+significant-earthquakes,Strong or damaging earthquakes,per year,116,1960,2024,in the app,,
+share-of-students-from-abroad,Students who come from abroad,% of university students in the country,175,1998,2025,in the app,,
+share-of-students-studying-abroad,Students who study abroad,"% of the students at home, can exceed 100",194,1998,2023,in the app,,
+sugar-beet-production,Sugar beet: harvest,tonnes per year,69,1961,2024,in the app,,
+sugar-beet-yields,Sugar beet: yield,tonnes per hectare,67,1961,2024,in the app,,
+sugar-cane-production,Sugar cane: harvest,tonnes per year,108,1961,2024,in the app,,
+sugar-cane-yields,Sugar cane: yield,tonnes per hectare,108,1961,2024,in the app,,
 death-rate-from-suicides-gho,Suicide rate,"deaths per 100,000 people",192,2000,2021,in the app,,
+male-female-ratio-suicides-rates,Suicide rate of men compared with women,"times as high, 1 = the same",192,2000,2021,in the app,,
+so-emissions-by-world-region-in-million-tonnes,Sulfur dioxide emissions,tonnes per year,209,1960,2023,in the app,,
+sunflower-seed-production,Sunflower seeds: harvest,tonnes per year,86,1961,2024,in the app,,
+sunflower-seed-yield,Sunflower seeds: yield,tonnes per hectare,80,1961,2024,in the app,,
+citizen-support-for-democracy,Support for democracy,"score from many surveys, 0 = average",144,1988,2020,in the app,,
+sweet-potato-production,Sweet potatoes: harvest,tonnes per year,116,1961,2024,in the app,,
 tax-revenues-as-a-share-of-gdp,Tax revenue as share of GDP,% of GDP,190,1980,2023,in the app,,
+taxes-on-goods-and-services-gdp,Taxes on goods and services,% of GDP,188,1980,2023,in the app,,
+taxes-on-incomes-of-individuals-and-corporations-gdp,Taxes on income and profits,% of GDP,187,1980,2023,in the app,,
+out-of-school-upper-secondary,Teenagers out of upper secondary school,% of that age group,199,1970,2025,in the app,,
 annual-temperature-anomalies,Temperature change,°C above or below the 1991–2020 average,188,1960,2025,in the app,,
+percentage-of-territory-controlled-by-government,Territory the government controls,% of the territory,174,1960,2025,in the app,,
+terrorist-attacks,Terrorist attacks,attacks per year,182,1970,2021,in the app,,
+new-neonatal-tetanus-cases-per-million,Tetanus in newborns,reported cases per million people,208,1974,2024,in the app,,
+time-required-to-start-business,Time needed to start a business,days,190,2003,2019,in the app,,
+tobacco-production,Tobacco: harvest,tonnes per year,144,1961,2024,in the app,,
+tomato-production,Tomatoes: harvest,tonnes per year,169,1961,2024,in the app,,
+tomato-yields,Tomatoes: yield,tonnes per hectare,169,1961,2024,in the app,,
+total-factor-productivity,Total factor productivity,"index, 2021 = 1 in every country",120,1960,2023,in the app,,
 tree-cover-loss,Tree cover loss,hectares per year,189,2001,2024,in the app,,
+tree-cover-loss-from-wildfires,Tree cover lost to wildfires,hectares per year,157,2001,2024,in the app,,
 international-tourist-departures-per-1000,"Trips abroad per 1,000 people","overnight trips per 1,000 residents per year",127,1995,2024,in the app,,
+trust-churches-religious-organizations,Trust in churches and religious organizations,"% of people, survey",115,1984,2022,in the app,,
 self-reported-trust-attitudes,Trust in other people,% agreeing most people can be trusted,116,1984,2022,in the app,,
+trust-another-religion,Trust in people of another religion,"% of people, survey",105,2010,2022,in the app,,
+confidence-in-un-wvs,Trust in the United Nations,"% of people, survey",115,1998,2022,in the app,,
+oecd-average-trust-in-governments,Trust in the national government,"% of people, survey",47,2007,2024,in the app,,
+number-of-tsunamis,Tsunamis,per year,62,1960,2024,in the app,,
+consumption-of-ozone-depleting-substances,Use of substances that harm the ozone layer,"tonnes, weighted by their effect",167,1986,2022,in the app,,
+coverage-of-the-human-papillomavirus-vaccine,Vaccinated: HPV,% of 15-year-old girls,129,2010,2025,in the app,,
+hib-vaccine,Vaccinated: Haemophilus influenzae b (Hib),% of children,192,1991,2025,in the app,,
+share-of-children-vaccinated-with-mcv2,"Vaccinated: Measles, second dose",% of children,191,2000,2025,in the app,,
+share-of-one-year-olds-who-received-the-final-dose-of-pneumococcal-vaccine,Vaccinated: Pneumococcus,% of children,165,2008,2025,in the app,,
+polio-vaccine-coverage-of-one-year-olds,Vaccinated: Polio,% of children,192,1980,2024,in the app,,
+ipv-vaccine-coverage,"Vaccinated: Polio, inactivated vaccine",% of children,193,2015,2025,in the app,,
+share-of-one-year-olds-who-received-the-rotavirus-vaccine,Vaccinated: Rotavirus,% of children,137,2006,2025,in the app,,
+bcg-immunization-coverage-for-tb-among-1-year-olds,Vaccinated: Tuberculosis (BCG),% of children,166,1980,2025,in the app,,
+influenza-vaccination-rate-elderly-who-unicef,Vaccinated: flu,% of older people,84,2003,2022,in the app,,
+value-of-agricultural-production,Value of farm production,current US$ per year,177,1991,2024,in the app,,
 vegetable-consumption-per-capita,Vegetable supply per person,kilograms per person per year,190,1961,2024,in the app,,
+human-trafficking-victims,Victims of human trafficking,detected by the authorities per year,171,2007,2025,in the app,,
+international-trips-for-business-and-professional-reasons,Visitors on business from abroad,arrivals per year,174,1995,2024,in the app,,
 voter-turnout-of-voting-age-population,Voter turnout,"% of voting-age people (official results, can exceed 100)",168,1960,2025,in the app,,
+voter-turnout-of-registered-voters,"Voter turnout, registered voters",% of registered voters,172,1960,2025,in the app,,
+clientelism-index,Votes in exchange for favors,"index 0–1, higher = more common",175,1960,2025,in the app,,
 water-withdrawals-per-capita,Water withdrawals per capita,cubic meters per person,180,1962,2023,in the app,,
+average-usual-weekly-hours-worked-women-15-years-and-older,Weekly working hours of women,hours in the main job,41,1983,2016,in the app,,
+wheat-production,Wheat: harvest,tonnes per year,125,1961,2024,in the app,,
+wheat-yields,Wheat: yield,tonnes per hectare,125,1961,2024,in the app,,
+wind-energy-generation-by-region,Wind power generation,terawatt-hours,79,1965,2025,in the app,,
 wine-consumption-per-capita,Wine consumption,liters of pure alcohol per person aged 15+ per year,186,1960,2022,in the app,,
-wine-production,Wine production,tonnes,94,1961,2023,in the app,,
+wine-production,Wine production,tonnes per year,94,1961,2023,in the app,,
+wine-as-share-alcohol-consumption,"Wine, share of all alcohol drunk",%,183,2000,2018,in the app,,
+share-of-women-in-ministerial-positions,Women among government ministers,% of ministers,193,2005,2025,in the app,,
+women-political-participation-index,Women in politics,"index 0–1, higher = more equal",175,1960,2025,in the app,,
+women-civil-society-participation-index,Women in public debate,"index 0–1, higher = more active",175,1960,2025,in the app,,
+representation-of-women-in-the-upper-chamber-of-parliament,Women in the upper house of parliament,"share of seats divided by share of population, 1 = equal",79,2021,2025,in the app,,
 women-civil-liberties-index,Women's Civil Liberties Index,"index 0–1, higher = freer",175,1960,2025,in the app,,
 women-political-empowerment-index,Women's Political Empowerment Index,"index 0–1, higher = more empowered",175,1960,2025,in the app,,
+share-of-day-women-spend-on-unpaid-domestic-and-care-work,Women's unpaid work at home,"hours per day, women aged 15+",64,2000,2024,in the app,,
+above-ground-biomass-in-forest-per-hectare,Wood and leaves above ground in forests,tonnes per hectare,197,1990,2025,in the app,,
+yams-production,Yams: harvest,tonnes per year,62,1961,2024,in the app,,
+change-co2-annual-pct,Yearly change of CO₂ emissions,%,206,1960,2025,in the app,,
+zinc-mine-production,Zinc mining,tonnes per year,75,1970,2025,in the app,,
+average-non-hdl-cholesterol-levels,"“Bad” cholesterol, average",mmol per liter (non-HDL),189,1980,2018,in the app,,
+good-cholesterol-levels-age-standardized,"“Good” cholesterol, average","mmol per liter (HDL), age-standardized",189,1980,2018,in the app,,
 total-agricultural-area-over-the-long-term,Agricultural area over the long-term,hectares,190,1960,2025,nearly the same,Agricultural land (sq. km) (AG.LND.AGRI.K2),
-death-rates-substance-disorders-who,Alcohol and drug use disorders death rate,"deaths per 100,000 people",192,2000,2021,nearly the same,Mental health and substance use disorders death rate (death-rate-from-mental-health-and-substance-use-disorders-who),
+death-rates-substance-disorders-who,Alcohol and drug use disorders death rate,"deaths per 100,000 people",192,2000,2021,nearly the same,Deaths from mental and substance use disorders (death-rate-from-mental-health-and-substance-use-disorders-who),
 deaths-from-substance-disorders-who,Alcohol and drug use disorders deaths,deaths,192,2000,2021,nearly the same,Mental health and substance use disorders deaths (deaths-from-mental-health-and-substance-use-disorders-who),
-annual-co-emissions-from-aviation,Annual CO₂ emissions from aviation,tonnes,162,2013,2024,nearly the same,CO₂ emissions from international aviation (co2-international-aviation),
+annual-co-emissions-from-aviation,Annual CO₂ emissions from aviation,tonnes,162,2013,2024,nearly the same,CO₂ from international flights (co2-international-aviation),
 number-of-children-newly-infected-with-hiv,Annual number of children newly infected with HIV,ages 0-14,86,1990,2024,nearly the same,Children (ages 0-14) newly infected with HIV (SH.HIV.INCD.14),
-academic-performance,Average performance of 15-year-old students in mathematics,score,96,2003,2025,nearly the same,Share of students achieving minimum math proficiency by the end of lower-secondary education (share-of-students-at-end-of-lower-secondary-education-achieving-minimum-math-proficiency),
 adolescent-fertility-15-19,Birth rate among adolescent girls aged 15 to 19,"per 1,000 population",213,2000,2023,nearly the same,"Adolescent fertility rate (births per 1,000 women ages 15-19) (SP.ADO.TFRT)",
 co2-emissions-transport,CO₂ emissions from transport,tonnes,189,1990,2023,nearly the same,Carbon dioxide (CO2) emissions from Transport (Energy) (Mt CO2e) (EN.GHG.CO2.TR.MT.CE.AR5),
 child-mortality-around-the-world,Child mortality rate,% of children,218,1960,2023,nearly the same,"Mortality rate, under-5 (per 1,000 live births) (SH.DYN.MORT)",
@@ -148,9 +581,8 @@ foreign-aid-given-net,Foreign aid given,constant 2024 US$,50,1960,2025,nearly th
 amount-of-foreign-aid-spend-in-recipient-countries,Foreign aid spent in recipient countries,constant 2024 US$,49,2010,2025,nearly the same,"Net ODA provided, total (constant 2023 US$) (DC.ODA.TOTL.KD)",
 gdp-per-capita-penn-world-table,GDP per capita,international-$ in 2021 prices,182,1960,2023,nearly the same,"GNI per capita, PPP (constant 2021 international $) (NY.GNP.PCAP.PP.KD)",
 gdp-per-capita-prados-de-la-escosura,GDP per capita,international-$ in 1990 prices,162,1960,2020,nearly the same,GDP per capita (Maddison) (gdp-per-capita-maddison-project-database),
-natural-gas-consumption-by-region,Gas consumption by region,terawatt-hours,79,1965,2025,nearly the same,Annual CO₂ emissions from gas (annual-co2-gas),
-gini-coefficient-lis,Gini coefficient (after tax),?,54,1963,2025,nearly the same,Income inequality: Palma ratio (after tax) (palma-ratio-after-tax-lis),
-inequality-lis,Gini coefficient (after tax),?,54,1963,2025,nearly the same,Income inequality: Palma ratio (after tax) (palma-ratio-after-tax-lis),
+natural-gas-consumption-by-region,Gas consumption by region,terawatt-hours,79,1965,2025,nearly the same,CO₂ from gas (annual-co2-gas),
+inequality-lis,Gini coefficient (after tax),?,54,1963,2025,nearly the same,"Income inequality after taxes (Gini, LIS) (gini-after-tax-lis)",
 gdp-maddison-project-database,Gross domestic product (GDP),international-$ in 2011 prices,165,1960,2022,nearly the same,"GNI, PPP (constant 2021 international $) (NY.GNP.MKTP.PP.KD)",
 gdp-penn-world-table,Gross domestic product (GDP),international-$ in 2021 prices,182,1960,2023,nearly the same,"GDP, PPP (constant 2021 international $) (NY.GDP.MKTP.PP.KD)",
 homicide-rate-who-age-standardized,Homicide rate,"deaths per 100,000 people",112,1960,2024,nearly the same,Homicide rate (homicide-rate-who-mortality-database),
@@ -178,343 +610,150 @@ polio-number-unvaccinated,Number of one-year-olds who are not fully vaccinated a
 hib3-number-unvaccinated,Number of one-year-olds who are not vaccinated against Haemophilus influenzae type B,one-year-olds,192,1991,2025,nearly the same,"Number of one-year-olds who are not fully vaccinated against diphtheria, pertussis and tetanus (dtp3-children-unvaccinated)",
 number-of-youth-deaths,Number of youth deaths,deaths,196,1990,2024,nearly the same,Number of under-five deaths (SH.DTH.MORT),
 palma-ratio-wb,Palma ratio,?,171,1963,2025,nearly the same,Gini coefficient (economic-inequality-gini-index),
-per-capita-co2-aviation,Per capita CO₂ emissions from aviation,kilograms,162,2013,2024,nearly the same,Per capita CO₂ emissions from international aviation (per-capita-co2-international-aviation),
+per-capita-co2-aviation,Per capita CO₂ emissions from aviation,kilograms,162,2013,2024,nearly the same,CO₂ from international flights per person (per-capita-co2-international-aviation),
 political-civil-liberties-index,Political Civil Liberties Index,?,175,1960,2025,nearly the same,Freedom of Expression Index (freedom-of-expression-index),
 political-rights-score-fh,Political Rights Score,?,197,2002,2025,nearly the same,Freedom Score (Freedom House) (freedom-score-fh),
-poultry-yields-meat-per-animal,Poultry meat per animal,kilograms per animal,192,1961,2024,nearly the same,Chicken meat yield per animal (chicken-meat-yields-per-animal),
-poultry-production-tonnes,Poultry production,tonnes,192,1961,2024,nearly the same,Chicken meat production (chicken-meat-production),
+poultry-yields-meat-per-animal,Poultry meat per animal,kilograms per animal,192,1961,2024,nearly the same,Meat per chicken (chicken-meat-yields-per-animal),
+poultry-production-tonnes,Poultry production,tonnes,192,1961,2024,nearly the same,Chicken production (chicken-meat-production),
 poverty-gap-index-extreme-poverty,Poverty gap index at $3 a day,%,171,1963,2025,nearly the same,Poverty gap at $3.00 a day (2021 PPP) (%) (SI.POV.GAPS),
 prosperity-gap,Prosperity gap,?,171,1963,2025,nearly the same,Prosperity gap (average shortfall from a prosperity standard of $28/day) (SI.SPR.PGAP),
 relative-poverty-share-of-people-below-60-of-the-median,Relative poverty: Share of population below 60% of the median,%,171,1963,2025,nearly the same,Proportion of people living below 50 percent of median income (%) (SI.DST.50MD),
 share-of-adults-defined-as-obese,Share of adults who are obese,%,196,1980,2024,nearly the same,Share of adults who are obese (adult-obesity),
-share-global-forest-expansion,Share of annual global forest expansion,%,122,1990,2020,nearly the same,Annual forest expansion (annual-forest-expansion),
+share-global-forest-expansion,Share of annual global forest expansion,%,122,1990,2020,nearly the same,Forest expansion (annual-forest-expansion),
 share-of-children-achieving-minimum-reading-proficiency-by-the-end-of-primary-education,Share of children achieving minimum reading proficiency by the end of primary education age,%,106,2001,2023,nearly the same,Pupils below minimum reading proficiency at end of primary (%). Low GAML threshold (SE.LPV.PRIM.LD),
 pneumonia-careseeking,Share of children with symptoms of pneumonia who are taken to a health provider,%,101,2001,2020,nearly the same,ARI treatment (% of children under 5 taken to a health provider) (SH.STA.ARIC.ZS),
 share-of-final-energy-consumption-from-renewable-sources,Share of final energy use that comes from renewable sources,%,214,1990,2024,nearly the same,Renewable energy consumption (% of total final energy consumption) (EG.FEC.RNEW.ZS),
-co2-land-use-global-share,Share of global CO₂ emissions from land-use change,%,195,1960,2025,nearly the same,Annual CO₂ emissions from land-use change (co2-land-use),
-share-of-global-annual-co-emissions-from-other-industry,Share of global annual CO₂ emissions from other industry,%,46,1990,2025,nearly the same,Annual CO₂ emissions from other industry (annual-co2-other-industry),
+co2-land-use-global-share,Share of global CO₂ emissions from land-use change,%,195,1960,2025,nearly the same,CO₂ from land-use change (co2-land-use),
+share-of-global-annual-co-emissions-from-other-industry,Share of global annual CO₂ emissions from other industry,%,46,1990,2025,nearly the same,CO₂ from other industry (annual-co2-other-industry),
 share-global-methane-emissions,Share of global methane emissions,%,197,1960,2024,nearly the same,Methane emissions (methane-emissions),
 antiretroviral-therapy-coverage-among-people-living-with-hiv,Share of people with HIV who receive antiretroviral therapy,% of people living with HIV,144,2000,2024,nearly the same,Antiretroviral therapy coverage (% of people living with HIV) (SH.HIV.ARTC.ZS),
 share-of-population-living-in-extreme-poverty-2017-prices,Share of population living in extreme poverty (2017 prices),%,169,1963,2023,nearly the same,Share of population living in extreme poverty (2011 prices) (share-of-population-in-extreme-poverty-2011-ppp),
 share-of-population-multidimensionally-poor-hot,Share of population living in multidimensional poverty,%,89,2001,2024,nearly the same,Multidimensional poverty headcount ratio (UNDP & OPHI) (% of population) (SI.POV.MPUN),
 art-coverage-for-pregnant-women,Share of pregnant women with HIV that receive antiretroviral therapy,% of pregnant women living with HIV,85,2000,2024,nearly the same,Antiretroviral therapy coverage for PMTCT (% of pregnant women living with HIV) (SH.HIV.PMTC.ZS),
+share-of-students-at-end-of-lower-secondary-education-achieving-minimum-math-proficiency,Share of students achieving minimum math proficiency by the end of lower-secondary education,%,103,2000,2023,nearly the same,PISA test: mathematics (pisa-mathematics),narrow or administrative
+share-of-students-at-end-of-lower-secondary-education-with-minimum-reading-proficiency,Share of students achieving minimum reading proficiency by the end of lower secondary education,%,94,2000,2022,nearly the same,PISA test: reading (pisa-reading),narrow or administrative
 gap-to-reaching-the-target-of-art,Share of the population living with HIV receiving antiretroviral therapy,%,151,1990,2024,nearly the same,Antiretroviral therapy coverage (% of people living with HIV) (SH.HIV.ARTC.ZS),
 share-of-married-women-ages-15-49-years-whose-need-for-family-planning-is-satisfied,Share of women whose family planning needs are met,%,143,2000,2023,nearly the same,Demand for family planning satisfied by modern methods (% of married women with demand for family planning) (SH.FPL.SATM.ZS),
 number-of-deaths-from-tuberculosis-ghe,Tuberculosis deaths,deaths,192,2000,2021,nearly the same,Tuberculosis deaths (tuberculosis-deaths-who),
 youth-mortality-rate,Youth mortality rate,deaths per 100 live births,196,1960,2024,nearly the same,"Mortality rate, under-5 (per 1,000 live births) (SH.DYN.MORT)",
-above-ground-biomass-in-forest-per-hectare,Above-ground forest biomass,tonnes per hectare,197,1990,2025,new,,"later: Climate, energy and environment"
-adjusted-net-savings-per-person,Adjusted net savings per capita,current US$,165,1990,2021,new,,"later: Economy, work and travel"
 countries-with-legislative-regulatory-provisions-for-managing-disaster-risk,Adoption and implementation of policies to reduce disaster risk,index,141,2005,2025,new,,narrow or administrative
 affordability-cigarettes,Affordability of cigarettes,%,192,2012,2022,new,,narrow or administrative
 age-of-democracy-polity,Age of democracy,years,116,1960,2019,new,,similar to another one
-age-of-electoral-democracy,Age of electoral democracy,years,116,1960,2025,new,,later: Democracy and rights
 age-of-electoral-democracy-lexical,Age of electoral democracy,years,146,1960,2025,new,,similar to another one
 age-of-full-democracy,Age of full democracy,years,91,1960,2025,new,,similar to another one
 age-of-liberal-democracy-row,Age of liberal democracy,years,49,1960,2025,new,,similar to another one
-agricultural-area-per-capita,Agricultural land per capita,hectares per capita,210,1961,2024,new,,later: Food and farming
-total-agricultural-land-use-per-person,Agricultural land use per person,hectares per person,190,1960,2025,new,,"later: Climate, energy and environment"
-agricultural-output-dollars,Agricultural output,constant 2014-2016 US$,158,1961,2024,new,,later: Food and farming
 agricultural-water-withdrawals,Agricultural water withdrawals,cubic meters,180,1965,2023,new,,similar to another one
 agriculture-orientation-index,Agriculture orientation index for government spending,?,191,2001,2024,new,,narrow or administrative
-commodity-driven-deforestation,Agriculture-driven deforestation,hectares,184,2001,2024,new,,"later: Climate, energy and environment"
-alcohol-expenditure-as-share-of-total,Alcohol spending as a share of total household spending,?,54,1990,2017,new,,later: Health
-almond-yields,Almond yields,tonnes per hectare,50,1961,2024,new,,later: Food and farming
-death-rate-amphetamine-who,Amphetamine use disorder death rate,"deaths per 100,000 people",192,2000,2021,new,,later: Health
-annual-co2-cement,Annual CO₂ emissions from cement,tonnes,203,1960,2025,new,,"later: Climate, energy and environment"
-annual-co2-coal,Annual CO₂ emissions from coal,tonnes,168,1960,2025,new,,"later: Climate, energy and environment"
-annual-co2-flaring,Annual CO₂ emissions from flaring,tonnes,206,1960,2025,new,,"later: Climate, energy and environment"
-annual-co2-gas,Annual CO₂ emissions from gas,tonnes,145,1960,2025,new,,"later: Climate, energy and environment"
-co2-land-use,Annual CO₂ emissions from land-use change,tonnes,195,1960,2025,new,,"later: Climate, energy and environment"
-co2-land-use-per-capita,Annual CO₂ emissions from land-use change per capita,tonnes per person,192,1960,2025,new,,"later: Climate, energy and environment"
-annual-co2-oil,Annual CO₂ emissions from oil,tonnes,206,1960,2025,new,,"later: Climate, energy and environment"
-annual-co2-other-industry,Annual CO₂ emissions from other industry,tonnes,46,1960,2025,new,,"later: Climate, energy and environment"
-annual-carbon-dioxide-emissions,Annual CO₂ emissions from wildfires,tonnes,218,2003,2025,new,,"later: Climate, energy and environment"
-annual-co2-including-land-use,Annual CO₂ emissions including land-use change,tonnes,192,1960,2025,new,,"later: Climate, energy and environment"
-annual-pm25-emissions-from-wildfires,Annual PM2.5 emissions from wildfires,tonnes,218,2003,2025,new,,"later: Climate, energy and environment"
-annual-afforestation,Annual afforestation,hectares per year,121,1990,2020,new,,"later: Climate, energy and environment"
-annual-area-burnt-by-wildfires,Annual area burnt by wildfires,hectares,218,2012,2025,new,,"later: Climate, energy and environment"
 annual-area-burnt-by-wildfires-gwis,Annual area burnt by wildfires by region,hectares,208,2002,2025,new,,similar to another one
 forest-area-net-change-rate,Annual change in forest area,%,210,2000,2025,new,,similar to another one
-change-forest-area-share-total,Annual change in forest area as a share of forest area,%,210,1991,2025,new,,"later: Climate, energy and environment"
 annual-condoms-distributed-and-sold-per-1000-people,"Annual condoms distributed and sold per 1,000 people","condoms per 1,000 people",125,2019,2024,new,,narrow or administrative
-annual-deforestation,Annual deforestation,hectares per year,133,1990,2020,new,,"later: Climate, energy and environment"
-deforestation-share-forest-area,Annual deforestation as a share of forest area,%,129,1990,2020,new,,"later: Climate, energy and environment"
-annual-forest-expansion,Annual forest expansion,hectares per year,122,1990,2020,new,,"later: Climate, energy and environment"
-growth-rate-of-real-gdp-per-employed-person,Annual growth of GDP per employed person,%,186,2000,2025,new,,"later: Economy, work and travel"
-annual-growth-rate-of-urban-population-share,Annual growth rate of urban population share,%,218,1960,2025,new,,"later: Society, education and safety"
-new-neonatal-tetanus-cases-per-million,Annual new cases of neonatal tetanus per million people,cases per million,208,1974,2024,new,,later: Health
-yearly-number-of-objects-launched-into-outer-space,Annual number of objects launched into space,objects,102,1960,2025,new,,"later: Society, education and safety (a year without a row means none)"
-annual-number-of-fires,Annual number of wildfires,wildfires,218,2012,2025,new,,"later: Climate, energy and environment"
-patents-ccs,Annual patents filed for carbon capture and storage technologies,patents,71,2000,2025,new,,"later: Climate, energy and environment"
-patents-for-renewables-by-country,Annual patents filed in sustainable energy,patents,81,2000,2025,new,,"later: Climate, energy and environment"
-change-co2-annual-pct,Annual percentage change in CO₂ emissions,%,206,1960,2025,new,,"later: Climate, energy and environment"
 annual-scholarly-publications-on-artificial-intelligence,Annual scholarly publications on artificial intelligence,publications,190,2016,2024,new,,similar to another one
-antibiotic-consumption-rate,Antibiotic consumption rate,"defined daily doses per 1,000 inhabitants per day",73,2016,2023,new,,later: Health
-apple-production,Apple production,tonnes,95,1961,2024,new,,later: Food and farming
 arable-land-pin,Arable land needed to produce a fixed quantity of crops,?,161,1961,2024,new,,narrow or administrative
 armed-forces-personnel-percent,Armed forces personnel as a share of total population,%,174,1985,2020,new,,similar to another one
 international-same-day-visitors-per-1000-people,"Arrivals of same-day visitors from abroad per 1,000 people","arrivals per 1,000 people",141,1995,2024,new,,similar to another one
 international-tourist-trips,Arrivals of tourists from abroad,arrivals,198,1995,2024,new,,similar to another one
-international-trips-for-business-and-professional-reasons,Arrivals of tourists from abroad for business purposes,trips,174,1995,2024,new,,"later: Economy, work and travel"
 international-trips-for-personal-reasons,Arrivals of tourists from abroad for personal purposes,trips,177,1995,2024,new,,similar to another one
-augmented-human-development-index,Augmented Human Development Index,?,162,1960,2020,new,,"later: Society, education and safety"
 autopsy-rate,Autopsy rate,%,59,1970,2022,new,,narrow or administrative
-good-cholesterol-levels-age-standardized,Average HDL cholesterol levels,?,189,1980,2018,new,,later: Health
-age-at-marriage-women,Average age of women at marriage,years,41,2001,2021,new,,"later: Society, education and safety"
-annual-area-burnt-per-wildfire,Average area burnt per wildfire,hectares,191,2012,2025,new,,"later: Climate, energy and environment"
 cost-drugs-extensive-resistant-tb,Average cost of drugs for extensively drug-resistant tuberculosis,constant 2022 US$,101,2017,2024,new,,narrow or administrative
 average-cost-of-tuberculosis-treatment-multi-drug-resistant,Average cost of multi drug-resistant tuberculosis treatment,constant 2022 US$,119,2017,2024,new,,narrow or administrative
-average-effective-retirement-men,Average effective age of retirement for men,years,49,1970,2018,new,,"later: Economy, work and travel"
-average-effective-retirement-women,Average effective age of retirement for women,years,49,1970,2018,new,,"later: Economy, work and travel"
-average-hourly-earnings,Average hourly earnings of employees,international-$ in 2021 prices,128,1990,2025,new,,"later: Economy, work and travel"
 income-large-scale-food-producers,Average income of large-scale food producers,constant ppp usd,50,2001,2024,new,,narrow or administrative
 income-small-scale-food-producers,Average income of small-scale food producers,constant ppp usd,51,2001,2024,new,,narrow or administrative
-average-non-hdl-cholesterol-levels,Average non-HDL cholesterol levels,?,189,1980,2018,new,,later: Health
-average-usual-weekly-hours-worked-women-15-years-and-older,"Average usual weekly hours worked, women 15 years and older",Hours,41,1983,2016,new,,"later: Economy, work and travel"
 mean-years-of-schooling-long-run,Average years of schooling,years,145,1960,2020,new,,similar to another one
 years-of-schooling-prados-de-la-escosura,Average years of schooling,years,162,1960,2020,new,,similar to another one
 gender-ratios-for-mean-years-of-schooling,"Average years of schooling, adjusted gender parity index",index,199,1970,2024,new,,narrow or administrative
-avocado-production,Avocado production,tonnes,95,1961,2024,new,,later: Food and farming
-banana-production,Banana production,tonnes,146,1961,2024,new,,later: Food and farming
-banana-yields,Banana yields,tonnes per hectare,124,1961,2024,new,,later: Food and farming
-barley-production,Barley production,tonnes,106,1961,2024,new,,later: Food and farming
-barley-yields,Barley yields,tonnes per hectare,106,1961,2024,new,,later: Food and farming
 basic-state-functions-score-bti,Basic State Functions Score,?,137,2005,2025,new,,similar to another one
 beach-litter,Beach litter,number,152,2015,2023,new,,narrow or administrative
-bean-production,Bean production,tonnes,134,1961,2024,new,,later: Food and farming
-bean-yields,Bean yields,tonnes per hectare,132,1961,2024,new,,later: Food and farming
-beef-and-buffalo-meat-production-tonnes,Beef production,tonnes,191,1961,2024,new,,later: Food and farming
-beer-as-share-alcohol-consumption,Beer as a share of total alcohol consumption,%,183,2000,2019,new,,later: Health
-adolescent-fertility,Birth rate among girls aged 10 to 14,"per 1,000 population",207,2000,2023,new,,later: Health
-bladder-cancer-death-rate,Bladder cancer death rate,"deaths per 100,000 people",112,1979,2024,new,,later: Health
-brain-and-nervous-system-cancer-death-rate,Brain and nervous system cancer death rate,"deaths per 100,000 people",112,1979,2024,new,,later: Health
-breast-cancer-death-rate-in-women,Breast cancer death rate in women,"deaths per 100,000 people",112,1960,2024,new,,later: Health
-burden-of-disease-who,Burden of disease,"DALYs per 100,000 people",192,2000,2021,new,,later: Health
-co-emissions-embedded-in-global-trade,CO₂ emissions embedded in trade,tonnes,120,1990,2024,new,,"later: Climate, energy and environment"
-co2-emissions-domestic-aviation,CO₂ emissions from domestic air travel,tonnes,162,2013,2024,new,,"later: Climate, energy and environment"
-co2-international-aviation,CO₂ emissions from international aviation,tonnes,193,2013,2024,new,,"later: Climate, energy and environment"
-cassava-production,Cassava production,tonnes,96,1961,2024,new,,later: Food and farming
-cassava-yields,Cassava yields,tonnes per hectare,96,1961,2024,new,,later: Food and farming
-cattle-meat-yields-hectograms-100-grams-per-animal,Cattle meat per animal,kilograms per animal,191,1961,2024,new,,later: Food and farming
-political-centralization-index,Centralization of Political Power Index,?,175,1960,2025,new,,later: Democracy and rights
-cervical-cancer-death-rate-in-women,Cervical cancer death rate in women,"deaths per 100,000 people",112,1960,2024,new,,later: Health
+adolescent-fertility,Birth rate among girls aged 10 to 14,"per 1,000 population",207,2000,2023,new,,left out: zero often means missing data
 ozone-depleting-substances-index,Change in the consumption of ozone-depleting substances,?,161,1986,2022,new,,similar to another one
-change-in-total-mangrove-area,Change in total mangrove area,%,109,2007,2020,new,,"later: Climate, energy and environment"
-chicken-meat-production,Chicken meat production,tonnes,192,1961,2024,new,,later: Food and farming
-chicken-meat-yields-per-animal,Chicken meat yield per animal,kilograms per animal,192,1961,2024,new,,later: Food and farming
-child-homicide-rate,Child homicide rate,"deaths per 100,000 people",112,1960,2024,new,,"later: Society, education and safety"
 number-of-children-orphaned-from-aids,Children orphaned due to AIDS deaths,children,140,1990,2024,new,,narrow or administrative
 chlorophyll-a-deviation-from-the-global-average,Chlorophyll-a deviation from the global average,%,169,2005,2022,new,,narrow or administrative
 cholera-case-fatality-rate,Cholera case-fatality rate,%,162,1960,2024,new,,narrow or administrative
 number-reported-cases-of-cholera,Cholera reported cases,reported cases,165,1960,2024,new,,narrow or administrative
 number-of-reported-cholera-deaths,Cholera reported deaths,reported deaths,165,1960,2024,new,,narrow or administrative
-chronic-respiratory-diseases-death-rate-who-mdb,Chronic respiratory diseases death rate,"deaths per 100,000 people",112,1960,2024,new,,later: Health
-citizen-satisfaction-with-democracy,Citizen satisfaction with democracy,?,132,1973,2020,new,,later: Democracy and rights
-citizen-support-for-democracy,Citizen support for democracy,?,144,1988,2020,new,,later: Democracy and rights
 civil-rights-score-bti,Civil Rights Score,?,137,2005,2025,new,,similar to another one
-civil-society-participation-index,Civil Society Participation Index,?,175,1960,2025,new,,later: Democracy and rights
-civil-liberties-rating-fh,Civil liberties rating,?,199,1972,2025,new,,later: Democracy and rights
-clientelism-index,Clientelism Index,?,175,1960,2025,new,,later: Democracy and rights
-coal-consumption-by-region,Coal consumption by region,terawatt-hours,79,1965,2025,new,,"later: Climate, energy and environment"
-fossil-fuels,Coal production,terawatt-hours,207,1960,2025,new,,"later: Climate, energy and environment (page with several views)"
-death-rates-cocaine-who,Cocaine use disorder death rate,"deaths per 100,000 people",192,2000,2021,new,,later: Health
-cocoa-bean-production,Cocoa bean production,tonnes,60,1961,2024,new,,later: Food and farming
-cocoa-bean-yields,Cocoa bean yields,tonnes per hectare,59,1961,2024,new,,later: Food and farming
-coffee-yields,Coffee bean yields,tonnes per hectare,80,1961,2024,new,,later: Food and farming
-colon-and-rectum-cancer-death-rate,Colon and rectum cancer death rate,"deaths per 100,000 people",112,1960,2024,new,,later: Health
-common-good-justifications-score,Common Good Justifications Score,?,175,1960,2025,new,,later: Democracy and rights
 condom-use-between-men,Condom use among men who have sex with men,%,141,2011,2024,new,,narrow or administrative
-confidence-in-un-wvs,Confidence in the United Nations,%,115,1998,2022,new,,"later: Society, education and safety"
-consumption-of-ozone-depleting-substances,Consumption of ozone-depleting substances,ODP tonnes,167,1986,2022,new,,"later: Climate, energy and environment"
-consumption-based-carbon-intensity,Consumption-based carbon intensity,kilograms per international-$,119,1990,2022,new,,"later: Climate, energy and environment"
-consumption-deforestation-per-person,Consumption-based deforestation per person,square meters,178,2005,2023,new,,"later: Climate, energy and environment"
-consumption-energy-intensity,Consumption-based energy intensity per dollar,kilowatt-hours per $,43,1995,2020,new,,"later: Climate, energy and environment"
-consumption-based-energy-per-capita,Consumption-based energy use per person,kilowatt-hours,43,1995,2020,new,,"later: Climate, energy and environment"
-contribution-temp-rise-degrees,Contribution to global mean surface temperature rise,°C,206,1960,2024,new,,"later: Climate, energy and environment"
-global-warming-land,Contribution to global mean surface temperature rise from agriculture and land use,°C,198,1960,2024,new,,"later: Climate, energy and environment"
-global-warming-fossil,Contribution to global mean surface temperature rise from fossil sources,°C,205,1960,2024,new,,"later: Climate, energy and environment"
-minerals,Copper production,tonnes,82,1970,2025,new,,"later: Economy, work and travel (page with several views)"
-maize-production,Corn production,tonnes,172,1961,2024,new,,later: Food and farming
-maize-yields,Corn yields,tonnes per hectare,167,1960,2025,new,,later: Food and farming
-maize-yield-gap,Corn: Yield gap,tonnes per hectare,117,2000,2025,new,,later: Food and farming
-cotton-yield,Cotton yields,tonnes per hectare,99,1961,2024,new,,later: Food and farming
 countries-to-montreal-protocol-and-vienna-convention,Countries subscribed to the Montreal Protocol,parties subscribed to Montreal Protocol,194,1985,2022,new,,narrow or administrative
 countries-that-are-parties-to-the-nagoya-protocol,Countries that are party to the Nagoya Protocol,number,195,2021,2025,new,,narrow or administrative
 countries-to-access-and-benefit-sharing-clearing-house,Countries that have legislative measures reported to the Access and Benefit-Sharing Clearing-House,number,195,2014,2025,new,,narrow or administrative
 countries-with-stats-plan-funded-by-source,Countries with a fully funded national statistical plan,number,175,2019,2025,new,,narrow or administrative
 national-statistical-legislation,Countries with statistical legislation in line with UN Fundamental Principles of Official Statistics,number,186,2019,2025,new,,narrow or administrative
-cropland-per-person-over-the-long-term,Cropland per person over the long-term,hectares per person,190,1960,2025,new,,later: Food and farming
 crude-death-rate-the-share-of-the-population-that-dies-each-year-who,Crude death rate: the share of the population that dies each year,"deaths per 100,000 people",192,2000,2021,new,,similar to another one
-cumulative-co2-cement,Cumulative CO₂ emissions from cement,tonnes,203,1960,2025,new,,"later: Climate, energy and environment"
-cumulative-co2-coal,Cumulative CO₂ emissions from coal,tonnes,168,1960,2025,new,,"later: Climate, energy and environment"
-cumulative-co2-flaring,Cumulative CO₂ emissions from flaring,tonnes,206,1960,2025,new,,"later: Climate, energy and environment"
-cumulative-co2-gas,Cumulative CO₂ emissions from gas,tonnes,145,1960,2025,new,,"later: Climate, energy and environment"
-cumulative-co2-land-use,Cumulative CO₂ emissions from land-use change,tonnes,195,1960,2025,new,,"later: Climate, energy and environment"
-cumulative-co2-oil,Cumulative CO₂ emissions from oil,tonnes,206,1960,2025,new,,"later: Climate, energy and environment"
-cumulative-co-emissions-from-other-industry,Cumulative CO₂ emissions from other industry,tonnes,46,1960,2025,new,,"later: Climate, energy and environment"
 cumulative-co2-including-land,Cumulative CO₂ emissions including land-use change,tonnes,192,1960,2025,new,,similar to another one
-cost-healthy-diet,Daily cost of a healthy diet,international-$ in 2021 prices per person per day,175,2017,2024,new,,later: Health
-daily-per-capita-fat-supply,Daily per capita fat supply,grams of fat per day per capita,190,1961,2024,new,,later: Food and farming
-death-rate-from-alzheimers-other-dementias-ghe,Death rate from Alzheimer's,"deaths per 100,000 people",192,2000,2021,new,,later: Health
-death-rate-from-hivaids-who,Death rate from HIV/AIDS,"deaths per 100,000 people",192,2000,2021,new,,later: Health
-death-rate-from-parkinsons-disease-ghe,Death rate from Parkinson's disease,"deaths per 100,000 people",192,2000,2021,new,,later: Health
 death-rate-from-cancer,Death rate from cancer,"deaths per 100,000 people",192,2000,2021,new,,similar to another one
 cardiovascular-disease-death-crude-rate-who-mdb,Death rate from cardiovascular diseases,"deaths per 100,000 people",112,1960,2024,new,,similar to another one
 death-rate-from-cardiovascular-disease-age-standardized-ghe,Death rate from cardiovascular diseases,"deaths per 100,000 people",192,2000,2021,new,,similar to another one
 death-rate-from-cardiovascular-disease-ghe,Death rate from cardiovascular diseases,"deaths per 100,000 people",192,2000,2021,new,,similar to another one
 death-rate-from-diabetes-ghe,Death rate from diabetes,"deaths per 100,000 people",192,2000,2021,new,,similar to another one
-death-rate-from-diabetes-who-mdb,Death rate from diabetes,"deaths per 100,000 people",112,1960,2024,new,,later: Health
-death-rate-from-digestive-diseases-who-mdb,Death rate from digestive diseases,"deaths per 100,000 people",112,1960,2024,new,,later: Health
-death-rate-from-drowning-ghe,Death rate from drowning,"deaths per 100,000 people",192,2000,2021,new,,later: Health
-death-rate-from-falls,Death rate from falls,"deaths per 100,000 people",192,2000,2021,new,,later: Health
-death-rate-from-fires-and-burns-who,Death rate from fires and burns,"deaths per 100,000 people",192,2000,2021,new,,later: Health
-death-rate-from-ischaemic-heart-disease-who-ghe-age-standardized,Death rate from ischaemic heart disease,"deaths per 100,000 people",192,2000,2021,new,,later: Health
 death-rate-from-malaria,Death rate from malaria,Deaths,108,2000,2024,new,,similar to another one
 death-rate-from-malaria-ghe,Death rate from malaria,"deaths per 100,000 people",192,2000,2021,new,,similar to another one
-death-rate-from-malnutrition-ghe,Death rate from malnutrition,"deaths per 100,000 people",192,2000,2021,new,,later: Health
-death-rate-from-meningitis-who,Death rate from meningitis,"deaths per 100,000 people",192,2000,2021,new,,later: Health
-death-rate-from-natural-disasters,Death rate from natural disasters,"deaths per 100,000 people",192,2000,2021,new,,later: Health
-death-rate-from-pneumonia-ghe,Death rate from pneumonia,"deaths per 100,000 people",192,2000,2021,new,,later: Health
 death-rate-from-road-accidents-ghe,Death rate from road injuries,"deaths per 100,000 people",192,2000,2021,new,,similar to another one
-death-rate-from-strokes-who,Death rate from stroke,"deaths per 100,000 people",192,2000,2021,new,,later: Health
-death-rates-from-alcohol-use-disorders-ghe,Death rates from alcohol use disorders,"deaths per 100,000 people",192,2000,2021,new,,later: Health
 deaths-from-alzheimers-other-dementias,Deaths from Alzheimer's,deaths,192,2000,2021,new,,similar to another one
 deaths-from-parkinsons-disease-ghe,Deaths from Parkinson's disease,deaths,192,2000,2021,new,,similar to another one
 deaths-from-alcohol-use-disorders-ghe,Deaths from alcohol use disorders,deaths,192,2000,2021,new,,similar to another one
 deaths-from-cancer-who,Deaths from cancer,deaths,192,2000,2021,new,,similar to another one
 deaths-from-diabetes-ghe,Deaths from diabetes,deaths,192,2000,2021,new,,similar to another one
 deaths-from-drowning-ghe,Deaths from drowning,deaths,192,2000,2021,new,,similar to another one
-earthquake-deaths,Deaths from earthquakes,deaths,95,1960,2024,new,,"later: Climate, energy and environment"
 deaths-from-falls,Deaths from falls,deaths,192,2000,2021,new,,similar to another one
 deaths-from-fires-and-burns-who,Deaths from fires and burns,deaths,192,2000,2021,new,,similar to another one
 deaths-from-malnutrition-ghe,Deaths from malnutrition,deaths,192,2000,2021,new,,similar to another one
 deaths-from-meningitis-ghe,Deaths from meningitis,deaths,192,2000,2021,new,,similar to another one
 deaths-from-natural-disasters,Deaths from natural disasters,deaths,192,2000,2021,new,,similar to another one
-deaths-from-one-sided-violence,Deaths from one-sided violence based on where they occurred,deaths,197,1989,2025,new,,"later: Society, education and safety"
 deaths-from-lower-respiratory-infections-ghe,Deaths from pneumonia,deaths,192,2000,2021,new,,similar to another one
 deaths-from-poisonings-ghe,Deaths from poisoning,deaths,192,2000,2021,new,,similar to another one
-tsunami-deaths,Deaths from tsunamis,deaths,46,1960,2024,new,,"later: Climate, energy and environment"
-deaths-in-interstate-conflicts,Deaths in interstate conflicts based on where they occurred,deaths,197,1989,2025,new,,"later: Society, education and safety"
-deaths-in-intrastate-conflicts,Deaths in intrastate conflicts based on where they occurred,deaths,197,1989,2025,new,,"later: Society, education and safety"
-deaths-in-non-state-conflicts,Deaths in non-state conflicts based on where they occurred,deaths,197,1989,2025,new,,"later: Society, education and safety"
 road-deaths-over-the-long-term,Deaths in road incidents,deaths,65,1960,2022,new,,similar to another one
-deforestation-embedded-trade,Deforestation embedded in trade,hectares,178,2005,2023,new,,"later: Climate, energy and environment"
 deforestation-agriculture-plantations,Deforestation from commodity-driven agriculture and forest plantations,?,179,2001,2023,new,,similar to another one
-deliberative-democracy-index-vdem,Deliberative Democracy Index,?,175,1960,2025,new,,later: Democracy and rights
-deliberative-political-institutions-index,Deliberative Political Institutions Index,?,175,1960,2025,new,,later: Democracy and rights
 democracy-index-polity,Democracy Index,?,167,1960,2020,new,,similar to another one
 democratic-electoral-institutions-fh,Democratic Electoral Institutions Score,?,197,2005,2025,new,,similar to another one
 democratic-features-bti,Democratic Features Index,?,137,2005,2025,new,,similar to another one
-dentistry-personnel-per-1000,"Dentistry personnel per 10,000 population","per 10,000 population",191,2000,2024,new,,later: Health
 deaths-from-diarrheal-diseases-who,Diarrheal disease deaths,deaths,192,2000,2021,new,,similar to another one
-death-rate-from-diarrheal-diseases-who,Diarrheal diseases death rate,"deaths per 100,000 people",192,2000,2021,new,,later: Health
-direct-democracy-index,Direct Democracy Index,?,175,1960,2025,new,,later: Democracy and rights
 direct-disaster-economic-loss,Direct disaster economic loss,current united states dollars,163,2005,2024,new,,narrow or administrative
-direct-disaster-loss-as-a-share-of-gdp,Direct economic loss from disasters as a share of GDP,%,163,2005,2024,new,,"later: Climate, energy and environment"
+direct-disaster-loss-as-a-share-of-gdp,Direct economic loss from disasters as a share of GDP,%,163,2005,2024,new,,"left out: zero often means missing data, for example in Japan and the United States"
 distribution-democracy-index-polity,Distribution of Democracy Index,?,167,1960,2018,new,,similar to another one
-domestic-policy-free-from-interference-of-other-states-score,Domestic Policy Free from Interference of other States Score,?,175,1960,2025,new,,later: Democracy and rights
-domestic-material-consumption-per-capita,Domestic material consumption per capita,tonnes,214,2000,2024,new,,"later: Climate, energy and environment"
-domestic-material-consumption-per-unit-of-gdp,Domestic material consumption per gross domestic product,kilograms per constant usd,206,2000,2024,new,,"later: Climate, energy and environment"
-death-rates-from-drug-use-disorders-who,Drug use disorder death rate,"deaths per 100,000 people",192,2000,2021,new,,later: Health
+domestic-material-consumption-per-capita,Domestic material consumption per capita,tonnes,214,2000,2024,new,,"left out: zero or almost zero in Japan, New Zealand and 19 other places"
+domestic-material-consumption-per-unit-of-gdp,Domestic material consumption per gross domestic product,kilograms per constant usd,206,2000,2024,new,,"left out: zero or almost zero in Japan, New Zealand and 18 other places"
 deaths-from-drug-use-disorders-ghe,Drug use disorder deaths,deaths,192,2000,2021,new,,similar to another one
 effective-power-to-govern-score-bti,Effective Power to Govern Score,?,137,2005,2025,new,,similar to another one
-egalitarian-democracy-index-vdem,Egalitarian Democracy Index,?,175,1960,2025,new,,later: Democracy and rights
-egalitarian-political-institutions-index,Egalitarian Political Institutions Index,?,175,1960,2025,new,,later: Democracy and rights
-egg-production-thousand-tonnes,Egg production,tonnes,191,1961,2024,new,,later: Food and farming
-egg-yield-per-bird,Eggs per bird,kilograms per animal,191,1961,2024,new,,later: Food and farming
-elected-political-leaders-index,Elected Political Leaders Index,?,175,1960,2025,new,,later: Democracy and rights
 electric-car-stocks,Electric car stocks,cars,45,2010,2025,new,,similar to another one
-electricity-as-a-share-of-primary-energy,Electricity as a share of primary energy,%,79,1965,2025,new,,"later: Climate, energy and environment"
-electricity-mix,Electricity generation,terawatt-hours,204,1960,2025,new,,"later: Climate, energy and environment (page with several views)"
-electronic-waste-recycling-rate,Electronic waste recycling rate,%,50,2005,2024,new,,"later: Climate, energy and environment"
-elite-consultations-score,Elite Consultations Score,?,175,1960,2025,new,,later: Democracy and rights
 migration-origin-destination,Emigrants from Afghanistan: Where did they move to?,people,66,1990,2024,new,,narrow or administrative
-emissions-weighted-carbon-price,Emissions-weighted carbon price from carbon taxes,constant 2021 US$ per tonne of CO₂ equivalents,200,1989,2025,new,,"later: Climate, energy and environment"
-weighted-carbon-price-ets,Emissions-weighted carbon price in emissions trading systems,constant 2021 US$ per tonne of CO₂ equivalents,200,1989,2025,new,,"later: Climate, energy and environment"
 number-of-individuals-employed-in-tourism-related-industries-per-1000-people,"Employment in tourism-related industries per 1,000 people","persons per 1,000 people",93,2008,2023,new,,narrow or administrative
-traded-energy-share-domestic,Energy embedded in traded goods as a share of domestic energy,%,43,1995,2020,new,,"later: Climate, energy and environment"
-engaged-society-score,Engaged Society Score,?,175,1960,2025,new,,later: Democracy and rights
-equal-access-to-power-index,Equal Access to Power Index,?,175,1960,2025,new,,later: Democracy and rights
-equal-resource-distribution-index,Equal Resource Distribution Index,?,175,1960,2025,new,,later: Democracy and rights
-equal-rights-protection-index,Equal Rights Protection Index,?,175,1960,2025,new,,later: Democracy and rights
-equality-of-civil-liberties-across-social-groups-score,Equality of Civil Liberties across Social Groups Score,?,175,1960,2025,new,,later: Democracy and rights
-equality-of-political-power-across-social-groups-score,Equality of Political Power across Social Groups Score,?,175,1960,2025,new,,later: Democracy and rights
-private-investment-in-artificial-intelligence-cset,Estimated funding raised by privately held AI companies,constant 2021 US dollars,119,2016,2025,new,,"later: Society, education and safety"
-executive-corruption-index,Executive Corruption Index,?,175,1960,2025,new,,later: Democracy and rights
 consumption-subsidies-for-fossil-fuels,Explicit consumption subsidies for fossil fuels,constant 2023 US$,48,2010,2023,new,,narrow or administrative
-fossil-fuel-subsidies-gdp,Explicit fossil fuel subsidies as a share of GDP,%,192,2010,2024,new,,"later: Climate, energy and environment"
 export-of-environmentally-sound-technologies,Export of environmentally sound technologies,usd,190,2010,2024,new,,narrow or administrative
-exported-deforestation,Exported deforestation,hectares,178,2005,2023,new,,"later: Climate, energy and environment"
 human-caused-air-pollution-exposure,Exposure to air pollution from human sources,micrograms per cubic meter,216,1998,2024,new,,similar to another one
-exposure-to-outdoor-air-pollution-in-urban-areas,Exposure to outdoor air pollution in urban areas,micrograms per cubic meter,213,2010,2023,new,,"later: Society, education and safety"
-machinery-per-agricultural-land,Farm machinery per unit of agricultural land,?,174,1961,2019,new,,later: Food and farming
-fatal-occupational-injuries-among-employees,Fatal occupational injury rates,"per 100,000 employees",96,2000,2024,new,,"later: Economy, work and travel"
 female-homicide-victims,Female homicide victims,homicides,151,1990,2024,new,,similar to another one
 fertilizer-total-use,Fertilizer consumption,tonnes,194,1961,2024,new,,similar to another one
-fish-discards,Fish discards,tonnes,161,1960,2018,new,,"later: Climate, energy and environment"
-influenza-vaccination-rate-elderly-who-unicef,Flu vaccination coverage in older people,%,84,2003,2022,new,,later: Health
-food-aid-received,Food aid received,million USD,121,2002,2016,new,,"later: Economy, work and travel"
-food-expenditure-per-person-per-year,Food expenditure per person,current US$,104,2017,2023,new,,later: Food and farming
-foreign-policy-free-from-interference-of-other-states-score,Foreign Policy Free from Interference of other States Score,?,175,1960,2025,new,,later: Democracy and rights
 foreign-aid-and-investments-given,Foreign aid and investments given,constant 2024 US$,49,1960,2025,new,,similar to another one
 foreign-aid-and-investments-received,Foreign aid and investments received,millions of current united states dollars,150,2000,2024,new,,narrow or administrative
-foreign-aid-given-per-capita,Foreign aid given per capita,constant 2024 US$,49,1960,2025,new,,"later: Economy, work and travel"
 foreign-aid-given-to-least-developed-countries-as-a-share-of-donors-national-income,Foreign aid given to least-developed countries as a share of donor's national income,%,48,2000,2024,new,,narrow or administrative
 foreign-aid-received-per-capita,Foreign aid received per capita,constant 2024 US$,170,1960,2025,new,,similar to another one
 foreign-guests-in-hotels-and-similar-establishments,Foreign guests in hotels and similar establishments,guests,139,1995,2024,new,,similar to another one
 foreign-born-population-of-the-united-states-by-country-of-birth,"Foreign-born population of the United States, by country of birth",people,128,1960,2024,new,,narrow or administrative
-proportion-of-forest-area-certified-under-an-independently-verified-certification-scheme,Forest certified for sustainable use,thousands of hectares,216,1990,2024,new,,"later: Climate, energy and environment"
-fossil-fuel-subsidies,Fossil-fuel subsidies,billions of current united states dollars,193,2010,2024,new,,"later: Climate, energy and environment"
-fossil-fuel-subsidies-per-capita,Fossil-fuel subsidies per capita,usd,193,2010,2024,new,,"later: Climate, energy and environment"
-free-and-fair-elections-index,Free and Fair Elections Index,?,175,1960,2025,new,,later: Democracy and rights
 free-fair-elections-bti,Free and Fair Elections Score,?,137,2005,2025,new,,similar to another one
-freedom-of-association-index,Freedom of Association Index,?,175,1960,2025,new,,later: Democracy and rights
 freedom-of-association-score-bti,Freedom of Association Score,?,137,2005,2025,new,,similar to another one
 freedom-of-expression-score-bti,Freedom of Expression Score,?,137,2005,2025,new,,similar to another one
 gender-gap-in-average-wages-ilo,Gender wage gap,%,119,1969,2025,new,,"left out: implausible values, down to -337%"
-gini-coefficient-wid,Gini coefficient (before tax),?,154,1960,2024,new,,"later: Economy, work and travel (page with several views)"
-global-hunger-index,Global Hunger Index,?,125,2000,2018,new,,later: Health
-global-meat-production,Global meat production,tonnes,195,1961,2024,new,,later: Food and farming
-so-emissions-by-world-region-in-million-tonnes,Global sulfur dioxide (SO₂) emissions by world region,tonnes,209,1960,2023,new,,"later: Climate, energy and environment"
 public-health-expenditure-share-gdp,Government health spending as a share of GDP,% of GDP,60,1960,2025,new,,similar to another one
 government-procurement-share-gdp,Government procurement spending as share of GDP,% of GDP,43,2007,2024,new,,narrow or administrative
 gov-procurement-share-gov-expenditure,Government procurement spending as share of total government spending,% of government expenditure,42,2007,2024,new,,narrow or administrative
 government-revenues-as-a-share-of-gdp-imf,Government revenues as a share of GDP,%,180,2000,2023,new,,similar to another one
 total-gov-expenditure-percapita-oecd,Government spending per capita,current international-$,43,2007,2024,new,,narrow or administrative
-grapes-production,Grape production,tonnes,99,1961,2024,new,,later: Food and farming
-grazing-land-use-over-the-long-term,Grazing land use over the long-term,hectares,190,1960,2025,new,,"later: Climate, energy and environment"
 oda-for-scholarships,Gross overseas development assistance from all donors for scholarships,millions of constant united states dollars,146,2006,2024,new,,narrow or administrative
 gross-public-sector-debt-as-a-proportion-of-gdp,Gross public sector debt as a share of gross domestic product,%,49,2000,2024,new,,narrow or administrative
-groundnuts-yield,Groundnut yields,tonnes per hectare,118,1961,2024,new,,later: Food and farming
 hiv-expenditure,HIV expenditure on prevention and treatment,constant 2019 US$,176,2002,2024,new,,narrow or administrative
-deaths-from-aids-un,HIV/AIDS deaths,deaths,145,1990,2024,new,,later: Health
-hazardous-waste-generated-per-capita,Hazardous waste generated per capita,kilograms,98,2000,2022,new,,"later: Climate, energy and environment"
 health-expenditure-and-financing-per-capita,Health spending per capita,international-$ in 2020 prices,59,1970,2025,new,,similar to another one
 homicide-rate-ghe,Homicide rate,"deaths per 100,000 people",192,2000,2021,new,,similar to another one
 homicide-rate-who-mortality-database,Homicide rate,"deaths per 100,000 people",112,1960,2024,new,,similar to another one
-homicide-rates-from-firearms,Homicide rate from firearms,"homicides per 100,000 population",99,2005,2023,new,,"later: Society, education and safety"
 homicides-unodc,Homicides,homicides,190,1990,2024,new,,similar to another one
 homicides-whomd,Homicides,deaths,114,1960,2024,new,,similar to another one
 homicidesghe,Homicides,deaths,192,2000,2021,new,,similar to another one
 homicides-by-firearm,Homicides by firearm,homicides,99,2005,2023,new,,similar to another one
 human-capital-index-in-2018,Human Capital Index,?,174,2010,2020,new,,similar to another one
-human-trafficking-victims,Human trafficking victims,number,171,2007,2025,new,,"later: Society, education and safety"
-hydropower-generation-by-region,Hydropower generation by region,terawatt-hours,79,1965,2025,new,,"later: Climate, energy and environment"
 implementation-of-integrated-water-resource-management,Implementation of integrated water resource management,%,191,2017,2023,new,,narrow or administrative
 import-of-environmentally-sound-technologies,Import of environmentally sound technologies,usd,190,2010,2024,new,,narrow or administrative
-imported-deforestation,Imported deforestation,hectares,178,2005,2023,new,,"later: Climate, energy and environment"
-imported-or-exported-co-emissions-per-capita,Imported or exported CO₂ emissions per capita,tonnes per person,120,1990,2024,new,,"later: Climate, energy and environment"
 imports-of-ppe-related-products-per-capita,Imports of personal protective equipment per capita,current US$,193,1988,2022,new,,narrow or administrative
-income-inequality-atkinson-index-undp,Income inequality: Atkinson index,?,179,2010,2025,new,,"later: Economy, work and travel"
-palma-ratio-after-tax-lis,Income inequality: Palma ratio (after tax),?,54,1963,2025,new,,"later: Economy, work and travel"
 food-price-anomalies,Indicator of food price anomalies,index,193,2010,2024,new,,narrow or administrative
 industrial-water-withdrawal,Industrial water withdrawal,cubic meters,180,1965,2023,new,,similar to another one
-inequality-in-education,Inequality in education,?,188,2010,2025,new,,"later: Economy, work and travel"
-inequality-in-life-expectancy,Inequality in life expectancy,?,195,2010,2025,new,,"later: Economy, work and travel"
-coefficient-of-variation-cv-in-per-capita-caloric-intake,Inequality in per capita calorie intake,?,185,2000,2020,new,,later: Food and farming
-infectious-and-parasitic-diseases-death-rate-who-mdb,Infectious and parasitic diseases death rate,"deaths per 100,000 people",112,1960,2024,new,,later: Health
+coefficient-of-variation-cv-in-per-capita-caloric-intake,Inequality in per capita calorie intake,?,185,2000,2020,new,,"left out: mostly from a model, not recorded"
 injuries-from-terrorist-attacks,Injuries from terrorist attacks,injuries,182,1970,2021,new,,similar to another one
-insecticide-use,Insecticide use,tonnes,199,1990,2024,new,,later: Food and farming
 intensity-of-multidimensional-poverty-hot,Intensity of multidimensional poverty,%,89,2001,2024,new,,similar to another one
 internal-displacement,Internally displaced people,people,203,2008,2025,new,,similar to another one
 internally-displaced-people-due-to-conflict,Internally displaced people due to conflict,people,206,1993,2025,new,,similar to another one
@@ -522,39 +761,22 @@ international-finance-clean-energy,International finance received for clean ener
 total-oda-for-infrastructure-by-recipient,International financial support to infrastructure,millions of constant united states dollars,150,2000,2024,new,,narrow or administrative
 international-same-day-arrivals,International one-day trips,arrivals,141,1995,2024,new,,similar to another one
 agriculture-more-less-land,Is agricultural land expanding? Change over the prior decade,%,210,1971,2024,new,,narrow or administrative
-judicial-constraints-on-the-executive-index,Judicial Checks on Government Index,?,175,1960,2025,new,,later: Democracy and rights
-judicial-corruption-score,Judicial Corruption Score,?,175,1960,2025,new,,later: Democracy and rights
-justified-political-positions-score,Justified Political Positions Score,?,175,1960,2025,new,,later: Democracy and rights
-labor-share-of-gdp,Labor share of gross domestic product (GDP),%,93,2004,2025,new,,"later: Economy, work and travel"
 hypothetical-land-animals-slaughtered,Land animals slaughtered if all countries produced meat like..,animals,192,1961,2024,new,,similar to another one
-land-use-palm-oil,Land use for palm oil production,hectares,44,1961,2024,new,,later: Food and farming
 legal-frameworks-addressing-gender-equality-in-employment-and-economic-benefits,Legal frameworks addressing gender equality in employment and economic benefits,%,131,2018,2024,new,,narrow or administrative
 overarching-legal-frameworks-regarding-gender-equality,Legal frameworks addressing gender equality overall,%,131,2018,2024,new,,narrow or administrative
 legal-frameworks-gender-equality-within-marriage-and-family,Legal frameworks addressing gender equality within marriage and family,%,131,2018,2024,new,,narrow or administrative
 legal-frameworks-regarding-violence-against-women,Legal frameworks addressing violence against women,%,131,2018,2024,new,,narrow or administrative
-legislative-constraints-on-the-executive-index,Legislative Checks on Government Index,?,175,1960,2025,new,,later: Democracy and rights
-legislative-corruption-score,Legislative Corruption Score,?,175,1960,2025,new,,later: Democracy and rights
-lettuce-yields,Lettuce yields,tonnes per hectare,108,1961,2024,new,,later: Food and farming
 level-of-national-compliance-with-labor-rights,Level of national compliance with labor rights,score,186,2015,2024,new,,narrow or administrative
-liberal-political-institutions-index,Liberal Political Institutions Index,?,175,1960,2025,new,,later: Democracy and rights
-medicine-and-biotechnology-patents-granted-by-filing-office,"Life science patents granted, by filing office",patents,69,1980,2023,new,,"later: Economy, work and travel"
-liver-cancer-death-rate,Liver cancer death rate,"deaths per 100,000 people",111,1979,2024,new,,later: Health
+medicine-and-biotechnology-patents-granted-by-filing-office,"Life science patents granted, by filing office",patents,69,1980,2023,new,,"left out: zero often means missing data, for example in Italy and Russia"
 proportion-of-animal-breeds-genetic-conservation,Local animal breeds with conserved genetic material,number,119,2000,2025,new,,narrow or administrative
 local-guests-in-hotels-and-similar-establishments,Local guests in hotels and similar establishments,guests,98,1995,2024,new,,similar to another one
 lower-secondary-completion-rate-adjusted-gender-parity-index,"Lower secondary school completion rates, adjusted gender parity index",index,164,1981,2025,new,,narrow or administrative
-lung-cancer-death-rates-males,Lung cancer death rates in men,"deaths per 100,000 people",112,1960,2024,new,,later: Health
 male-homicide-victims,Male homicide victims,homicides,150,1990,2024,new,,similar to another one
-male-female-ratio-suicides-rates,Male-to-female ratio of suicide rate,?,192,2000,2021,new,,later: Health
 number-children-stunted-who,Malnutrition: Number of children who are stunted,?,162,2000,2024,new,,similar to another one
 number-of-children-who-are-underweight,Malnutrition: Number of children who are underweight,underweight children,162,1983,2023,new,,similar to another one
 number-children-wasted-who,Malnutrition: Number of children who are wasted,?,164,1983,2024,new,,similar to another one
-manufacturing-share-of-total-employment,Manufacturing jobs as a share of total employment,%,197,2000,2025,new,,"later: Economy, work and travel"
-mean-body-mass-index-bmi-in-adult-males,Mean body mass index (BMI) in men,?,188,1975,2016,new,,later: Health
-mean-body-mass-index-bmi-in-adult-women,Mean body mass index (BMI) in women,?,188,1975,2016,new,,later: Health
-media-corruption-score,Media Corruption Score,?,175,1960,2025,new,,later: Democracy and rights
 median-income-or-consumption-per-day-2011-prices,Median income or consumption per day (2011 prices),international-$ in 2011 prices,169,1963,2023,new,,similar to another one
 countries-to-the-international-treaty-on-plant-genetic-resources,Member countries of the International Treaty on Plant Genetic Resources for Food and Agriculture,number,216,2012,2025,new,,narrow or administrative
-death-rate-from-mental-health-and-substance-use-disorders-who,Mental health and substance use disorders death rate,"deaths per 100,000 people",192,2000,2021,new,,later: Health
 deaths-from-mental-health-and-substance-use-disorders-who,Mental health and substance use disorders deaths,deaths,192,2000,2021,new,,similar to another one
 methane-emissions-agriculture,Methane emissions from agriculture,tonnes,191,1990,2023,new,,similar to another one
 military-personnel,Military personnel,people,195,1960,2022,new,,similar to another one
@@ -562,35 +784,19 @@ military-spending-gmsd,Military spending,constant 2022 US$,174,1960,2023,new,,si
 military-spending-sipri,Military spending,constant 2024 US$,163,1960,2025,new,,similar to another one
 military-spending-as-a-share-of-gdp-gmsd,Military spending as a share of GDP,% of GDP,173,1960,2019,new,,similar to another one
 military-spending-per-armed-forces-personnel,Military spending per armed forces personnel,constant 2024 US$,160,1985,2020,new,,similar to another one
-military-spending-per-military-personnel,Military spending per military personnel,constant 2022 US$,170,1960,2022,new,,"later: Economy, work and travel"
-milk-yields-per-animal,Milk per animal,kilograms per animal,186,1961,2024,new,,later: Food and farming
-milk-production-tonnes,Milk production,tonnes,186,1961,2024,new,,later: Food and farming
-millet-yield,Millet yields,tonnes per hectare,88,1961,2024,new,,later: Food and farming
-minimum-requirement-calories,Minimum daily requirement of calories,kilocalories per person per day,194,2000,2025,new,,later: Food and farming
 money-committed-to-public-private-partnerships-for-infrastructure,Money committed to public-private partnerships for infrastructure,millions of constant united states dollars,129,2000,2020,new,,narrow or administrative
 implementation-of-tools-to-monitor-economic-and-environmental-tourism,Monitoring of sustainable tourism,tables,170,2008,2023,new,,narrow or administrative
 mountain-green-cover-index,Mountain Green Cover Index,%,173,2000,2021,new,,narrow or administrative
-municipal-waste-recycled,Municipal waste recycled,tonnes,109,2000,2024,new,,"later: Climate, energy and environment"
 municipal-water-withdrawal,Municipal water withdrawal,cubic meters,183,1965,2023,new,,similar to another one
-primary-school-attendance-selected-countries,Net attendance rate of primary school,%,125,2000,2025,new,,"later: Society, education and safety"
-energy-embedded-traded-goods,Net energy embedded in traded goods,terawatt-hours,43,1995,2020,new,,"later: Climate, energy and environment"
 secondary-net-enrollment-gpi,"Net enrollment rates in lower secondary education, adjusted gender parity index",index,191,1970,2025,new,,narrow or administrative
 net-enrollment-rate-primary-gender-parity-index-gpi,"Net enrollment rates in primary education, adjusted gender parity index",index,203,1970,2025,new,,narrow or administrative
 net-oda-to-medical-research,Net official development assistance to medical research and basic health sectors,millions of constant united states dollars,143,2010,2024,new,,narrow or administrative
-net-food-trade-as-a-share-of-domestic-supply,Net trade of food products as a share of domestic supply,%,190,1961,2024,new,,later: Food and farming
 fertilizer-use,Nitrogen fertilizer use,tonnes,196,1961,2024,new,,similar to another one
-nitrogen-fertilizer-application-per-hectare-of-cropland,Nitrogen fertilizer use per hectare of cropland,kilograms per hectare,194,1961,2024,new,,later: Food and farming
 nitrous-oxide-agriculture,Nitrous oxide emissions from agriculture,tonnes,191,1990,2023,new,,similar to another one
-non-fatal-occupational-injuries-per-100000,Non-fatal occupational injury rates,"per 100,000 employees",94,2000,2024,new,,"later: Economy, work and travel"
 total-number-of-people-aged-15-with-no-education-in-millions-by-continent-1970-2050,Number of adults with no formal education by region,people,194,1960,2025,new,,similar to another one
-air-trips-per-capita,Number of air travel trips per capita,trips per capita,195,2018,2019,new,,"later: Economy, work and travel"
-annual-number-of-births-by-world-region,"Number of births, by world region",births,218,1960,2023,new,,"later: Society, education and safety"
-cattle-livestock-count-heads,Number of cattle,animals,190,1961,2024,new,,later: Food and farming
-children-died-before-five-per-woman,Number of child deaths per woman,under-five deaths per woman,197,1960,2024,new,,"later: Society, education and safety"
-number-of-clinical-trials,Number of clinical trials,trials,191,2000,2024,new,,later: Health
+air-trips-per-capita,Number of air travel trips per capita,trips per capita,195,2018,2019,new,,"left out: mostly from a model, only 2018 and 2019"
 companies-publishing-sustainability-reports-minimum-requirements,Number of companies publishing sustainability reports that meet the minimum reporting requirements,number,87,2015,2023,new,,narrow or administrative
 new-reported-cases-tetanus,Number of confirmed cases of tetanus,Cases,207,1974,2024,new,,narrow or administrative
-number-of-deaths,Number of deaths,deaths,218,1960,2023,new,,"later: Society, education and safety"
 number-of-deaths-from-hivaids-who,Number of deaths from HIV/AIDS,deaths,192,2000,2021,new,,similar to another one
 deaths-from-cardiovascular-disease-ghe,Number of deaths from cardiovascular diseases,deaths,192,2000,2021,new,,similar to another one
 number-of-deaths-from-malaria-who,Number of deaths from malaria,Deaths,108,2000,2024,new,,similar to another one
@@ -614,297 +820,123 @@ number-undernourished,Number of people who are undernourished,millions,138,2001,
 number-healthy-diet-unaffordable,Number of people who cannot afford a healthy diet,people,152,2017,2024,new,,similar to another one
 number-without-clean-cooking-fuel,Number of people without access to clean fuels for cooking,people,189,2000,2023,new,,similar to another one
 people-without-electricity-country,Number of people without access to electricity,people,215,1990,2024,new,,similar to another one
-pig-livestock-count-heads,Number of pigs,animals,172,1961,2024,new,,later: Food and farming
-poultry-livestock-count,Number of poultry birds,animals,192,1961,2024,new,,later: Food and farming
-significant-earthquakes,Number of significant earthquakes,events,116,1960,2024,new,,"later: Climate, energy and environment (a year without a row means none)"
 number-of-deaths-from-suicide-ghe,Number of suicides,deaths,192,2000,2021,new,,similar to another one
-terrorist-attacks,Number of terrorist attacks,attacks,182,1970,2021,new,,"later: Society, education and safety"
-number-of-tsunamis,Number of tsunamis,events,62,1960,2024,new,,"later: Climate, energy and environment"
 number-of-accessions-of-plant-genetic-resources-secured-in-conservation-facilities,Number of unique plant genetic samples in conservation facilities,number,118,1995,2024,new,,narrow or administrative
 ocean-research-funding,Ocean science and research funding,%,40,2013,2024,new,,narrow or administrative
 official-development-assistance-to-least-developed-countries,Official development assistance to least-developed countries,millions of constant united states dollars,49,2000,2024,new,,narrow or administrative
 official-entrance-age-to-compulsory-education,Official entrance age to compulsory education,years,197,1975,2025,new,,narrow or administrative
-oil-consumption-by-region-terawatt-hours-twh,Oil consumption by region,terawatt-hours,79,1965,2025,new,,"later: Climate, energy and environment"
-palm-oil-yields,Oil palm fruit yields,tonnes per hectare,44,1961,2024,new,,later: Food and farming
-palm-oil-production,Oil palm production,tonnes,50,1961,2023,new,,later: Food and farming
-death-rate-from-opioid-use-who,Opioid use disorder death rate,"deaths per 100,000 people",192,2000,2021,new,,later: Health
-orange-production,Orange production,tonnes,136,1961,2024,new,,later: Food and farming
-orange-yields,Orange yields,tonnes per hectare,117,1961,2024,new,,later: Food and farming
-palm-oil-imports,Palm oil imports,tonnes,190,1961,2024,new,,later: Food and farming
 palma-ratio-wid,Palma ratio (before tax),?,154,1960,2024,new,,similar to another one
-pancreatic-cancer-death-rate,Pancreatic cancer death rate,"deaths per 100,000 people",112,1979,2024,new,,later: Health
 number-of-estimated-paralytic-polio-cases-by-world-region,Paralytic polio: estimated cases by world region,cases,195,1980,2023,new,,similar to another one
 participation-rate-in-formal-and-non-formal-education-and-training,Participation rate in formal and non-formal education and training,%,167,2000,2025,new,,narrow or administrative
-participatory-democracy-index,Participatory Democracy Index,?,175,1960,2025,new,,later: Democracy and rights
-participatory-political-institutions-index,Participatory Political Institutions Index,?,175,1960,2025,new,,later: Democracy and rights
-air-passenger-kilometers,Passenger-kilometers by air,revenue passenger kilometres,216,2017,2024,new,,"later: Society, education and safety"
-pea-production,Pea production,tonnes,100,1961,2024,new,,later: Food and farming
-pea-yields,Pea yields,tonnes per hectare,98,1961,2024,new,,later: Food and farming
-peak-birth-month,Peak birth month,?,40,1960,2024,new,,"later: Society, education and safety"
+peak-birth-month,Peak birth month,?,40,1960,2024,new,,"left out: the number of a month, not a quantity"
 people-without-clean-cooking-fuels-region,"People without clean fuels for cooking, by world region",people,189,2000,2016,new,,similar to another one
-per-capita-co2-emissions-from-domestic-aviation,Per capita  CO₂ emissions from domestic commercial passenger flights,kilograms,162,2013,2024,new,,"later: Climate, energy and environment"
-per-capita-co2-cement,Per capita CO₂ emissions from cement,tonnes per person,203,1960,2025,new,,"later: Climate, energy and environment"
-per-capita-co2-coal,Per capita CO₂ emissions from coal,tonnes per person,168,1960,2025,new,,"later: Climate, energy and environment"
-per-capita-co2-flaring,Per capita CO₂ emissions from flaring,tonnes per person,206,1960,2025,new,,"later: Climate, energy and environment"
-per-capita-co2-gas,Per capita CO₂ emissions from gas,tonnes per person,145,1960,2025,new,,"later: Climate, energy and environment"
-per-capita-co2-international-aviation,Per capita CO₂ emissions from international aviation,kilograms,193,2013,2024,new,,"later: Climate, energy and environment"
-per-capita-co2-international-flights-adjusted,"Per capita CO₂ emissions from international passenger flights, tourism-adjusted",kilograms,97,2013,2024,new,,"later: Climate, energy and environment"
-per-capita-co2-oil,Per capita CO₂ emissions from oil,tonnes per person,206,1960,2025,new,,"later: Climate, energy and environment"
-per-capita-co2-transport,Per capita CO₂ emissions from transport,kilograms per person,189,1990,2023,new,,"later: Climate, energy and environment"
-per-capita-co2-including-land,Per capita CO₂ emissions including land-use change,tonnes per person,192,1960,2025,new,,"later: Climate, energy and environment"
 per-capita-ghg-excl-land-use,"Per capita greenhouse gas emissions, excluding land use and forestry",tonnes of CO₂ equivalents per person,195,1960,2024,new,,similar to another one
-per-capita-methane-emissions,Per capita methane emissions,tonnes of CO₂ equivalents per person,196,1960,2024,new,,"later: Climate, energy and environment"
-per-capita-nitrous-oxide,Per capita nitrous oxide emissions,tonnes of CO₂ equivalents per person,197,1960,2024,new,,"later: Climate, energy and environment"
-per-capita-nitrous-oxide-agriculture,Per capita nitrous oxide emissions from agriculture,kilograms per person,191,1990,2023,new,,"later: Climate, energy and environment"
-percentage-of-territory-controlled-by-government,Percentage of territory effectively controlled by government,%,174,1960,2025,new,,later: Democracy and rights
 pesticide-use-tonnes,Pesticide use,tonnes,199,1990,2024,new,,similar to another one
-pharmaceutical-personnel-per-1000,"Pharmacists per 10,000 population","per 10,000 population",189,2000,2024,new,,later: Health
-phosphate-application-per-hectare-of-cropland,Phosphate fertilizer use per hectare of cropland,kilograms per hectare,194,1961,2024,new,,later: Food and farming
-physical-integrity-rights-index-vdem,Physical Integrity Rights Index,?,175,1960,2025,new,,later: Democracy and rights
 physical-integrity-rights-score-fariss-kenwick-reuning,Physical Integrity Rights Score,?,194,1960,2019,new,,similar to another one
-pig-yields-meat-per-animal-in-hectograms-100-grams,Pig meat per animal,kilograms per animal,173,1961,2024,new,,later: Food and farming
-pigmeat-production-tonnes,Pig meat production,tonnes,173,1961,2024,new,,later: Food and farming
 political-participation-index-bti,Political Participation Index,?,137,2005,2025,new,,similar to another one
-political-polarization-score,Political Polarization Score,?,175,1960,2025,new,,later: Democracy and rights
-political-rights-rating-fh,Political Rights Rating,?,199,1972,2025,new,,later: Democracy and rights
 political-social-integration-index-bti,Political and Social Integration Index,?,137,2005,2025,new,,similar to another one
-potash-fertilizer-application-per-hectare-of-cropland,Potash fertilizer use per hectare of cropland,kilograms per hectare,194,1961,2024,new,,later: Food and farming
-potato-production,Potato production,tonnes,158,1961,2024,new,,later: Food and farming
-potato-yields,Potato yields,tonnes per hectare,158,1961,2024,new,,later: Food and farming
 poverty-share-on-less-than-30-per-day-2011-ppp,Poverty: Share of population living on less than $30 a day (2011 prices),%,169,1963,2023,new,,similar to another one
 poverty-lis,Poverty: Share of population living on less than $30 a day (after tax),%,53,1963,2025,new,,similar to another one
-power-outages-in-firms-per-month,Power outages in firms in a typical month,number,156,2006,2023,new,,"later: Economy, work and travel"
-global-precipitation-anomaly,Precipitation anomalies,millimeters,188,1960,2025,new,,"later: Climate, energy and environment"
 male-high-blood-pressure,Prevalence rate of hypertension in men aged 30-79,?,192,1990,2019,new,,similar to another one
 women-high-blood-pressure,Prevalence rate of hypertension in women aged 30-79,?,192,1990,2019,new,,similar to another one
 primary-completion-rate-adjusted-gender-parity-index,"Primary school completion rates, adjusted gender parity index",index,165,1981,2025,new,,narrow or administrative
 school-life-expectancy-primary-gender-parity-index-gpi,"Primary school life expectancy, adjusted gender parity index",index,209,1970,2025,new,,narrow or administrative
-private-civil-liberties-index,Private Civil Liberties Index,?,175,1960,2025,new,,later: Democracy and rights
 productivity-of-small-scale-food-producers,Productivity of small-scale food producers,constant ppp usd,50,2001,2024,new,,narrow or administrative
 progress-toward-productive-and-sustainable-agriculture,Progress toward productive and sustainable agriculture,score,192,2015,2024,new,,narrow or administrative
 proportion-of-local-breeds-at-risk-of-extinction,Proportion of local livestock breeds at risk of extinction,%,152,2000,2025,new,,narrow or administrative
-prostate-cancer-death-rate-in-men,Prostate cancer death rate in men,"deaths per 100,000 people",112,1960,2024,new,,later: Health
-protected-area-coverage-of-marine-key-biodiversity-areas,Protected area coverage of marine key biodiversity areas,%,163,2000,2025,new,,"later: Climate, energy and environment"
-coverage-by-protected-areas-of-important-sites-for-mountain-biodiversity,Protected area coverage of mountain key biodiversity areas,%,171,2000,2025,new,,"later: Climate, energy and environment"
-public-sector-corruption-index,Public Sector Corruption Index,?,175,1960,2025,new,,later: Democracy and rights
-public-sector-employment-as-a-share-of-total-employment,Public sector employment as a share of total employment,%,139,2000,2022,new,,"later: Economy, work and travel"
-social-spending-oecd-longrun,Public social spending as share of GDP,% of GDP,42,1960,2024,new,,"later: Economy, work and travel"
 pupil-teacher-ratio-for-primary-education-by-country,Pupils per qualified teacher in primary education,pupils per teacher,153,1999,2025,new,,narrow or administrative
-economic-complexity-rankings,Rank in the Economic Complexity Index,?,124,1964,2016,new,,"later: Economy, work and travel"
-rapeseed-production,Rapeseed production,tonnes,67,1961,2024,new,,later: Food and farming
-rapeseed-yields,Rapeseed yields,tonnes per hectare,65,1961,2024,new,,later: Food and farming
 rate-of-acute-flaccid-paralysis-from-non-polio-causes,Rate of acute flaccid paralysis from non-polio causes,"cases per 100,000 children",171,2001,2023,new,,narrow or administrative
-deaths-and-missing-persons-due-to-natural-disasters,Rate of deaths and missing persons due to natural disasters,"per 100,000 population",174,2005,2025,new,,"later: Climate, energy and environment"
-rate-of-disease-burden-from-drug-use-disorders-who,Rate of disease burden from drug use disorders,"DALYs per 100,000 people",192,2000,2021,new,,later: Health
-ratio-of-business-trips-to-trips-for-personal-reasons,Ratio of business trips to trips for personal reasons,ratio,173,1995,2024,new,,"later: Economy, work and travel"
-ratio-of-inbound-to-outbound-tourists,Ratio of inbound to outbound tourist trips,ratio,124,1995,2024,new,,"later: Economy, work and travel"
 ratio-of-same-day-to-tourist-trips,Ratio of same-day trips to tourist trips,ratio,140,1995,2024,new,,similar to another one
-deaths-and-disappearances-during-migration,Recorded deaths and disappearances during migration,number,149,2014,2025,new,,"later: Society, education and safety (a year without a row means none)"
-reduction-in-hdi-when-adjusting-for-inequalities,Reduction in Human Development Index when adjusting for inequalities,%,177,2010,2025,new,,"later: Society, education and safety"
-reduction-in-income-inequality,Reduction in income inequality before and after tax,%,45,1976,2024,new,,"later: Economy, work and travel"
 relative-poverty-share-of-people-below-40-of-the-median,Relative poverty: Share of population below 40% of the median,%,171,1963,2025,new,,similar to another one
-renewable-electricity-generating-capacity-per-capita,Renewable electricity-generating capacity per person,watts per capita,208,2000,2024,new,,"later: Climate, energy and environment"
 number-of-reported-guinea-worm-dracunculiasis-cases,Reported cases of guinea worm disease,cases,193,1980,2025,new,,narrow or administrative
-reported-cases-of-leprosy,Reported cases of leprosy,Cases,192,2005,2024,new,,later: Health
-reported-cases-of-measles,Reported cases of measles,Cases,208,1974,2024,new,,later: Health
 cases-of-paralytic-polio-from-wild-polioviruses,Reported cases of paralytic polio from wild polioviruses,cases,171,2001,2023,new,,similar to another one
-reported-rabies-deaths,Reported deaths from rabies,Deaths,169,2010,2024,new,,later: Health
 maternal-mortality-rate-who-mdb,Reported maternal mortality rate,"deaths per 100,000 people",112,1960,2024,new,,similar to another one
-reported-paralytic-polio-cases-per-1-million-people,Reported paralytic polio cases per million,cases per million,195,1980,2023,new,,later: Health
-reported-rate-of-new-cervical-cancer-cases,Reported rate of new cervical cancer cases,"per 100,000 women",45,1960,2023,new,,later: Health
 suicide-rate-who-mdb,Reported suicide rates,"deaths per 100,000 people",112,1960,2024,new,,similar to another one
 representation-of-women-in-the-judiciary,Representation of women in the judiciary,ratio,131,2008,2025,new,,narrow or administrative
 representation-of-women-in-lower-chamber-of-parliament,Representation of women in the lower chamber of parliament,ratio,189,2021,2025,new,,similar to another one
-representation-of-women-in-the-upper-chamber-of-parliament,Representation of women in the upper chamber of parliament,ratio,79,2021,2025,new,,"later: Society, education and safety"
 resources-statistical-capacity,Resources to strengthen statistical capacity in developing countries,usd,142,2010,2023,new,,narrow or administrative
-respect-for-counterarguments-score,Respect for Counterarguments Score,?,175,1960,2025,new,,later: Democracy and rights
-respiratory-infection-death-rate-who-mdb,Respiratory infection death rate,"deaths per 100,000 people",112,1960,2024,new,,later: Health
-revenue-from-corporate-income-taxes-gdp,Revenue from corporate income taxes as a share of GDP,%,168,1980,2017,new,,"later: Economy, work and travel"
-rice-production,Rice production,tonnes,140,1961,2024,new,,later: Food and farming
-rice-yields,Rice yields,tonnes per hectare,122,1961,2024,new,,later: Food and farming
-rigorous-and-impartial-public-administration-score,Rigorous and Impartial Public Administration Score,?,175,1960,2025,new,,later: Democracy and rights
-road-accident-deaths-per-passenger-kilometers,Road accident deaths per billion passenger kilometers,deaths,44,1970,2022,new,,"later: Society, education and safety"
 rule-of-law-index-bti,Rule of Law Index,?,137,2005,2025,new,,similar to another one
-rye-production,Rye production,tonnes,66,1961,2024,new,,later: Food and farming
-rye-yield,Rye yields,tonnes per hectare,65,1961,2024,new,,later: Food and farming
 separation-of-powers-score-bti,Separation of Powers Score,?,137,2005,2025,new,,similar to another one
-sesame-seed-production,Sesame seed production,tonnes,78,1961,2024,new,,later: Food and farming
 difference-in-female-and-male-life-expectancy-at-age-45,Sex gap in life expectancy at age 45,years,218,1960,2023,new,,similar to another one
-sex-ratio-at-five-years-old,Sex ratio at age 5,males per 100 females,218,1960,2023,new,,"later: Society, education and safety"
-sex-ratio-at-sixty-years-old,Sex ratio at age 60,males per 100 females,218,1960,2023,new,,"later: Society, education and safety"
 sex-ratio-at-birth,Sex ratio at birth,males per 100 females,218,1960,2023,new,,similar to another one
 gender-ratio-in-life-expectancy-at-birth,Sex ratio in life expectancy,?,218,1960,2023,new,,similar to another one
 share-covered-by-one-social-protection-benefit,Share covered by at least one social protection benefit,%,206,2015,2025,new,,narrow or administrative
-share-enrolled-in-private-institutions-at-the-pre-primary-education-level,Share enrolled in private institutions at the pre-primary education level,%,210,1970,2025,new,,"later: Society, education and safety"
 share-people-multidimensional-poverty-national-definitions,Share in multidimensional poverty according to national definitions,%,77,2010,2024,new,,similar to another one
-share-co2-embedded-in-trade,Share of CO₂ emissions embedded in trade,%,120,1990,2024,new,,"later: Climate, energy and environment"
-share-of-e-coli-bloodstream-infections-due-to-antimicrobial-resistant-bacteria,Share of E. coli infections resistant to cephalosporins,%,98,2016,2022,new,,later: Health
-share-of-s-aureus-bloodstream-infections-that-are-resistant-to-antibiotics,Share of S. aureus infections resistant to methicillin,%,98,2016,2022,new,,later: Health
-coverage-of-the-human-papillomavirus-vaccine,Share of adolescent girls vaccinated against human papillomavirus,%,129,2010,2025,new,,later: Health
-suffrage,Share of adult citizens who have the right to vote,%,175,1960,2025,new,,later: Democracy and rights
-share-of-adults-who-are-overweight,Share of adults who are overweight or obese,%,196,1980,2024,new,,later: Health
-share-of-adults-who-drank-alcohol-in-last-year,Share of adults who drank alcohol in last year,%,187,2000,2020,new,,later: Health
 share-of-adults-who-report-saving-money-in-the-past-year,Share of adults who report saving money in the past year,%,158,2014,2022,new,,narrow or administrative
-share-of-central-government-expenditures-funded-by-taxes,Share of central government spending funded by taxes,%,180,2000,2023,new,,"later: Economy, work and travel"
-share-cereals-animal-feed,Share of cereals allocated to animal feed,%,190,1961,2024,new,,later: Food and farming
-share-cereal-human-food,Share of cereals allocated to human food,%,190,1961,2024,new,,later: Food and farming
-share-cereals-industrial-uses,Share of cereals allocated to industrial uses,%,182,1961,2024,new,,later: Food and farming
 share-of-children-reaching-sufficient-reading-comprehension-by-the-end-of-lower-secondary-age,Share of children achieving minimum reading proficiency by the end of lower-secondary age,%,84,2000,2022,new,,narrow or administrative
-child-adolescent-obesity,Share of children and adolescents who are overweight or obese,%,196,1980,2024,new,,later: Health
 school-enrolment,Share of children enrolled in pre-primary school,%,196,1997,2025,new,,similar to another one
-share-of-children-vaccinated-with-mcv2,Share of children fully vaccinated against measles,%,191,2000,2025,new,,later: Health
-share-of-children-living-with-a-single-parent,Share of children living with a single parent,%,40,2001,2023,new,,"later: Society, education and safety"
-children-not-in-school,Share of children who are not in pre-primary school,%,195,1998,2025,new,,"later: Society, education and safety (page with several views)"
 school-completion,Share of children who have completed primary school,%,165,1981,2025,new,,similar to another one
 share-of-children-with-diarrhea-receiving-oral-rehydration-salts-and-zinc,Share of children with diarrhea receiving oral rehydration salts and zinc,%,81,2005,2021,new,,narrow or administrative
 share-of-children-with-diarrhea-receiving-zinc,Share of children with diarrhea receiving zinc,%,86,2005,2021,new,,narrow or administrative
 antibiotic-usage-in-children,Share of children with symptoms of a respiratory infection who received antibiotics,%,131,2000,2018,new,,similar to another one
-share-expenditure-alcohol-tobacco,Share of consumer expenditure spent on alcohol and tobacco,%,104,2017,2023,new,,later: Health
 share-of-deaths-from-homicide,Share of deaths from homicide,%,114,1960,2024,new,,similar to another one
 share-of-deaths-from-terrorism,Share of deaths from terrorism,%,182,1970,2021,new,,similar to another one
-deaths-registered-with-an-ill-defined-cause-of-death,Share of deaths registered with an ill-defined cause of death,%,114,1960,2024,new,,"later: Society, education and safety"
 share-of-deaths-registered,Share of deaths that are registered,%,190,2015,2019,new,,narrow or administrative
-wastewater-safely-treated,Share of domestic wastewater that is safely treated,%,152,2020,2024,new,,"later: Climate, energy and environment"
-drinkers-had-a-heavy-session-in-past-30-days,Share of drinkers who have had a heavy drinking session in past 30 days,%,187,2000,2020,new,,later: Health
-share-of-total-energy-used-in-agriculture-and-forestry,"Share of energy used in agriculture, forestry and fishing",%,174,1990,2023,new,,"later: Climate, energy and environment"
 share-in-informal-employment-female,Share of female workers in informal employment,%,143,2000,2025,new,,similar to another one
-share-of-firms-that-say-corruption-is-a-big-problem-for-them,Share of firms that say corruption is a big problem for them,%,168,2006,2024,new,,later: Democracy and rights
-share-of-fish-stocks-overexploited,Share of fish stocks that are overexploited,%,92,2016,2024,new,,later: Food and farming
 share-foreign-aid-received-climate,Share of foreign aid received that is climate-related,% of bilateral allocable ODA,145,2010,2024,new,,narrow or administrative
 share-of-foreign-aid-spent-within-donor-countries,Share of foreign aid spent within donor countries,%,49,2010,2025,new,,narrow or administrative
 proportion-of-forest-area-within-legally-established-protected-areas,Share of forest area within protected areas,%,194,1990,2025,new,,narrow or administrative
 proportion-of-forest-area-with-long-term-management-plan,Share of forest with a long-term management plan,%,133,1990,2025,new,,narrow or administrative
-proportion-of-important-sites-for-freshwater-biodiversity-covered-by-protected-areas,Share of freshwater Key Biodiversity Areas that are protected,%,160,2000,2025,new,,"later: Climate, energy and environment"
 co2-consumption-share,Share of global CO₂ consumption-based emissions,%,120,1990,2024,new,,similar to another one
-share-of-global-merchandise-exports,Share of global merchandise exports,%,208,2000,2024,new,,"later: Economy, work and travel"
 share-nitrous-oxide-emissions,Share of global nitrous oxide emissions,%,197,1960,2024,new,,similar to another one
-share-plastic-waste-exports,Share of global plastic waste exports,%,185,1988,2025,new,,"later: Climate, energy and environment"
-share-plastic-waste-imports,Share of global plastic waste imports,%,194,1988,2024,new,,"later: Climate, energy and environment"
 share-of-global-services-exports,Share of global services exports,%,201,2000,2022,new,,similar to another one
 donated-official-development-assistance-grants-for-poverty-reduction,Share of gross national income donated toward poverty reduction,%,48,2000,2024,new,,narrow or administrative
 received-official-development-assistance-grants-for-poverty-reduction,Share of gross national income from poverty reduction grants,%,149,2000,2024,new,,narrow or administrative
-share-of-total-imports-of-goods-that-comes-from-china,Share of imports that come from China,%,205,1960,2025,new,,"later: Economy, work and travel"
-share-of-land-covered-by-lakes-and-rivers,Share of land covered by lakes and rivers,%,208,2000,2022,new,,"later: Climate, energy and environment"
 share-degraded-land,Share of land that is degraded,%,121,2015,2019,new,,narrow or administrative
-area-meadows-and-pastures,Share of land used for permanent meadows and pastures,percent,198,1961,2024,new,,later: Food and farming
 local-govts-risk-reduction,Share of local governments with disaster risk reduction strategies,%,129,2005,2025,new,,narrow or administrative
 share-in-informal-employment-male,Share of male workers in informal employment,%,143,2000,2025,new,,similar to another one
 proportion-of-women-who-make-their-own-informed-health-care-decisions,Share of married women making their own health care decisions,%,71,1999,2022,new,,narrow or administrative
 total-manufacturing-value-added-from-high-tech,Share of medium and high-tech manufacturing in gross domestic product,%,105,2008,2023,new,,similar to another one
 share-of-men-defined-as-obese,Share of men who are obese,%,196,1980,2024,new,,similar to another one
 share-of-men-defined-as-overweight,Share of men who are overweight or obese,%,196,1980,2024,new,,similar to another one
-share-of-mothers-receiving-at-least-four-antenatal-visits-during-pregnancy,Share of mothers receiving at least four antenatal visits during pregnancy,%,166,1990,2024,new,,later: Health
 share-of-mountain-land-that-is-degraded,Share of mountain land that is degraded,%,173,2015,2021,new,,narrow or administrative
-bev-share-new-ev,Share of new electric cars that are fully battery-electric,%,60,2010,2025,new,,"later: Climate, energy and environment"
-bcg-immunization-coverage-for-tb-among-1-year-olds,Share of newborns vaccinated against tuberculosis,%,166,1980,2025,new,,later: Health
-hib-vaccine,Share of one-year-olds vaccinated against Haemophilus influenzae type B,%,192,1991,2025,new,,later: Health
-share-of-one-year-olds-who-received-the-final-dose-of-pneumococcal-vaccine,Share of one-year-olds vaccinated against Streptococcus pneumoniae,%,165,2008,2025,new,,later: Health
-share-of-one-year-olds-who-received-the-rotavirus-vaccine,Share of one-year-olds vaccinated against rotavirus,%,137,2006,2025,new,,later: Health
-polio-vaccine-coverage-of-one-year-olds,Share of one-year-olds who are vaccinated against polio,%,192,1980,2024,new,,later: Health
-ipv-vaccine-coverage,Share of one-year-olds who received one dose of the inactivated polio vaccine,%,193,2015,2025,new,,later: Health
-share-with-4g-mobile-network-coverage,Share of people in range of 4G mobile network,%,212,2012,2024,new,,"later: Society, education and safety"
-share-of-people-saying-they-do-not-want-homosexual-neighbors,Share of people saying they do not want homosexual neighbors,%,112,1993,2022,new,,"later: Society, education and safety"
 mobile-money-account-usage,Share of people using mobile money accounts,%,92,2014,2022,new,,narrow or administrative
 proportion-with-ict-skills-in-presentations,Share of people who can use electronic presentation software,%,86,2011,2025,new,,narrow or administrative
-share-of-people-who-say-accepting-a-bribe-is-never-justifiable,Share of people who say accepting a bribe is never justifiable,%,116,1984,2022,new,,"later: Society, education and safety"
-trust-another-religion,Share of people who say they trust people of another religion,%,105,2010,2022,new,,"later: Society, education and safety"
-bribery-prevalence-un,Share of people who say they were asked for a bribe or paid one,%,141,2004,2024,new,,"later: Economy, work and travel"
-share-of-people-who-think-homosexuality-is-never-justified,Share of people who think homosexuality is never or rarely justified,%,114,1984,2022,new,,"later: Society, education and safety"
-trust-churches-religious-organizations,Share of people who trust churches and religious organizations,%,115,1984,2022,new,,"later: Society, education and safety"
 share-of-population-in-extreme-poverty-2011-ppp,Share of population living in extreme poverty (2011 prices),%,169,1963,2023,new,,similar to another one
 share-of-population-living-in-rural-areas,Share of population living in rural areas,%,218,1960,2020,new,,similar to another one
 long-term-urban-population-region,Share of population living in urbanized areas,%,190,1960,2025,new,,similar to another one
 share-without-improved-water,Share of population not using improved drinking water sources,%,214,2000,2024,new,,similar to another one
 share-without-improved-sanitation,Share of population not using improved sanitation facilities,%,214,2000,2024,new,,similar to another one
 share-of-population-satisfied-with-government-services,Share of population satisfied with government services,%,46,2015,2025,new,,narrow or administrative
-share-healthy-diet-unaffordable,Share of population that cannot afford a healthy diet,%,152,2017,2024,new,,later: Health
-share-of-population-who-never-drink-alcohol,Share of population who have never drunk alcohol,%,187,2000,2020,new,,later: Health
-share-of-population-with-large-household-expenditures-on-health-10pc,Share of population with large expenditures on health,%,169,1985,2021,new,,later: Health
-large-household-expenditures-health,Share of population with very large health spending,%,169,1985,2021,new,,later: Health
 share-of-potential-polio-cases-with-adequate-stool-collection,Share of potential polio cases tested and reported to the WHO,%,171,2001,2023,new,,narrow or administrative
 percentage-of-primary-schools-with-access-to-potable-water,Share of primary schools with access to drinking water,%,157,2000,2025,new,,narrow or administrative
 primary-schools-with-access-to-internet,Share of primary schools with access to the Internet for teaching,%,153,2000,2025,new,,narrow or administrative
 percentage-of-primary-schools-with-toilets,Share of primary schools with separate toilets for girls and boys,%,144,2000,2025,new,,narrow or administrative
-share-of-prisoners-that-are-pre-trial-detainees,Share of prisoners that are pre-trial detainees,%,204,1998,2025,new,,"later: Society, education and safety"
 proportion-tariff-lines-applied-to-imports-from-ldcs,Share of products from least-developed countries that have no tariff,%,210,2005,2024,new,,narrow or administrative
 qualified-and-trained-teachers,Share of qualified teachers in pre-primary education,%,137,2000,2025,new,,narrow or administrative
 share-of-services-in-total-exports,Share of services in total exports,% of goods and services exports,200,1960,2025,new,,similar to another one
 share-of-small-with-illicit-origin,Share of small arms and light weapons with illicit origin,%,43,2010,2024,new,,narrow or administrative
 smalsmall-scale-industries-loan,Share of small-scale industries with a loan or line of credit,%,173,2006,2025,new,,narrow or administrative
 small-scale-industries-share,Share of small-scale manufacturing in total manufacturing,%,70,2004,2024,new,,narrow or administrative
-share-of-students-at-end-of-lower-secondary-education-achieving-minimum-math-proficiency,Share of students achieving minimum math proficiency by the end of lower-secondary education,%,103,2000,2023,new,,narrow or administrative
 share-of-students-at-end-of-primary-education-achieving-minimum-math-proficiency,Share of students achieving minimum math proficiency by the end of primary education,%,126,2003,2024,new,,narrow or administrative
-share-of-students-at-end-of-lower-secondary-education-with-minimum-reading-proficiency,Share of students achieving minimum reading proficiency by the end of lower secondary education,%,94,2000,2022,new,,narrow or administrative
-share-of-students-from-abroad,Share of students from abroad,%,176,1998,2025,new,,"later: Society, education and safety"
-share-of-students-studying-abroad,Share of students studying abroad,%,194,1998,2023,new,,"later: Society, education and safety"
-protected-terrestrial-biodiversity-sites,Share of terrestrial Key Biodiversity Areas that are protected,%,212,2000,2025,new,,"later: Climate, energy and environment"
 share-of-the-population-infected-with-hiv,Share of the population living with HIV,%,152,1990,2024,new,,similar to another one
-share-population-mobile-phone,Share of the population that owns a mobile phone,%,194,2013,2025,new,,"later: Society, education and safety"
-religious-composition,Share of the population who are religious,percentage,194,2010,2020,new,,"later: Society, education and safety (page with several views)"
 population-having-attained-at-least-basic-education,Share of the population with at least some formal education,%,145,1960,2020,new,,similar to another one
 share-of-the-population-with-no-formal-education-with-projections,Share of the population with no formal education with projections,%,194,1960,2025,new,,similar to another one
-share-of-the-population-with-completed-tertiary-education,Share of the population with tertiary education,%,145,1960,2020,new,,"later: Society, education and safety"
 staff-compensation-as-share-of-total-expenditure-in-public-education-all-levels,Share of total public education spending allocated to staff compensation,%,169,1998,2024,new,,narrow or administrative
 tuberculosis-patients-with-hiv-share,Share of tuberculosis patients with HIV,%,179,2000,2024,new,,narrow or administrative
 the-share-of-tuberculosis-tests-that-are-positive,Share of tuberculosis tests that are positive,%,155,2021,2024,new,,narrow or administrative
-share-of-urban-population-living-in-inadequate-housing,Share of urban population living in inadequate housing,%,45,2003,2025,new,,"later: Society, education and safety"
 share-of-urban-population-living-in-slums,Share of urban population living in slums,%,210,2000,2025,new,,similar to another one
 female-share-of-low-pay-earners,Share of women among low pay earners,%,131,1990,2025,new,,narrow or administrative
 share-graduates-stem-female,Share of women graduating from STEM programs in tertiary education,%,158,1998,2025,new,,similar to another one
 share-of-women-in-local-government,Share of women in local government,%,153,2007,2025,new,,narrow or administrative
-share-of-women-in-ministerial-positions,Share of women in ministerial positions,%,193,2005,2025,new,,"later: Society, education and safety"
 share-of-females-defined-as-obese,Share of women who are obese,%,196,1980,2024,new,,similar to another one
 share-of-females-defined-as-overweight,Share of women who are overweight or obese,%,196,1980,2024,new,,similar to another one
 informal-employment-in-agriculture,Share of workers in informal employment in the agricultural sector,%,143,2000,2025,new,,narrow or administrative
-share-agree-vaccines-are-safe-wellcome,Share that agrees that vaccines are safe,%,119,2015,2025,new,,later: Health
 share-disagrees-vaccines-are-effective,Share that disagrees that vaccines are effective,%,119,2015,2025,new,,similar to another one
 share-disagrees-vaccines-are-important,Share that disagrees that vaccines are important for children to have,%,119,2015,2025,new,,similar to another one
 share-disagree-vaccines-are-safe-wellcome-trust,Share that disagrees that vaccines are safe,%,119,2015,2025,new,,similar to another one
-safety-walking-alone,Share that feel safe walking alone around the area they live at night,%,56,2009,2024,new,,"later: Society, education and safety"
-share-who-agree-vaccines-are-effective,Share who agree vaccines are effective,%,119,2015,2025,new,,later: Health
-share-agrees-vaccines-are-important-wellcome,Share who agree vaccines are important for children to have,%,119,2015,2025,new,,later: Health
-neighbors-different-religion,Share who say they would not want neighbors of a different religion,%,99,1998,2022,new,,"later: Society, education and safety"
 sites-providing-rapid-tuberculosis-diagnostics-per-million-people,Sites providing rapid tuberculosis diagnostics per million people,sites per million population,169,2020,2023,new,,narrow or administrative
 smoking-bans-in-public-places,Smoking bans in public places,smoke-free public places,193,2007,2022,new,,narrow or administrative
-solar-energy-generation-by-region,Solar energy generation by region,terawatt-hours,79,1965,2025,new,,"later: Climate, energy and environment"
-sorghum-yield,Sorghum yields,tonnes per hectare,114,1961,2024,new,,later: Food and farming
-soybean-production,Soybean production,tonnes,117,1961,2024,new,,later: Food and farming
-soybean-yields,Soybean yields,tonnes per hectare,110,1961,2024,new,,later: Food and farming
-spending-by-international-visitors-while-visiting-a-country-as-a-share-of-gdp,Spending by international visitors while visiting a country as a share of GDP,%,201,1995,2024,new,,"later: Economy, work and travel"
 oecd-expenditures-on-government-outsourcing-gdp,Spending on government outsourcing as share of GDP,% of GDP,43,2009,2024,new,,narrow or administrative
-spirits-as-share-total-alcohol-consumption,Spirits as a share of total alcohol consumption,%,183,2000,2019,new,,later: Health
 stability-democratic-institutions-index-bti,Stability of Democratic Institutions Index,?,137,2005,2025,new,,similar to another one
 stateness-index-bti,Stateness Index,?,137,2005,2025,new,,similar to another one
-utilization-of-statins,Statin use,DDD (defined daily doses) per 1000 population,70,2019,2020,new,,later: Health
-statutory-corporate-income-tax-rate,Statutory corporate income tax rate,%,89,2000,2018,new,,"later: Economy, work and travel"
-stillbirth-rate,Stillbirth rate,deaths per 100 births,196,2000,2023,new,,later: Health
-stomach-cancer-death-rate,Stomach cancer death rate,"deaths per 100,000 people",112,1960,2024,new,,later: Health
-strong-civil-society-index,Strong Civil Society Index,?,175,1960,2025,new,,later: Democracy and rights
-strong-elected-local-governments-index,Strong Elected Local Governments Index,?,175,1960,2025,new,,later: Democracy and rights
-strong-elected-regional-governments-index,Strong Elected Regional Governments Index,?,175,1960,2025,new,,later: Democracy and rights
-sugar-beet-production,Sugar beet production,tonnes,69,1961,2024,new,,later: Food and farming
-sugar-beet-yields,Sugar beet yields,tonnes per hectare,67,1961,2024,new,,later: Food and farming
-sugar-cane-production,Sugar cane production,tonnes,108,1961,2024,new,,later: Food and farming
-sugar-cane-yields,Sugar cane yields,tonnes per hectare,108,1961,2024,new,,later: Food and farming
-sunflower-seed-production,Sunflower seed production,tonnes,86,1961,2024,new,,later: Food and farming
-sunflower-seed-yield,Sunflower seed yields,tonnes per hectare,80,1961,2024,new,,later: Food and farming
 sustainable-fisheries-as-a-proportion-of-gdp,Sustainable fisheries as a proportion of gross domestic product,%,131,2011,2023,new,,narrow or administrative
-sweet-potato-production,Sweet potato production,tonnes,116,1961,2024,new,,later: Food and farming
 tax-revenue-share-gdp-oecd-grsd,Tax revenue as share of GDP,%,77,1990,2017,new,,similar to another one
 taxes-as-a-share-of-cigarette-price,Taxes as a share of cigarette price,%,193,2008,2022,new,,narrow or administrative
-taxes-on-goods-and-services-gdp,Taxes on goods and services as share of GDP,% of GDP,188,1980,2023,new,,"later: Economy, work and travel"
-taxes-on-incomes-of-individuals-and-corporations-gdp,Taxes on incomes of individuals and corporations as share of GDP,%,187,1980,2023,new,,"later: Economy, work and travel"
 terrorism-deaths,Terrorism deaths,deaths,182,1970,2021,new,,similar to another one
-terrorism-deaths-rate,Terrorism deaths rate,"deaths per 100,000 people",182,1970,2021,new,,"later: Society, education and safety"
 incomes-across-distribution-lis-explorer,Threshold income per year marking the richest decile (after tax),international-$ in 2021 prices,53,1963,2025,new,,similar to another one
-share-of-day-women-spend-on-unpaid-domestic-and-care-work,Time per day women spend on unpaid domestic and care work,hours per day,64,2000,2024,new,,"later: Economy, work and travel"
-time-required-to-start-business,Time required to start a business,days,190,2003,2019,new,,"later: Economy, work and travel"
-tobacco-production,Tobacco production,tonnes,144,1961,2024,new,,later: Food and farming
-tomato-production,Tomato production,tonnes,169,1961,2024,new,,later: Food and farming
-tomato-yields,Tomato yields,tonnes per hectare,169,1961,2024,new,,later: Food and farming
 total-disease-burden-who,Total disease burden,DALYs,192,2000,2021,new,,similar to another one
 total-oda-for-biodiversity-by-recipient,Total donations received for biodiversity conservation,millions of constant united states dollars,148,2002,2024,new,,narrow or administrative
-total-factor-productivity,Total factor productivity,?,120,1960,2023,new,,"later: Economy, work and travel"
 total-financial-assistance-and-flows-for-agriculture-by-recipient,"Total financial assistance and flows for agriculture, by recipient",millions of constant united states dollars,149,2000,2024,new,,narrow or administrative
 total-ghg-emissions-excluding-lufc,"Total greenhouse gas emissions, excluding land use and forestry",tonnes of CO₂ equivalents,195,1960,2024,new,,similar to another one
 total-official-development-assistance-for-technical-cooperation,Total official development assistance for technical co-operation,millions of constant united states dollars,150,2000,2024,new,,narrow or administrative
@@ -917,13 +949,9 @@ tourism-gdp-proportion-of-total-gdp,Tourism contribution to GDP,%,122,2008,2023,
 number-of-transboundary-animal-breeds-which-have-genetic-resources-secured-in-conservation-facilities,Transboundary animal breeds with conserved genetic material,number,117,2000,2025,new,,narrow or administrative
 lymphatic-filariasis-treatment-coverage,Treatment coverage for lymphatic filariasis,%,67,1999,2024,new,,narrow or administrative
 schistosomiasis-treatment-coverage,Treatment coverage for schistosomiasis,%,53,2006,2024,new,,narrow or administrative
-tree-cover-loss-from-wildfires,Tree cover loss from wildfires,hectares,157,2001,2024,new,,"later: Climate, energy and environment"
-trips-by-domestic-tourists-per-person,Trips by domestic tourists per person,trips per person,89,1995,2024,new,,"later: Economy, work and travel"
-oecd-average-trust-in-governments,Trust in government,%,47,2007,2024,new,,later: Democracy and rights
 tuberculosis-case-fatality-rate,Tuberculosis case fatality rate,%,181,2000,2024,new,,narrow or administrative
 number-of-tuberculosis-cases,Tuberculosis cases,cases,208,2000,2024,new,,similar to another one
 death-rate-from-tuberculosis-ghe,Tuberculosis death rate,"deaths per 100,000 people",192,2000,2021,new,,similar to another one
-tuberculosis-death-rate,Tuberculosis death rate,"deaths per 100,000 people",208,2000,2024,new,,later: Health
 tuberculosis-death-rate-age-standardized,Tuberculosis death rate,"deaths per 100,000 people",192,2000,2021,new,,similar to another one
 tuberculosis-mortality-rates-excludes-people-who-are-also-infected-with-hiv,Tuberculosis death rate in people without HIV,Deaths per 100 000 population,177,2000,2024,new,,similar to another one
 tuberculosis-deaths-who,Tuberculosis deaths,deaths,208,2000,2024,new,,similar to another one
@@ -933,23 +961,11 @@ tb-related-deaths-hiv,Tuberculosis-related deaths among people living with HIV,d
 unsentenced-detainees-as-proportion-of-prison-population,Unsentenced detainees as a proportion of overall prison population,%,185,2003,2024,new,,similar to another one
 upper-secondary-completion-rate-adjusted-gender-parity-index,"Upper secondary completion rate, adjusted gender parity index",index,164,1981,2025,new,,narrow or administrative
 urban-area-long-term,Urban area over the long-term,km² per grid cell,190,1960,2025,new,,similar to another one
-value-of-agricultural-production,Value of agricultural production,current US$,178,1991,2024,new,,later: Food and farming
 merchandise-imports-as-a-share-of-countrys-gdp,Value of imported goods as a share of GDP,%,203,1960,2025,new,,similar to another one
-china-imports-as-share-of-gdp,Value of imports from China as a share of GDP,%,199,1960,2025,new,,"later: Economy, work and travel"
-voter-turnout-of-registered-voters,Voter turnout of registered voters,%,172,1960,2025,new,,later: Democracy and rights
 wealth-share-richest,Wealth share of the richest 1%,%,211,1960,2024,new,,left out: mostly modelled from other countries
 share-of-women-among-the-population-living-with-hiv,What share of the population living with HIV are women?,%,172,1990,2024,new,,similar to another one
-wheat-production,Wheat production,tonnes,125,1961,2024,new,,later: Food and farming
-wheat-yields,Wheat yields,tonnes per hectare,125,1961,2024,new,,later: Food and farming
 chinas-rank-in-imports-of-goods,Where China ranks among a country’s import partners,rank,205,1960,2025,new,,narrow or administrative
-bottom-trawling,Wild fish catch from bottom trawling,tonnes,130,1960,2018,new,,"later: Climate, energy and environment"
-wind-energy-generation-by-region,Wind energy generation by region,terawatt-hours,79,1965,2025,new,,"later: Climate, energy and environment"
-wine-as-share-alcohol-consumption,Wine as a share of total alcohol consumption,%,183,2000,2019,new,,later: Health
-women-civil-society-participation-index,Women's Civil Society Participation Index,?,175,1960,2025,new,,later: Democracy and rights
-women-political-participation-index,Women's Political Participation Index,?,175,1960,2025,new,,later: Democracy and rights
-women-business-and-the-law-index,"Women, Business and the Law Index",index (0–100),190,1970,2025,new,,"later: Economy, work and travel"
 population-growth-rate,World population growth,%,218,1960,2025,new,,similar to another one
-yams-production,Yams production,tonnes,62,1961,2024,new,,later: Food and farming
 absolute-change-co2,Year-on-year change in CO₂ emissions,tonnes,206,1960,2025,new,,similar to another one
 years-colonized,Years a country was a European overseas colony,years,159,1960,2022,new,,narrow or administrative
 access-to-sexual-health-care-and-education,Access to sexual and reproductive health care,%,115,2019,2022,one value per country,,
@@ -1057,24 +1073,24 @@ yield-gap-vs-nitrogen-pollution,Which countries overapplied nitrogen without gai
 consumption-co2-emissions,Consumption-based CO₂ emissions,tonnes,120,1990,2024,same map every year,Share of global CO₂ consumption-based emissions (co2-consumption-share),
 cumulative-co-emissions,Cumulative CO₂ emissions,tonnes,206,1960,2025,same map every year,Share of global cumulative CO₂ emissions (share-of-cumulative-co2),
 hypothetical-global-meat-demand,Global meat demand if everyone ate like the average citizen of...,tonnes,190,1961,2024,same map every year,Meat supply per person (meat-supply-per-person),
-contributions-global-temp-change,Global warming: Contributions to the change in global mean surface temperature,%,206,1960,2024,same map every year,Contribution to global mean surface temperature rise (contribution-temp-rise-degrees),
+contributions-global-temp-change,Global warming: Contributions to the change in global mean surface temperature,%,206,1960,2024,same map every year,Contribution to global warming (contribution-temp-rise-degrees),
 number-of-deaths-from-malaria-ghe,Number of deaths from malaria,deaths,192,2000,2021,same map every year,Number of deaths from malaria (number-of-deaths-from-malaria-who),
 hepb3-number-unvaccinated,Number of one-year-olds who are not fully vaccinated against hepatitis B,one-year-olds,189,1989,2025,same map every year,"Number of one-year-olds who are not fully vaccinated against diphtheria, pertussis and tetanus (dtp3-children-unvaccinated)",
-plastic-waste-trade,Plastic waste exports,tonnes,185,1988,2025,same map every year,Share of global plastic waste exports (share-plastic-waste-exports),
-share-cumulative-co2-oil,Share of cumulative CO₂ emissions from oil,%,206,1960,2025,same map every year,Cumulative CO₂ emissions from oil (cumulative-co2-oil),
+plastic-waste-trade,Plastic waste exports,tonnes,185,1988,2025,same map every year,Share of the world's plastic waste exports (share-plastic-waste-exports),
+share-cumulative-co2-oil,Share of cumulative CO₂ emissions from oil,%,206,1960,2025,same map every year,"CO₂ from oil, all years added up (cumulative-co2-oil)",
 annual-share-of-co2-emissions,Share of global CO₂ emissions,%,206,1960,2025,same map every year,Annual CO₂ emissions (annual-co2-emissions-per-country),
-share-global-co2-cement,Share of global CO₂ emissions from cement,%,203,1960,2025,same map every year,Annual CO₂ emissions from cement (annual-co2-cement),
-share-global-co2-coal,Share of global CO₂ emissions from coal,%,168,1960,2025,same map every year,Annual CO₂ emissions from coal (annual-co2-coal),
-share-global-co2-flaring,Share of global CO₂ emissions from flaring,%,206,1960,2025,same map every year,Annual CO₂ emissions from flaring (annual-co2-flaring),
-share-global-co2-gas,Share of global CO₂ emissions from gas,%,145,1960,2025,same map every year,Annual CO₂ emissions from gas (annual-co2-gas),
-share-global-co2-oil,Share of global CO₂ emissions from oil,%,206,1960,2025,same map every year,Annual CO₂ emissions from oil (annual-co2-oil),
-share-global-co2-including-land,Share of global CO₂ emissions including land-use change,%,192,1960,2025,same map every year,Annual CO₂ emissions including land-use change (annual-co2-including-land-use),
-share-global-deforestation,Share of global annual deforestation,%,133,1990,2020,same map every year,Annual deforestation (annual-deforestation),
-share-global-cumulative-co2-gas,Share of global cumulative CO₂ emissions from burning gas,%,145,1960,2025,same map every year,Cumulative CO₂ emissions from gas (cumulative-co2-gas),
-share-global-cumulative-co2-cement,Share of global cumulative CO₂ emissions from cement,%,203,1960,2025,same map every year,Cumulative CO₂ emissions from cement (cumulative-co2-cement),
-share-global-cumulative-co2-coal,Share of global cumulative CO₂ emissions from coal,%,168,1960,2025,same map every year,Cumulative CO₂ emissions from coal (cumulative-co2-coal),
-share-of-global-cumulative-co-emissions-from-land-use-change,Share of global cumulative CO₂ emissions from land-use change,%,195,1960,2025,same map every year,Cumulative CO₂ emissions from land-use change (cumulative-co2-land-use),
-share-of-global-cumulative-co-emissions-from-other-industry,Share of global cumulative CO₂ emissions from other industry,%,46,1990,2025,same map every year,Cumulative CO₂ emissions from other industry (cumulative-co-emissions-from-other-industry),
+share-global-co2-cement,Share of global CO₂ emissions from cement,%,203,1960,2025,same map every year,CO₂ from cement (annual-co2-cement),
+share-global-co2-coal,Share of global CO₂ emissions from coal,%,168,1960,2025,same map every year,CO₂ from coal (annual-co2-coal),
+share-global-co2-flaring,Share of global CO₂ emissions from flaring,%,206,1960,2025,same map every year,CO₂ from gas flaring (annual-co2-flaring),
+share-global-co2-gas,Share of global CO₂ emissions from gas,%,145,1960,2025,same map every year,CO₂ from gas (annual-co2-gas),
+share-global-co2-oil,Share of global CO₂ emissions from oil,%,206,1960,2025,same map every year,CO₂ from oil (annual-co2-oil),
+share-global-co2-including-land,Share of global CO₂ emissions including land-use change,%,192,1960,2025,same map every year,CO₂ emissions with land-use change (annual-co2-including-land-use),
+share-global-deforestation,Share of global annual deforestation,%,133,1990,2020,same map every year,Deforestation (annual-deforestation),
+share-global-cumulative-co2-gas,Share of global cumulative CO₂ emissions from burning gas,%,145,1960,2025,same map every year,"CO₂ from gas, all years added up (cumulative-co2-gas)",
+share-global-cumulative-co2-cement,Share of global cumulative CO₂ emissions from cement,%,203,1960,2025,same map every year,"CO₂ from cement, all years added up (cumulative-co2-cement)",
+share-global-cumulative-co2-coal,Share of global cumulative CO₂ emissions from coal,%,168,1960,2025,same map every year,"CO₂ from coal, all years added up (cumulative-co2-coal)",
+share-of-global-cumulative-co-emissions-from-land-use-change,Share of global cumulative CO₂ emissions from land-use change,%,195,1960,2025,same map every year,"CO₂ from land-use change, all years added up (cumulative-co2-land-use)",
+share-of-global-cumulative-co-emissions-from-other-industry,Share of global cumulative CO₂ emissions from other industry,%,46,1990,2025,same map every year,"CO₂ from other industry, all years added up (cumulative-co-emissions-from-other-industry)",
 share-global-cumulative-co2-including-land,Share of global cumulative CO₂ emissions including land-use change,%,192,1960,2025,same map every year,Cumulative CO₂ emissions including land-use change (cumulative-co2-including-land),
 share-global-ghg-emissions,Share of global greenhouse gas emissions,%,196,1960,2024,same map every year,Greenhouse gas emissions (total-ghg-emissions),
 solar-pv-cumulative-capacity,Solar (photovoltaic) panels cumulative capacity,gigawatts,201,2000,2025,same map every year,Installed solar energy capacity (installed-solar-pv-capacity),
@@ -1097,7 +1113,7 @@ annualized-average-growth-rate-in-per-capita-real-survey-mean-consumption-or-inc
 annual-patent-applications,Annual patent applications,?,158,1980,2021,same numbers,"Patent applications, residents (IP.PAT.RESD)",
 aquaculture-farmed-fish-production,Aquaculture production,metric tons,215,1960,2024,same numbers,Aquaculture production (metric tons) (ER.FSH.AQUA.MT),
 arable-land-use-per-person,Arable land use per person,hectares per person,206,1961,2023,same numbers,Arable land (hectares per person) (AG.LND.ARBL.HA.PC),
-area-of-permanent-meadows-and-pastures,Area of permanent meadows and pastures,hectares,198,1961,2024,same numbers,Grazing land use over the long-term (grazing-land-use-over-the-long-term),
+area-of-permanent-meadows-and-pastures,Area of permanent meadows and pastures,hectares,198,1961,2024,same numbers,Grazing land (HYDE) (grazing-land-use-over-the-long-term),
 armed-forces-personnel,Armed forces personnel,?,174,1985,2020,same numbers,"Armed forces personnel, total (MS.MIL.TOTL.P1)",
 armed-forces-personnel-of-total-labor-force,Armed forces personnel as a share of the total labor force,%,172,1990,2020,same numbers,Armed forces personnel (% of total labor force) (MS.MIL.TOTL.TF.ZS),
 automated-teller-machines-atms-per-100000-adults,Automated teller machines (ATMs),"per 100,000 adults",191,2004,2024,same numbers,"Automated teller machines (ATMs) (per 100,000 adults) (FB.ATM.TOTL.P5)",
@@ -1156,7 +1172,7 @@ foreign-direct-investment-net-inflows-as-share-of-gdp,"Foreign direct investment
 foreign-direct-investment-net-outflows-as-share-of-gdp,"Foreign direct investment, net outflows as share of GDP",% of GDP,197,1970,2025,same numbers,"Foreign direct investment, net outflows (% of GDP) (BM.KLT.DINV.WD.GD.ZS)",
 forest-area-km,Forest area,hectares,214,1990,2025,same numbers,Forest area (sq. km) (AG.LND.FRST.K2),
 freshwater-withdrawals-as-a-share-of-internal-resources,Freshwater withdrawals as a share of internal resources,%,180,2000,2023,same numbers,Level of water stress: freshwater withdrawal as a proportion of available freshwater resources (ER.H2O.FWST.ZS),
-gdp-per-capita-worldbank,GDP per capita,international-$ in 2021 prices,199,1990,2025,same numbers,gdppc_ppp (built-in:gdppc_ppp),
+gdp-per-capita-worldbank,GDP per capita,international-$ in 2021 prices,199,1990,2025,same numbers,"GDP per capita, PPP (constant 2021 international $) (NY.GDP.PCAP.PP.KD)",
 gdp-per-capita-worldbank-constant-usd,GDP per capita,constant 2015 US$,212,1960,2025,same numbers,GDP per capita (constant 2015 US$) (NY.GDP.PCAP.KD),
 gdp-per-person-employed-constant-ppp,GDP per employed person,constant 2021 PPP $,177,1991,2025,same numbers,GDP per person employed (constant 2021 PPP $) (SL.GDP.PCAP.EM.KD),
 gini-coefficient-wb,Gini coefficient,?,171,1963,2025,same numbers,Gini coefficient (economic-inequality-gini-index),
@@ -1193,7 +1209,7 @@ life-expectancy-unwpp,Life expectancy at birth,years,218,1960,2023,same numbers,
 ratio-of-the-literacy-rate-between-young-women-and-men,"Literacy levels among young people, adjusted gender parity index",index,173,1970,2024,same numbers,"Literacy rate, youth (ages 15-24), gender parity index (GPI) (SE.ADT.1524.LT.FM.ZS)",
 cross-country-literacy-rates,Literacy rate,%,170,1970,2024,same numbers,"Literacy rate, adult total (% of people ages 15 and above) (SE.ADT.LITR.ZS)",
 literacy,Literacy rates among adults,%,170,1970,2024,same numbers,"Literacy rate, adult total (% of people ages 15 and above) (SE.ADT.LITR.ZS)",
-global-food,Maize production,tonnes,172,1961,2024,same numbers,Corn production (maize-production),
+global-food,Maize production,tonnes,172,1961,2024,same numbers,Corn: harvest (maize-production),
 male-homicide-rate,Male homicide rate,"homicides per 100,000 population",150,1990,2024,same numbers,"Intentional homicides, male (per 100,000 male) (VC.IHR.PSRC.MA.P5)",
 male-labor-participation-rate,Male labor force participation rate,%,186,1990,2025,same numbers,"Labor force participation rate, male (% of male population ages 15+) (modeled ILO estimate) (SL.TLF.CACT.MA.ZS)",
 mens-life-expectancy-at-birth,Male life expectancy at birth,years,218,1960,2023,same numbers,"Life expectancy at birth, male (years) (SP.DYN.LE00.MA.IN)",
@@ -1212,7 +1228,7 @@ net-migration-metrics,Net migration,migrants,218,1960,2023,same numbers,Net migr
 net-official-development-assistance-and-aid-received,Net official development assistance and official aid received,constant 2023 US$,180,1960,2023,same numbers,Net official development assistance and official aid received (constant 2023 US$) (DT.ODA.ALLD.KD),
 net-portfolio-investment,Net portfolio investment,usd,190,2000,2024,same numbers,"Portfolio Investment, net (BoP, current US$) (BN.KLT.PTXL.CD)",
 incidence-of-malaria,"New cases of malaria per 1,000 people at risk","per 1,000 population at risk",107,2000,2024,same numbers,"Incidence of malaria (per 1,000 population at risk) (SH.MLR.INCD.P3)",
-fertilizers,Nitrogen fertilizer use per hectare of cropland,kilograms per hectare,194,1961,2024,same numbers,Nitrogen fertilizer use per hectare of cropland (nitrogen-fertilizer-application-per-hectare-of-cropland),
+fertilizers,Nitrogen fertilizer use per hectare of cropland,kilograms per hectare,194,1961,2024,same numbers,Nitrogen fertilizer use (nitrogen-fertilizer-application-per-hectare-of-cropland),
 researchers-in-rd-per-million-people,Number of R&D researchers per million people,per million people,145,1996,2024,same numbers,Researchers in R&D (per million people) (SP.POP.SCIE.RD.P6),
 number-of-child-deaths-igme,Number of child deaths,deaths,196,1960,2024,same numbers,Number of under-five deaths (SH.DTH.MORT),
 child-deaths-igme-data,Number of child deaths by region,?,196,1960,2024,same numbers,Number of under-five deaths (SH.DTH.MORT),
@@ -1256,8 +1272,8 @@ research-spending-gdp,Research & development spending as a share of GDP,% of GDP
 legislative-provisions-for-managing-disaster-risk,Score of adoption and implementation of national strategies for managing disaster risk,index,141,2005,2025,same numbers,Adoption and implementation of policies to reduce disaster risk (countries-with-legislative-regulatory-provisions-for-managing-disaster-risk),
 precentage-enrolled-in-private-institutions-at-the-primary-education-level,Share enrolled in private institutions at the primary education level,%,207,1970,2025,same numbers,"School enrollment, primary, private (% of total primary) (SE.PRM.PRIV.ZS)",
 agriculture-share-gdp,Share of GDP from agriculture,% of GDP,205,1960,2025,same numbers,"Agriculture, forestry, and fishing, value added (% of GDP) (NV.AGR.TOTL.ZS)",
-share-who-have-not-drank-alcohol-in-last-year,Share of adults who have not drunk alcohol in the last year,%,187,2000,2020,same numbers,Share of adults who drank alcohol in last year (share-of-adults-who-drank-alcohol-in-last-year),
-prevalence-of-tobacco-use-sdgs,Share of adults who smoke or use other tobacco,%,165,2000,2024,same numbers,Share of adults who smoke or use other tobacco (share-of-adults-who-smoke),
+share-who-have-not-drank-alcohol-in-last-year,Share of adults who have not drunk alcohol in the last year,%,187,2000,2020,same numbers,People who drank alcohol in the past year (share-of-adults-who-drank-alcohol-in-last-year),
+prevalence-of-tobacco-use-sdgs,Share of adults who smoke or use other tobacco,%,165,2000,2024,same numbers,Prevalence of current tobacco use (% of adults) (SH.PRV.SMOK),
 account-at-financial-institution,Share of adults with an account at a financial institution,% age 15+,161,2011,2024,same numbers,Account ownership at a financial institution or with a mobile-money-service provider (% of population ages 15+) (FX.OWN.TOTL.ZS),
 agricultural-land-irrigation,Share of agricultural land which is irrigated,% of total agricultural land,120,1990,2023,same numbers,Agricultural irrigated land (% of total agricultural land) (AG.LND.IRIG.AG.ZS),
 share-of-low-birthweight-babies-born,Share of babies born with a low birthweight,% of births,157,2000,2020,same numbers,Low-birthweight babies (% of births) (SH.STA.BRTW.ZS),
@@ -1278,7 +1294,7 @@ share-of-deaths-cause-is-registered,Share of deaths for which the cause is regis
 share-of-employment-in-agriculture,Share of employment in agriculture,%,186,1980,2025,same numbers,Employment in agriculture (% of total employment) (modeled ILO estimate) (SL.AGR.EMPL.ZS),
 bribery-incidence-for-firms,Share of firms that report being asked to pay a bribe,%,168,2006,2024,same numbers,Bribery incidence (% of firms experiencing at least one bribe payment request) (IC.FRM.BRIB.ZS),
 share-firms-top-female-manager,Share of firms with a female top manager,% of firms,179,2007,2025,same numbers,Firms with female top manager (% of firms) (IC.FRM.FEMM.ZS),
-share-of-fish-stocks-that-are-sustainably-fished,Share of fish stocks within sustainable levels,%,92,2016,2024,same numbers,Share of fish stocks that are overexploited (share-of-fish-stocks-overexploited),
+share-of-fish-stocks-that-are-sustainably-fished,Share of fish stocks within sustainable levels,%,92,2016,2024,same numbers,Overfished stocks (share-of-fish-stocks-overexploited),
 share-food-exports,Share of food products in total merchandise exports,% of merchandise exports,198,1962,2025,same numbers,Food exports (% of merchandise exports) (TX.VAL.FOOD.ZS.UN),
 share-global-forest,Share of global forest area,%,214,1990,2025,same numbers,Forest area (sq. km) (AG.LND.FRST.K2),
 share-in-extreme-poverty-including-and-excluding-china,Share of global population living in extreme poverty including and excluding China,%,171,1963,2025,same numbers,Extreme poverty (share-of-population-in-extreme-poverty),
@@ -1307,7 +1323,7 @@ poverty,Share of population living in extreme poverty,%,171,1963,2025,same numbe
 share-multi-poverty,Share of population living in multidimensional poverty,%,108,2014,2024,same numbers,Multidimensional poverty headcount ratio (UNDP & OPHI) (% of population) (SI.POV.MPUN),
 share-of-population-urban,Share of population living in urban areas,%,218,1960,2025,same numbers,Urban population (% of total population) (SP.URB.TOTL.IN.ZS),
 urban-population-share-2050,Share of population living in urban areas projected to 2050,%,218,1960,2025,same numbers,Urban population (% of total population) (SP.URB.TOTL.IN.ZS),
-food-prices,Share of population that cannot afford a healthy diet,%,152,2017,2024,same numbers,Share of population that cannot afford a healthy diet (share-healthy-diet-unaffordable),
+food-prices,Share of population that cannot afford a healthy diet,%,152,2017,2024,same numbers,People who cannot afford a healthy diet (share-healthy-diet-unaffordable),
 share-of-population-with-moderate-or-severe-food-insecurity,Share of population with moderate or severe food insecurity,percent,157,2015,2024,same numbers,Prevalence of moderate or severe food insecurity in the population (%) (SN.ITK.MSFI.ZS),
 share-of-population-15-years-and-older-with-no-education,Share of population with no formal education,%,145,1960,2020,same numbers,Share of the population with at least some formal education (population-having-attained-at-least-basic-education),
 share-of-population-with-severe-food-insecurity,Share of population with severe food insecurity,percent,155,2015,2024,same numbers,Prevalence of severe food insecurity in the population (%) (SN.ITK.SVFI.ZS),
@@ -1346,7 +1362,7 @@ statistical-performance-indicator,Statistical performance indicator,?,188,2016,2
 death-rate-from-suicides-ghe,Suicide rate,"deaths per 100,000 people",192,2000,2021,same numbers,"Suicide mortality rate (per 100,000 population) (SH.STA.SUIC.P5)",
 tariff-rate-applied-weighted-mean-all-products,Tariff rate across all products,%,188,1988,2022,same numbers,"Tariff rate, applied, weighted mean, all products (%) (TM.TAX.MRCH.WM.AR.ZS)",
 terrorism-deaths-by-region,Terrorism deaths by region,deaths,182,1992,2021,same numbers,Terrorism deaths (terrorism-deaths),
-terrorist-attacks-by-region,Terrorist attacks by region,attacks,182,1992,2021,same numbers,Number of terrorist attacks (terrorist-attacks),
+terrorist-attacks-by-region,Terrorist attacks by region,attacks,182,1992,2021,same numbers,Terrorist attacks (terrorist-attacks),
 universal-health-coverage-index,The Universal Health Coverage (UHC) Service Coverage Index,?,193,2000,2023,same numbers,UHC service coverage index (SH_UHC_SCI),
 threatened-bird-species,Threatened bird species,?,215,2018,2022,same numbers,"Bird species, threatened (EN.BIR.THRD.NO)",
 fish-species-threatened,Threatened fish species,?,215,2018,2022,same numbers,"Fish species, threatened (EN.FSH.THRD.NO)",
@@ -1370,7 +1386,7 @@ value-of-exported-goods-and-services,Value of exported goods and services,consta
 value-of-imported-goods-and-services,Value of imported goods and services,constant 2015 US$,185,1960,2025,same numbers,Imports of goods and services (constant 2015 US$) (NE.IMP.GNFS.KD),
 wanted-fertility-rate,Wanted fertility rate,births per woman,86,1985,2023,same numbers,Wanted fertility rate (births per woman) (SP.DYN.WFRT),
 water-productivity,"Water productivity, GDP per cubic meter of freshwater withdrawal",constant 2015 US$ GDP per cubic meter of total freshwater withdrawal,180,1962,2022,same numbers,"Water productivity, total (constant 2015 US$ GDP per cubic meter of total freshwater withdrawal) (ER.GDP.FWTL.M3.KD)",
-crop-yields,Wheat yield,tonnes per hectare,125,1961,2024,same numbers,Wheat yields (wheat-yields),
+crop-yields,Wheat yield,tonnes per hectare,125,1961,2024,same numbers,Wheat: yield (wheat-yields),
 women-informed-decisions-health-sexual-relations,"Women who make informed decisions regarding their sexual relations, contraceptive use and reproductive health care",%,81,2006,2024,same numbers,"Women making their own informed decisions regarding sexual relations, contraceptive use and reproductive health care (% of women age 15-49) (SG.DMK.SRCR.FN.ZS)",
 age-dependency-ratio-young-of-working-age-population,Youth dependency ratio,%,218,1960,2023,same numbers,"Age dependency ratio, young (% of working-age population) (SP.POP.DPND.YG)",
 unemployment-rate-for-young-people,Youth unemployment rate,%,186,1991,2025,same numbers,"Unemployment, youth total (% of total labor force ages 15-24) (modeled ILO estimate) (SL.UEM.1524.ZS)",

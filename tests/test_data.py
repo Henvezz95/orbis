@@ -15,7 +15,7 @@ from prepare_group_rules import natural_rule  # noqa: E402
 from prepare_groups import combine, projection_limit  # noqa: E402
 from prepare_regions import prepare, read_table  # noqa: E402
 from prepare_imf import join, last_recorded_year, missing_years, read_coverage, read_weo  # noqa: E402
-from prepare_owid import Unusable, read_columns  # noqa: E402
+from prepare_owid import Unusable, read_columns, without_errors  # noqa: E402
 from prepare_world_regions import conversion_factors  # noqa: E402
 from un_projections import COMPARED_YEARS, LAST_ESTIMATE, EditionChanged, find_limits, recorded_only  # noqa: E402
 from build import WORLD_REGIONS_INCLUDED, region_lists  # noqa: E402
@@ -43,10 +43,16 @@ def test_series_are_well_formed():
             assert values[0] is not None and values[-1] is not None, (key, iso3)
 
 
+def key_of(chart):
+    return chart.get("id", chart["slug"])
+
+
 def test_owid_catalogue_matches_chart_list():
-    listed = {chart["slug"] for chart in load("owid_charts.json")}
+    charts = load("owid_charts.json")
+    listed = {key_of(chart) for chart in charts}
+    assert len(listed) == len(charts)
     entries = load("owid_catalogue.json")
-    assert {e["slug"] for e in entries} <= listed
+    assert {key_of(e) for e in entries} <= listed
     assert len(entries) >= 0.9 * len(listed)
     for entry in entries:
         assert entry["unit"] and entry["source"] and entry["format"] in {"percent", "dollar", "number", "temperature"}, entry
@@ -69,6 +75,19 @@ World,OWID_WRL,2000,7,
         "value": {("ITA", 2000): 0.0, ("ITA", 2003): -0.0015, ("WLD", 2000): 7.0}}
 
 
+def test_errors_of_the_source_are_left_out():
+    values = {("ITA", 2000): 50, ("ITA", 2001): 6990, ("ITA", 2002): 60, ("ITA", 2030): 70, ("OMN", 2000): 40, ("OMN", 2001): 1}
+    chart = {"limits": [0, 100], "until": 2025, "leave_out": {"OMN": {"years": [2001], "why": "it must be an error"}}}
+    assert without_errors(values, chart) == {("ITA", 2000): 50, ("ITA", 2002): 60, ("OMN", 2000): 40}
+
+
+def test_notes_used_by_owid_charts_exist():
+    about, used = load("notes.json")["about"], {key for chart in load("owid_charts.json") for key in chart.get("notes", [])}
+    assert used == set(about)
+    sources = load("notes.json")["sources"]
+    assert all(name in sources for note in about.values() for name in note.get("sources", "").split())
+
+
 def test_indicators_are_recognized_under_another_name():
     np = pytest.importorskip("numpy")
     from review_owid import YEARS, likeness
@@ -88,7 +107,7 @@ def test_owid_review_covers_every_chart_once():
         rows = list(csv.DictReader(file))
     found = {row["slug"]: row["found"] for row in rows}
     assert len(found) == len(rows)
-    assert {chart["slug"] for chart in load("owid_charts.json")} == {slug for slug, f in found.items() if f == "in the app"}
+    assert {key_of(chart) for chart in load("owid_charts.json")} == {slug for slug, f in found.items() if f == "in the app"}
     assert all(row["decision"] for row in rows if row["found"] == "new")
 
 

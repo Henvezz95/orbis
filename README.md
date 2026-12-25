@@ -4,7 +4,8 @@ An interactive 3D globe of world indicators since 1960. **[Open the app](https:/
 
 ![orbis.exe](site/og-image.png)
 
-- GDP, GDP per capita, fertility, child mortality, life expectancy, HDI and median age, plus about 1,500 World Bank indicators and a checked selection of Our World in Data charts (temperature, CO₂, energy, democracy, happiness and more)
+- GDP, GDP per capita, fertility, child mortality, life expectancy, HDI and median age, plus about 1,500 World Bank indicators and over 550 from Our World in Data: climate, energy, food and harvests, forests, causes of death, vaccines, democracy, religion, wars and more
+- The (i) under a chart says what an indicator measures, how the figures were made and which errors of the source were left out
 - Public finances from the IMF: debt, deficit, spending, revenue and interest, with recorded years only
 - About 740 states, provinces and regions of 56 countries with 17 OECD indicators, and 300 smaller European regions with 12 from Eurostat, each comparable with its country
 - Two lists organise everything: the places (the world, the world's regions, Europe's regions, one country's regions) and the indicators, grouped by theme. Star the indicators you use; one search finds places and indicators together
@@ -41,7 +42,7 @@ one for each further indicator (`world-regions/`, `imf/`). It loads d3, earcut a
 | `data/world_map.json` | Shapes of the countries and of disputed areas (generated) |
 | `data/disputed_areas.json` | Areas whose status is not agreed: names and claims (edit by hand) |
 | `data/owid_charts.json` | Our World in Data charts in the indicator list (edit by hand) |
-| `data/owid_review.csv` | The other charts: which are already in the app under another name, and which could be added |
+| `data/owid_review.csv` | The other charts: which are already in the app under another name, and why the rest is not |
 | `data/region_names.json`, `data/world_region_names.json` | Short names and other search terms for regions (edit by hand) |
 | `data/world_region_shapes.json` | Which map shapes make up each OECD region (edit by hand) |
 | `data/regions.json`, `data/region_map.json` | European regions: data and boundaries (generated) |
@@ -110,8 +111,10 @@ python scripts/prepare_world_regions.py # the same from the OECD, rewrites data/
 
 Our World in Data has thousands of charts, many of them a World Bank indicator under another name.
 `scripts/review_owid.py` compares their values with everything in the app and writes what it finds to
-`data/owid_review.csv`; whether and when a new one is added is noted there by hand, in the last column.
-To add one, give it a line in `data/owid_charts.json` and run `scripts/prepare_owid.py`.
+`data/owid_review.csv`; why a new one is not in the app is noted there by hand, in the last column.
+To add one, give it a line in `data/owid_charts.json` and run `scripts/prepare_owid.py`. The same line
+says which values are errors of the source (`limits`, `leave_out`) and which notes to show (`notes`,
+from `about` in `data/notes.json`); the comment above `COPIED` in the script explains every field.
 
 The app shows recorded years only. For many countries the World Bank continues its population figures
 with UN projections, without marking them; `scripts/un_projections.py` finds them by comparing with the

@@ -307,7 +307,8 @@
 }
 .notes-btn[hidden] { display: none; }
 .source-line .notes-btn { position: relative; z-index: 36; } /* above the corner that resizes the window, which is large on tablets */
-button.notes-btn:hover, .notes-btn[aria-expanded="true"] { background: var(--accent); color: #fff; }
+.notes-btn.quiet { border-color: var(--muted); color: var(--muted); } /* only a definition */
+button.notes-btn:hover, .notes-btn[aria-expanded="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
 
 .menu.notes-menu {
   position: fixed;
