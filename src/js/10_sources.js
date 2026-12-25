@@ -11,7 +11,7 @@ const BUILT_IN_SOURCES = {
   medage: { name: `UN, ${VIA_OWID}`, url: `${OWID_PAGE}median-age` }
 };
 
-// { name: short credit, detail: full citation, url: the publisher's own page, also: a second publisher }
+// { name: short credit, detail: full citation, url: the publisher's own page }
 function sourceOf(m) {
   let detail = m.sourceText || BUNDLE.meta.sources[m.dataKey] || "";
   if (m.source) return { ...m.source, detail };
@@ -28,19 +28,39 @@ function sourceOf(m) {
   return { name: "World Bank", detail, url: `https://data.worldbank.org/indicator/${m.wbCode}` };
 }
 
-// The World Bank has no figures for these two: the built-in ones are the UN's
-const UN_PLACES = new Set(["TWN", "VAT"]);
-const FILLED_BY_UN = new Set(["population", "fertility", "lifeexp"]);
-const UN_SOURCE = { name: `UN, ${VIA_OWID}`, detail: `UN, World Population Prospects, ${VIA_OWID}`, url: `${OWID_PAGE}population` };
+// ---- Places and years that the main source lacks come from another one ----
+// Map(place -> { by: "imf" or "un", years: [[first, last], ...] }), from data/imf.json and data/un.json
+const OTHER_SOURCES = {
+  imf: { name: "IMF", detail: BUNDLE.meta.others.imf, url: "https://data.imf.org/en/datasets/IMF.RES:WEO" },
+  un: { name: "UN", detail: BUNDLE.meta.others.un, url: "https://population.un.org/wpp/" }
+};
+const builtInFills = new Map();
+Object.entries(BUNDLE.filled).forEach(([by, indicators]) => Object.entries(indicators).forEach(([dataKey, places]) => {
+  builtInFills.set(dataKey, new Map(Object.entries(places).map(([id, years]) => [id, { by, years }])));
+}));
+const NO_FILLS = new Map();
+const fillsOf = m => m.fills || builtInFills.get(m.dataKey) || NO_FILLS;
+const isFilled = (fill, year) => fill.years.some(([first, last]) => year >= first && year <= last);
+
+// Does the main source have nothing at all for this place?
+function isAllFilled(m, id) {
+  const [fill, entry] = [fillsOf(m).get(id), store.get(m.dataKey).get(id)];
+  return !!fill && !!entry && entry.points.every(p => isFilled(fill, p.year));
+}
+
+// The publishers behind the figures of these places; without places, behind the whole map
 function sourcesFor(m, places) {
-  if (!FILLED_BY_UN.has(m.key) || !places.some(id => UN_PLACES.has(id))) return [sourceOf(m)];
-  return places.every(id => UN_PLACES.has(id)) ? [UN_SOURCE] : [sourceOf(m), UN_SOURCE];
+  const fills = fillsOf(m);
+  const isCalculated = id => GROUPS.has(id) && !!(groupOrigin(m, id) || {}).rule;
+  const ids = places.length ? places.flatMap(id => (isCalculated(id) ? GROUPS.get(id).members : [id])) : Array.from(fills.keys());
+  const others = Array.from(new Set(ids.filter(id => fills.has(id)).map(id => fills.get(id).by)), by => OTHER_SOURCES[by]);
+  return places.length && ids.every(id => isAllFilled(m, id)) ? others : [sourceOf(m), ...others];
 }
 
 // "Source: World Bank", each name linked to its page; the full citation shows on hover,
 // or in place of the name when there is room for it
 function showSources(element, metrics, inFull = false, places = []) {
-  const byName = new Map(metrics.flatMap(m => sourcesFor(m, places)).flatMap(s => (s.also && !inFull ? [s, s.also] : [s])).map(s => [s.name, s]));
+  const byName = new Map(metrics.flatMap(m => sourcesFor(m, places)).map(s => [s.name, s]));
   element.textContent = byName.size > 1 ? "Sources: " : "Source: ";
   const groups = groupCredits(metrics, places);
   element.title = Array.from(new Set([...metrics.flatMap(m => sourcesFor(m, places)).map(s => s.detail), ...groups.map(g => g.full)])).join("\n");

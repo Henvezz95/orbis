@@ -74,6 +74,8 @@ def build_bundle() -> dict:
         "events": load_json("events.json"),
         "owid": load_json("owid_catalogue.json"),
         "imf": imf_coverage(),
+        "unGaps": list(load_json("un.json")["gaps"]),
+        "replaced": load_json("imf.json")["replaced"],
         "regionLists": region_lists(),
         "groups": load_json("group_values.json")["groups"],
         "smallPlaces": load_json("small_places.json"),
@@ -129,9 +131,14 @@ def write_regions() -> None:
             write_json(DIST / "world-regions" / f"{key}.json", {"source": sources[key], "series": metrics[key]})
 
 
-def write_imf() -> None:
+def write_imf_and_un() -> None:
     """One small file per indicator; the IMF's own service cannot be used from a web page."""
-    imf = load_json("imf.json")
+    imf, un = load_json("imf.json"), load_json("un.json")
+    for folder, source, data in (("imf", imf["meta"]["gaps"], imf), ("un", un["meta"]["source"], un)):
+        for key, series in data["gaps"].items():
+            write_json(DIST / folder / f"{key}.json", {
+                "source": source, "built": data["meta"]["built"], "series": {**series, **data.get("groups", {}).get(key, {})},
+            })
     for key, series in imf["metrics"].items():
         write_json(DIST / "imf" / f"{key}.json", {
             "source": imf["meta"]["sources"][key], "built": imf["meta"]["built"], "series": {**series, **imf["groups"].get(key, {})},
@@ -149,7 +156,7 @@ def build() -> Path:
     DIST.mkdir(exist_ok=True)
     out = DIST / "index.html"
     write_regions()
-    write_imf()
+    write_imf_and_un()
     write_groups()
     out.write_text(render_page(), encoding="utf-8")
     shutil.copytree(SITE, DIST, dirs_exist_ok=True)

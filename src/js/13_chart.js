@@ -143,7 +143,7 @@ function renderChart(state, animate) {
   const bandX = (start, end) => [xScale(Math.max(start - 0.5, xMin)), xScale(Math.min(end + 0.5, xMax))];
   if (eventsLocal && !multi) {
     const iso3 = state.countries[0];
-    (localEventsByCountry.get(iso3) || []).forEach(ev => {
+    (localEventsByCountry.get(iso3) || []).filter(ev => concerns(ev, m.key)).forEach(ev => {
       if (ev.endYear < xMin || ev.start > xMax) return;
       const [x0, x1] = bandX(ev.start, ev.endYear);
       bandsG.append("rect")

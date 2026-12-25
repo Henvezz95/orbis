@@ -39,6 +39,13 @@ async function syncMetricLive(m) {
     }
 
     const map = store.get(dk);
+    // The years that another source fills in (10_sources.js)
+    fillsOf(m).forEach((fill, iso3) => {
+      const [live, known] = [grouped.get(iso3), map.get(iso3)];
+      if (!live || !known || isAllFilled(m, iso3)) return;
+      const years = new Set(live.map(p => p.year));
+      live.push(...known.points.filter(p => isFilled(fill, p.year) && !years.has(p.year)));
+    });
     let updated = 0;
     grouped.forEach((pts, iso3) => {
       if (pts.length < 5) return;

@@ -100,7 +100,7 @@ const IMF_INDICATORS = [
     about: "What the government pays in interest on its debt in a year." }
 ];
 const IMF_PAGES = {
-  weo: { name: "IMF", url: "https://data.imf.org/en/datasets/IMF.RES:WEO" },
+  weo: OTHER_SOURCES.imf,
   history: { name: "IMF", url: "https://www.imf.org/external/datamapper/datasets/FPP" }
 };
 
@@ -111,8 +111,12 @@ const REPLACED_BY_IMF = new Set(["GC.DOD.TOTL.GD.ZS", "GC.NLD.TOTL.GD.ZS", "GC.X
 const REPLACED_KEYS = { "AG.LND.PRCP.MM": "owid:average-precipitation-per-year" };
 const currentKey = key => REPLACED_KEYS[key] || key;
 
-// World Bank indicators whose missing countries and years come from the IMF: code -> file
-const FILLED_BY_IMF = { "FP.CPI.TOTL.ZG": "inflation" };
+// World Bank indicators whose missing countries and years come from the IMF: code -> file in imf/.
+// The UN has files in un/ for the indicators in BUNDLE.unGaps, mostly for Taiwan alone
+const FILLED_BY_IMF = {
+  "FP.CPI.TOTL.ZG": "inflation", "NY.GDP.MKTP.KD.ZG": "growth", "NY.GDP.PCAP.KD.ZG": "growth_per_person",
+  "SL.UEM.TOTL.ZS": "unemployment", "BN.CAB.XOKA.GD.ZS": "current_account"
+};
 
 // Red above zero and blue below, up to this value on both sides (chosen by hand: extreme
 // values, such as hyperinflation, would leave the other countries almost white)
@@ -181,12 +185,12 @@ async function loadWorldBank(entry) {
     if (typeof row.value === "number" && !isProjection(entry.code, place, +row.date)) addPoint(points, place, +row.date, row.value);
   });
   const { label, unit } = splitWorldBankName(entry.code, meta.name || entry.fullName);
-  const gaps = FILLED_BY_IMF[entry.code];
   const limit = BUNDLE.lastRecorded[entry.code];
   const org = (meta.sourceOrganization || "")
     .replace(/\s*,?\s*uri:\s*\S+/gi, "").replace(/\s+/g, " ").replace(/[,;\s]+$/, "").trim();
-  const result = {
+  return {
     points,
+    fills: await fillGaps(points, entry.code),
     label,
     unit,
     format: /%/.test(unit) ? "percent" : /US\$/.test(unit) ? "dollar" : "number",
@@ -195,25 +199,22 @@ async function loadWorldBank(entry) {
     aboutSource: ["World Bank", `https://data.worldbank.org/indicator/${entry.code}`],
     source: { name: "World Bank", url: `https://data.worldbank.org/indicator/${entry.code}` }
   };
-  return gaps ? fillGaps(result, gaps) : result;
 }
 
-// Adds the countries and years that the World Bank does not have; without the file, its own values stay
-async function fillGaps(result, fileName) {
-  let file;
-  try {
-    file = await fetchBesidePage(`imf/${fileName}.json`);
-  } catch (_) {
-    return result;
-  }
-  const { points, credit, source } = result;
+// Adds the countries and years that the World Bank does not have, and returns which (see fillsOf);
+// without the file, the World Bank's own values stay
+async function fillGaps(points, code) {
+  const fills = new Map();
+  const by = code in FILLED_BY_IMF ? "imf" : BUNDLE.unGaps.includes(code) ? "un" : null;
+  if (!by) return fills;
+  const file = await fetchBesidePage(`${by}/${by === "imf" ? FILLED_BY_IMF[code] : code}.json`).catch(() => ({ series: {} }));
   Object.entries(file.series).forEach(([iso3, [first, ...values]]) => {
     const known = new Set((points.get(iso3) || []).map(p => p.year));
-    values.forEach((value, i) => {
-      if (value !== null && !known.has(first + i)) addPoint(points, iso3, first + i, value);
-    });
+    const added = d3.range(first, first + values.length).filter(year => values[year - first] !== null && !known.has(year));
+    added.forEach(year => addPoint(points, iso3, year, values[year - first]));
+    if (added.length) fills.set(iso3, { by, years: rangesOf(added) });
   });
-  return { ...result, credit: `${credit}; missing countries and years: ${file.source}`, source: { ...source, also: IMF_PAGES.weo } };
+  return fills;
 }
 
 async function loadImf(entry) {
@@ -255,16 +256,20 @@ function parseOwidCsv(text, column) {
   return points;
 }
 
-// [2012, 2013, 2014, 2016] -> "2012–2014 and 2016"
-function yearRanges(years) {
+// [2012, 2013, 2014, 2016] -> [[2012, 2014], [2016, 2016]]
+function rangesOf(years) {
   const ranges = [];
   years.slice().sort((a, b) => a - b).forEach(year => {
     const last = ranges[ranges.length - 1];
     if (last && year === last[1] + 1) last[1] = year;
     else ranges.push([year, year]);
   });
-  return ranges.map(([a, b]) => (a === b ? a : `${a}–${b}`)).join(", ").replace(/, ([^,]*)$/, " and $1");
+  return ranges;
 }
+
+// [[2012, 2014], [2016, 2016]] -> "2012–2014 and 2016"
+const rangesText = ranges => ranges.map(([a, b]) => (a === b ? a : `${a}–${b}`)).join(", ").replace(/, ([^,]*)$/, " and $1");
+const yearRanges = years => rangesText(rangesOf(years));
 
 // Takes out errors of the source, as data/owid_charts.json says; scripts/prepare_owid.py does the
 // same. Returns what is missing now: Map(place -> why)

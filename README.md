@@ -51,7 +51,7 @@ one for each further indicator (`world-regions/`, `imf/`). It loads d3, earcut a
 | `data/group_values.json`, `data/group_rules.json`, `data/group_ages.json` | Figures of the groups, and how to combine their members (generated) |
 | `data/notes.json` | Notes behind the "i" under a chart: contested, joined or calculated figures (edit by hand, always with a source) |
 | `data/world_bank_notes.json` | The World Bank's remarks on single countries, for the same notes (generated) |
-| `data/imf.json` | Public finances, and inflation where the World Bank has none (generated) |
+| `data/imf.json`, `data/un.json` | Public finances, and what the World Bank does not have, such as the figures for Taiwan (generated) |
 | `data/indicators.json`, `data/owid_catalogue.json` | Data snapshot and chart details (generated) |
 | `scripts/` | Build, download and data preparation |
 
@@ -134,9 +134,14 @@ Disputed territories stay as each source counts them; `data/notes.json` says wha
 `scripts/prepare_notes.py` collects the World Bank's own remarks (exchange rates, PPP estimates, joined
 populations); run it by hand with a new edition of its data.
 
+Where the World Bank has no figures, those of the IMF (GDP, inflation, growth...) and of the UN
+(population, health) are used, if the two agree in the nearest years. `data/indicators.json` lists these
+places and years under `filled`; the credits and the notes in the app follow from it.
+`scripts/prepare_un.py` is only needed for a new edition of the UN's figures.
+
 The IMF's figures are not part of the monthly refresh: its World Economic Outlook appears in April and
 October, and the IMF asks for permission before regular automatic downloads. After a new edition, run
-`python scripts/prepare_imf.py`. It drops every year after the last one the IMF marks as recorded.
+`python scripts/prepare_imf.py`, then `prepare_data.py` and `prepare_groups.py`. It drops every year after the last one the IMF marks as recorded.
 
 `scripts/prepare_region_map.py` is only needed when Eurostat publishes a new NUTS version
 (region boundaries change about every three years), and `scripts/prepare_world_region_map.py` when the

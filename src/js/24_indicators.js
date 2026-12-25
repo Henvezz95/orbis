@@ -77,7 +77,7 @@ function inferDisplay(format, values, { warmLimit, isWhole }) {
 async function downloadIndicator(entry) {
   const provider = PROVIDERS[entry.provider];
   if (provider.open) return provider.open(entry);
-  const { points, label, short, unit, format, credit, source, built, about, aboutSource, notes, removed } = await provider.load(entry);
+  const { points, label, short, unit, format, credit, source, built, about, aboutSource, notes, removed, fills } = await provider.load(entry);
 
   const dataKey = `catalogue:${entry.key}`;
   const map = new SeriesMap(dataKey);
@@ -121,6 +121,7 @@ async function downloadIndicator(entry) {
     aboutSource,
     notes,
     removed,
+    fills,
     built,
     liveLabel: `Live ${provider.name}`
   };

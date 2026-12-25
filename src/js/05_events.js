@@ -36,6 +36,9 @@ function localEventsAt(iso3, year, slack = 0) {
   return (localEventsByCountry.get(iso3) || []).filter(ev => year >= ev.start && year <= ev.endYear + slack);
 }
 
+// A year with fewer births, for example, says nothing about GDP
+const concerns = (ev, metricKey) => ev.type !== "demographic" || /^(fertility|population|medage|SP\.)/.test(metricKey);
+
 function globalEventsAt(year, slack = 0, metricKey = null) {
   return GLOBAL_EVENTS.filter(ev => year >= ev.start && year <= ev.end + slack &&
     (metricKey === null || ev.explains.includes(metricKey)));
@@ -129,7 +132,7 @@ function flagsFor(iso3, metricKey) {
   const countryAnoms = anomalies.get(iso3) || [];
 
   // Listed local events: mark the years where the data reacts, else the start year
-  (localEventsByCountry.get(iso3) || []).forEach(ev => {
+  (localEventsByCountry.get(iso3) || []).filter(ev => concerns(ev, metricKey)).forEach(ev => {
     const hits = [...new Set(countryAnoms
       .filter(a => a.year >= ev.start && a.year <= ev.endYear + 1)
       .map(a => a.year))];
@@ -154,7 +157,7 @@ function flagsFor(iso3, metricKey) {
 function eventLinesAt(iso3, metricKey, year) {
   const lines = [];
   if (!eventsLocal) return lines;
-  localEventsAt(iso3, year).forEach(ev => lines.push(eventLabel(ev)));
+  localEventsAt(iso3, year).filter(ev => concerns(ev, metricKey)).forEach(ev => lines.push(eventLabel(ev)));
   const flag = flagsFor(iso3, metricKey).find(f => f.year === year);
   if (flag) flag.lines.forEach(l => { if (!lines.includes(l)) lines.push(l); });
   return lines;

@@ -8,9 +8,10 @@ import json
 
 from common import DATA, RAW
 from groups import WORLD, load_groups
-from prepare_data import STORE, encode, load_owid_entities, load_wb, read_wb
+from prepare_data import STORE, decode, encode, load_owid_entities, load_wb, read_wb
 from un_projections import recorded_only
 
+UNITS = {"population": 1e3, "gdp": 1e6, "gdp_real": 1e6, "gdp_ppp": 1e6}  # of the values in indicators.json
 CARRY_YEARS = 3  # a weight can be this old, as for the values shown in the app
 MAX_PROJECTED = 0.01  # share of a group's people; also in src/js/04_data_store.js
 
@@ -86,8 +87,9 @@ def main() -> None:
     for key, (code, chart, how) in SOURCES.items():
         published = load_wb(code, ids) if code else {}
         entities = load_owid_entities(*chart) if chart else {}
-        by_country = world_bank(code) if code else {iso3: {s[0] + i: v for i, v in enumerate(s[1:]) if v is not None}
-                                                    for iso3, s in bundle["metrics"][key].items()}
+        in_app = {iso3: {y: v * UNITS.get(key, 1) for y, v in decode(s).items()} for iso3, s in bundle["metrics"][key].items()}
+        filled = set().union(*(places.get(key, {}) for places in bundle["filled"].values()))  # from the IMF or the UN
+        by_country = {**world_bank(code), **{iso3: in_app[iso3] for iso3 in filled}} if code else in_app
         metrics[key], origin[key] = {}, {}
         for group in groups:
             gid, members = group["id"], group["members"].split()

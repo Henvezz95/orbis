@@ -14,7 +14,8 @@ from check_refresh import find_problems  # noqa: E402
 from prepare_group_rules import natural_rule  # noqa: E402
 from prepare_groups import combine, projection_limit  # noqa: E402
 from prepare_regions import prepare, read_table  # noqa: E402
-from prepare_imf import join, last_recorded_year, missing_years, read_coverage, read_weo  # noqa: E402
+from prepare_data import decode, fill_gaps  # noqa: E402
+from prepare_imf import join, last_recorded_year, missing_levels, missing_years, read_coverage, read_weo  # noqa: E402
 from prepare_owid import Unusable, read_columns, without_errors  # noqa: E402
 from prepare_world_regions import conversion_factors  # noqa: E402
 from un_projections import COMPARED_YEARS, LAST_ESTIMATE, EditionChanged, find_limits, recorded_only  # noqa: E402
@@ -245,15 +246,41 @@ def test_un_projections_are_found_by_comparing():
 def test_imf_series_are_well_formed():
     data, names = load("imf.json"), load("indicators.json")["names"]
     built = date.fromisoformat(data["meta"]["built"])
-    for key, series in data["metrics"].items():
+    assert len(data["gaps"]["inflation"]) > 60 and all("TWN" in series for series in data["gaps"].values())
+    for key, series in {**data["metrics"], **data["gaps"]}.items():
         assert data["meta"]["sources"][key].startswith("International Monetary Fund, "), key
-        assert len(series) > (60 if key == "inflation" else 150), key
+        assert len(series) > 150 or key in data["gaps"], key
         assert set(series) <= set(names) - {"WLD"}, key
         for iso3, (first, *values) in series.items():
             assert 1960 <= first and first + len(values) - 1 < built.year, (key, iso3)
             assert values[0] is not None and values[-1] is not None, (key, iso3)
     for key in ("debt", "balance", "spending", "revenue"):
         assert set(data["groups"][key]) == {"EMU", "EUU"}, key
+
+
+def test_gaps_are_filled_where_the_sources_agree():
+    own = {2000: 100, 2001: 110, 2002: 120}
+    assert missing_levels(own, {1999: 92, 2000: 101, 2001: 110, 2003: 130}, same_unit=True) == {1999: 92, 2003: 130}
+    assert missing_levels(own, {1999: 180, 2000: 200, 2001: 220}, same_unit=True) == {}  # twice as high
+    assert missing_levels(own, {1999: 180, 2000: 200, 2001: 220}, same_unit=False) == {1999: 90}  # another unit, same growth
+    assert missing_levels(own, {1999: 180, 2000: 200, 2001: 300}, same_unit=False) == {}
+    metrics = {"gdp": {"AAA": [2000, 1, 2], "BBB": [2000, 1, 2]}}
+    source = {"replaced": ["BBB"], "built_in": {"gdp": {"AAA": [1999, 9, 9], "BBB": [2001, 5, 6], "CCC": [2005, 7]}}}
+    assert fill_gaps(metrics, source) == {"gdp": {"AAA": [[1999, 1999]], "BBB": [[2001, 2002]], "CCC": [[2005, 2005]]}}
+    assert metrics == {"gdp": {"AAA": [1999, 9, 1, 2], "BBB": [2001, 5, 6], "CCC": [2005, 7]}}
+
+
+def test_taiwan_has_the_main_indicators():
+    """The World Bank leaves it out, so these come from the IMF and the UN."""
+    bundle = load("indicators.json")
+    for key, countries in bundle["metrics"].items():
+        assert "TWN" in countries or key == "hdi", key
+    assert 30000 < bundle["metrics"]["gdppc_nom"]["TWN"][-1] < 60000
+    for by, indicators in bundle["filled"].items():
+        for key, places in indicators.items():
+            for place, years in places.items():
+                values = decode(bundle["metrics"][key][place])
+                assert all(set(range(a, b + 1)) <= set(values) for a, b in years), (by, key, place)
 
 
 def test_imf_estimates_are_left_out():
@@ -270,6 +297,14 @@ def test_imf_estimates_are_left_out():
     xml = xml.replace('Series COUNTRY="VEN"', 'Series COUNTRY="G119"').replace('INDICATOR="X"', 'INDICATOR="PCPIPCH"')
     series, _, _ = read_weo(xml.encode(), {"G7"}, {"G7": ["ITA", "XKX"]})
     assert series == {"PCPIPCH": {"G7": {2019: 19.0}}}
+
+
+def test_un_gaps_are_well_formed():
+    data = load("un.json")
+    codes = {code for code, *_ in load("indicators.json")["wdi"]["list"]}
+    assert set(data["gaps"]) <= codes and all("TWN" in places for places in data["gaps"].values())
+    for places in data["gaps"].values():
+        assert all(first == 1960 and first + len(values) - 1 == LAST_ESTIMATE for first, *values in places.values())
 
 
 def test_imf_datasets_join_where_they_agree():
@@ -358,7 +393,7 @@ def test_published_totals_may_include_a_few_projections():
 
 def test_notes_are_about_existing_places_and_indicators():
     notes, remarks, bundle = load("notes.json"), load("world_bank_notes.json"), load("indicators.json")
-    codes = [code for code, *_ in bundle["wdi"]["list"]] + ["medage", "imf:debt"]
+    codes = [code for code, *_ in bundle["wdi"]["list"]] + ["medage", "hdi", "imf:debt"]
     for topic, pattern in notes["topics"].items():
         assert any(re.match(pattern, code) for code in codes), topic
     for note in notes["notes"]:

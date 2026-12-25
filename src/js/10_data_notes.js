@@ -43,6 +43,23 @@ function worldBankRemarks(code, id) {
   return remarks;
 }
 
+// The app calculates these from what the IMF publishes
+const CALCULATED_FILLS = {
+  gdp_real: " Calculated from the IMF’s growth rates.",
+  gdppc: " Calculated from the IMF’s growth rates.",
+  gdp_ppp: " Calculated from the IMF’s GDP per person at PPP and its number of people."
+};
+function fillNotesFor(m, id) {
+  const fill = fillsOf(m).get(id);
+  if (!fill) return [];
+  const { name, url } = OTHER_SOURCES[fill.by];
+  const main = m.key === "u5mr" ? "UN IGME" : "the World Bank";
+  const text = isAllFilled(m, id)
+    ? `Figures of the ${name}, because ${main} does not have ${BUNDLE.replaced.includes(id) ? "all the years" : "any"}.`
+    : `${rangesText(fill.years)}: from the ${name}, because ${main} has no figures.`;
+  return [{ place: id, text: text + ((fill.by === "imf" && CALCULATED_FILLS[m.dataKey]) || ""), sources: [[name, url]] }];
+}
+
 // How the figures of a group were made: published elsewhere, calculated, or with a few projections
 function groupRemarks(m, id) {
   const origin = groupOrigin(m, id);
@@ -65,7 +82,8 @@ function dataNotes(m, ids) {
   const code = codeOf(m);
   const aboutPlaces = ids.flatMap(id => (GROUPS.has(id)
     ? groupRemarks(m, id).map(text => ({ place: id, text, sources: [] }))
-    : [...DATA_NOTES.filter(note => note.place === id && note.matches.test(code)),
+    : [...fillNotesFor(m, id),
+      ...DATA_NOTES.filter(note => note.place === id && note.matches.test(code)),
       ...(m.removed && m.removed.has(id) ? [{ place: id, text: m.removed.get(id), sources: [] }] : []),
       ...worldBankRemarks(code, id).map(text => ({ place: id, text, sources: WORLD_BANK_SOURCE }))]));
   return [...aboutPlaces, ...DATA_NOTES.filter(note => !note.place && note.matches.test(code)), ...(m.notes || [])];

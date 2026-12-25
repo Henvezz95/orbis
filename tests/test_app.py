@@ -6,6 +6,7 @@ import json
 import os
 import sys
 import threading
+from datetime import date
 from pathlib import Path
 
 import pytest
@@ -773,8 +774,34 @@ def test_inflation_gaps_come_from_the_imf(open_app):
     page = open_app("#m=FP.CPI.TOTL.ZG&w=ITA;TWN", before=lambda p: p.route("**/api.worldbank.org/**FP.CPI**", answer))
     page.wait_for_selector("#btn-indicator:has-text('Inflation')")
     page.wait_for_selector(f"{WINDOWS}:has-text('Taiwan') .series-line")
-    assert page.locator(".source-names").first.inner_text() == "Sources: World Bank, IMF"
+    italy, taiwan = (page.locator(WINDOWS, has_text=name).first for name in ("Italy", "Taiwan"))
+    assert italy.locator(".source-names").inner_text() == "Source: World Bank"
+    assert taiwan.locator(".source-names").inner_text() == "Source: IMF"
     assert "5.00%" in page.locator(WINDOWS, has_text="Italy").first.inner_text()
+
+
+def test_gdp_gaps_come_from_the_imf(open_app):
+    """Taiwan has no World Bank figures at all, Poland none before 1990: a live update must keep the IMF's."""
+    rows = [{"countryiso3code": code, "date": str(year), "value": 5e11, "countryname": ""} for year in range(1990, date.today().year)
+            for code in [code for code in BUNDLED["metrics"]["gdp"] if code not in ("TWN", "WLD", "SSD")]]
+    rows += [{"countryiso3code": "SSD", "date": str(year), "value": 9e9, "countryname": ""} for year in range(2008, 2016)]
+    answer = lambda route: route.fulfill(json=[{}, rows], headers={"Access-Control-Allow-Origin": "*"})
+    page = open_app("#m=gdp&w=TWN;POL;SSD", before=lambda p: p.route("**/api.worldbank.org/**NY.GDP.MKTP.CD**", answer))
+    page.wait_for_selector("#status-led.live")
+    taiwan, poland, sudan = (page.locator(WINDOWS, has_text=name).first for name in ("Taiwan", "Poland", "South Sudan"))
+    assert [w.locator(".source-names").inner_text() for w in (taiwan, poland, sudan)] == ["Source: IMF", "Sources: World Bank, IMF", "Source: IMF"]
+    assert "$500B" in poland.inner_text() and "1980:" in poland.inner_text()
+    assert "$9.00B" not in sudan.inner_text() and "2011:" in sudan.inner_text()
+    poland.locator(".notes-btn").click()
+    assert "1980–1989: from the IMF, because the World Bank has no figures." in page.locator(".notes-menu").inner_text()
+
+
+def test_birth_events_are_not_on_gdp_charts(open_app):
+    page = open_app("#m=fertility&w=TWN")
+    assert page.locator(f"{WINDOWS} .series-flag").count() == 1  # Year of the Tiger, 2010
+    page = open_app("#m=gdppc&w=TWN")
+    page.wait_for_selector(f"{WINDOWS} .series-line")
+    assert page.locator(f"{WINDOWS} .series-flag").count() == 0
 
 
 def world_bank_answer(values, codes, first=2015):
@@ -903,7 +930,7 @@ def test_notes_explain_contested_and_calculated_figures(open_app):
     windows = page.locator(".popup-win")
     assert "quiet" in windows.nth(1).locator(".notes-btn").get_attribute("class")  # only a definition for Italy
     assert "quiet" not in windows.nth(0).locator(".notes-btn").get_attribute("class")
-    assert windows.nth(2).locator(".source-line").inner_text().endswith("Source: UN, via Our World in Data")
+    assert windows.nth(2).locator(".source-line").inner_text().endswith("Source: UN")
 
     windows.nth(2).locator(".popup-close").click()  # it lies over the first one
     windows.nth(0).locator(".notes-btn").click()

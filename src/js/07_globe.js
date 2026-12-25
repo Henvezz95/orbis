@@ -263,7 +263,7 @@ function fillTooltip(shape, area) {
     if (m.note) lines.push(m.note(pt.value));
     if (rank) lines.push(`#${rank} of ${rankInfo.total} (highest first)`);
     if (eventsLocal && viewYear !== null) {
-      localEventsAt(iso3, viewYear).forEach(ev => lines.push(`<span style="color:var(--accent)">&#9873; ${eventLabel(ev)}</span>`));
+      localEventsAt(iso3, viewYear).filter(ev => concerns(ev, activeMetric.key)).forEach(ev => lines.push(`<span style="color:var(--accent)">&#9873; ${eventLabel(ev)}</span>`));
     }
     if (area) lines.push(`${capitalized(NOT_AGREED)}: ${area.claim}`);
     lines.push("Click: chart · Shift+click: compare");
