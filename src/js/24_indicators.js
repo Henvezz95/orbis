@@ -118,20 +118,12 @@ const downloads = new Map(); // key -> promise, so that nothing is downloaded tw
 function loadIndicator(key) {
   if (METRIC_BY_KEY.has(key)) return Promise.resolve(METRIC_BY_KEY.get(key));
   if (!downloads.has(key)) {
-    downloads.set(key, downloadIndicator(INDICATOR_BY_KEY.get(key)).finally(() => downloads.delete(key)));
+    downloads.set(key, downloadIndicator(INDICATOR_BY_KEY.get(key)).finally(() => {
+      downloads.delete(key);
+      arrived.delete(key);
+    }));
   }
   return downloads.get(key);
-}
-
-// A message over the globe while something downloads
-async function withBanner(text, work) {
-  initBanner.textContent = text;
-  initBanner.style.display = "block";
-  try {
-    return await work;
-  } finally {
-    if (initBanner.textContent === text) initBanner.style.display = "none";
-  }
 }
 
 // Loads an indicator if needed; tells the user and returns null when that fails
@@ -140,7 +132,7 @@ async function loadWithNotice(key) {
   const entry = INDICATOR_BY_KEY.get(key);
   const from = entry.provider === "regionFile" ? "" : ` from ${PROVIDERS[entry.provider].name}`;
   try {
-    return await withBanner(`Loading “${entry.name}”${from}…`, loadIndicator(key));
+    return await withBanner(key, `Loading “${entry.name}”${from}…`, () => loadIndicator(key));
   } catch (err) {
     showToast(`Couldn’t load “${shorten(entry.name, 40)}”: ${err.message}`);
     return null;

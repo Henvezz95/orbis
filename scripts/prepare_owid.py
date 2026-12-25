@@ -52,12 +52,12 @@ def read_columns(text: str, names: set) -> dict:
 def check_chart(chart: dict, names: set) -> dict:
     slug = chart["slug"]
     try:
-        text = fetch(f"{OWID}/{slug}.csv{OWID_QUERY}").decode("utf-8")
+        body = fetch(f"{OWID}/{slug}.csv{OWID_QUERY}")
         meta = json.loads(fetch(f"{OWID}/{slug}.metadata.json{OWID_QUERY}"))
     except DownloadError as err:
         raise Unusable(str(err))
 
-    columns = read_columns(text, names)
+    columns = read_columns(body.decode("utf-8"), names)
     if len(columns) != 1:
         raise Unusable(f"expected one numeric column, found {sorted(columns)}")
     (column, values), = columns.items()
@@ -85,6 +85,7 @@ def check_chart(chart: dict, names: set) -> dict:
         **({"popular": True} if chart.get("popular") else {}),
         "years": [min(years), max(years)],
         "countries": len(countries),
+        "size": len(body),  # for the progress bar
         "source": clean_citation(info["citationShort"]),
         # For groups without a figure in the chart: as in data/group_rules.json, or not at all
         **({"combine": chart["combine"]} if "combine" in chart else {}),

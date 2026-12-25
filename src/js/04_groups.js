@@ -40,6 +40,7 @@ function loadGroupData() {
 
 // ---- The values of a group: an entry like a country's, or undefined ----
 const groupReasons = new Map(); // "dataKey|group" -> why there is none
+const LOADING_MEMBERS = "loading the data of its members";
 const groupsWanted = new Set();
 function groupEntry(series, id) {
   const known = series.groups.get(id);
@@ -47,7 +48,7 @@ function groupEntry(series, id) {
   const job = `${series.dataKey}|${id}`;
   if (levelOfKey(series.dataKey) === "countries" && !groupsWanted.has(job)) {
     groupsWanted.add(job);
-    groupReasons.set(job, "loading the data of its members…");
+    groupReasons.set(job, LOADING_MEMBERS);
     findGroup(series, id, job);
   }
   return undefined;
@@ -180,6 +181,8 @@ const memberCount = id => countText(GROUPS.get(id).members.length, "country", "c
 
 // Why a chart has no line for a group
 const noGroupData = (m, id) => groupReasons.get(`${m.dataKey}|${id}`) || `no published figure, and not every one of its ${GROUPS.get(id).members.length} members has data`;
+
+const isLoadingMembers = (m, id) => groupReasons.get(`${m.dataKey}|${id}`) === LOADING_MEMBERS;
 
 // Where the values of a group come from, if not from the indicator's own source: a published
 // source { by, full } or a rule { rule }; null when there is nothing to add

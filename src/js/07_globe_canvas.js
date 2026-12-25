@@ -5,15 +5,14 @@
 //       places    shapes coloured by the indicator, others: shapes around them
 //       striped   areas whose status is not agreed: { id, name, claim, fill, ... }, on top of the others
 //       dots      { id, name, at, fill, outline }: places too small for a shape, such as Malta
-//       lines     borders, each drawn once: [{ versions, color, width, dash }]
-//     A shape is { id, name, versions, polygons, fill, outline }. Its versions, detailed and coarse,
-//     hold the points as unit vectors, so turning the globe takes two multiplications each.
-//     Skipped: shapes behind the globe or outside the screen. While the globe is small or
-//     moving, details too fine to be seen are left out.
+//       lines     borders, each drawn once: [{ parts, color, width, dash }]
+//     A shape is { id, name, cap, lines, polygons, fill, outline }. Its lines hold the points as
+//     unit vectors, so turning the globe takes two multiplications each. The graphics chip draws
+//     the same points: with fewer of them here, borders would jump whenever the globe stops.
+//     Skipped: shapes behind the globe or outside the screen.
 // =========================================================================
 const globeCtx = globeCanvas.getContext("2d");
-const COARSE_BELOW = 480; // px of radius; one pixel is then 0.12 degrees
-let worldMap = null;      // the countries, once loaded (29_main.js)
+let worldMap = null; // the countries, once loaded (29_main.js)
 const currentMap = () => (level.isRegions ? level.map : worldMap);
 
 // ---- Shapes and lines as unit vectors: [x, y, z, x, y, z, ...] ----
@@ -50,15 +49,15 @@ function drawable(coordinates) {
 }
 
 const polygonsOf = geometry => (geometry.type === "Polygon" ? [geometry.coordinates] : geometry.coordinates);
-// The versions of a shape and, for the graphics chip, its rings grouped by polygon
-function shapeVersions(...geometries) {
-  const versions = geometries.map(geometry => drawable(polygonsOf(geometry).flat()));
+// The lines of a shape and, for the graphics chip, its rings grouped by polygon
+function drawableShape(geometry) {
+  const shape = drawable(polygonsOf(geometry).flat());
   let used = 0;
-  const polygons = polygonsOf(geometries[0]).map(rings => {
+  const polygons = polygonsOf(geometry).map(rings => {
     used += rings.length;
-    return versions[0].lines.slice(used - rings.length, used);
+    return shape.lines.slice(used - rings.length, used);
   });
-  return { versions: [versions[0], versions[versions.length - 1]], polygons };
+  return { ...shape, polygons };
 }
 const drawableLines = mesh => mesh.coordinates.flatMap(withoutEdges).map(line => drawable([line]));
 
@@ -86,8 +85,7 @@ function currentView() {
     reach: Math.asin(Math.min(1, corner / k)), // how far from the middle the screen shows
     right: [-sinLon, cosLon, 0],
     up: [-sinLat * cosLon, -sinLat * sinLon, cosLat],
-    toward: [cosLat * cosLon, cosLat * sinLon, sinLat], // from the centre of the globe to the viewer
-    version: k < COARSE_BELOW ? 1 : 0
+    toward: [cosLat * cosLon, cosLat * sinLon, sinLat] // from the centre of the globe to the viewer
   };
 }
 
@@ -146,16 +144,15 @@ const GRATICULE = drawableLines(d3.geoGraticule10());
 const FAINT_GRATICULE = "rgba(183, 202, 214, 0.5)";
 
 function fillShape(shape, view) {
-  const { cap, lines } = shape.versions[view.version];
-  const seen = visibility(cap, view);
+  const seen = visibility(shape.cap, view);
   if (seen === OUT_OF_VIEW) return;
   globeCtx.beginPath();
-  lines.forEach(line => traceLine(line, view, seen === ACROSS_EDGE, true));
+  shape.lines.forEach(line => traceLine(line, view, seen === ACROSS_EDGE, true));
   if (shape.fill) {
     globeCtx.fillStyle = shape.fill;
     globeCtx.fill();
   }
-  if (shape.claim) drawStripes(shape, lines, view, seen === ACROSS_EDGE);
+  if (shape.claim) drawStripes(shape, view, seen === ACROSS_EDGE);
 }
 
 // Diagonal stripes: always equally wide on screen, but they move along with the area. Drawn as
@@ -206,7 +203,7 @@ class StripePen {
   }
 }
 
-function drawStripes({ versions: [{ cap }] }, lines, view, isAcross) {
+function drawStripes({ cap, lines }, view, isAcross) {
   const { cx, cy, k, right, up } = view;
   const pen = new StripePen(cx + k * (cap.x * right[0] + cap.y * right[1]), cy - k * (cap.x * up[0] + cap.y * up[1] + cap.z * up[2]), view);
   lines.forEach(line => traceLine(line, view, isAcross, true, pen));
@@ -285,15 +282,15 @@ function paintGlobe(isMoving) {
     const hoveredShape = hovered && hovered.isPlace && !hovered.at ? hovered : null;
     if (hoveredShape) fillShape({ ...hovered, fill: d3.color(hovered.fill).darker(0.234) }, view);
     map.striped.forEach(shape => fillShape(shape, view));
-    map.lines.forEach(({ versions, color, width: lineWidth, dash }) => {
+    map.lines.forEach(({ parts, color, width: lineWidth, dash }) => {
       globeCtx.setLineDash(dash && !isMoving ? dash : []);
-      strokeLines(versions[view.version], view, color, lineWidth);
+      strokeLines(parts, view, color, lineWidth);
     });
     globeCtx.setLineDash([]);
     map.places.forEach(shape => {
-      if (shape.outline) strokeLines([shape.versions[view.version]], view, shape.outline, 1.6);
+      if (shape.outline) strokeLines([shape], view, shape.outline, 1.6);
     });
-    if (hoveredShape && !hovered.outline) strokeLines([hovered.versions[view.version]], view, "#000", 1.35);
+    if (hoveredShape && !hovered.outline) strokeLines([hovered], view, "#000", 1.35);
     drawDots(map.dots, view);
   }
   globeCtx.beginPath();
@@ -408,7 +405,7 @@ function findAt(x, y, dotReach = 2) {
   const depth = 1 - across * across - along * along;
   if (!map || depth < 0) return { shape: null };
   const point = view.right.map((v, i) => v * across + view.up[i] * along + view.toward[i] * Math.sqrt(depth));
-  const find = shapes => shapes.find(shape => containsPoint(shape.versions[view.version], point));
+  const find = shapes => shapes.find(shape => containsPoint(shape, point));
   const place = find(map.places);
   const area = find(map.striped);
   // A region with figures of its own can lie in a disputed area, or partly
@@ -441,7 +438,7 @@ function smallPlaceNear(x, y, { size, reach }) {
   const { right: [rx, ry], up: [ux, uy, uz], cx, cy, k } = view;
   const distanceTo = (px, py, pz) => Math.hypot(cx + k * (px * rx + py * ry) - x, cy - k * (px * ux + py * uy + pz * uz) - y);
   currentMap().places.forEach(shape => {
-    const { cap, lines } = shape.versions[view.version];
+    const { cap, lines } = shape;
     const radius = Math.sin(cap.radius) * k;
     if (radius * 2 > size || visibility(cap, view) !== IN_FRONT || !hasAnyData(shape.id)) return;
     if (distanceTo(cap.x, cap.y, cap.z) > radius + reach) return;

@@ -12,7 +12,7 @@ let globeGl = null; // set by startWebGl()
 
 // ---- From shapes to triangles: x, y, z and the number of the shape for every corner ----
 function trianglesOf(shape, index, earcut, out) {
-  const { cap } = shape.versions[0];
+  const { cap } = shape;
   const [ex, ey] = normalize3([-cap.y, cap.x, 0]);
   const [nx, ny, nz] = [-cap.z * ey, cap.z * ex, cap.x * ey - cap.y * ex];
   shape.polygons.forEach(rings => {
@@ -71,15 +71,15 @@ async function prepareMesh(map, earcut) {
     await pause();
   }
   const lines = [];
-  for (const { versions, color, width, dash } of map.lines) {
+  for (const { parts, color, width, dash } of map.lines) {
     // In motion, a fainter line stands in for a dashed one
-    lines.push({ points: Float32Array.from(segmentsOf(versions[0])), color: dash ? d3.color(color).copy({ opacity: 0.55 }).toString() : color, width });
+    lines.push({ points: Float32Array.from(segmentsOf(parts)), color: dash ? d3.color(color).copy({ opacity: 0.55 }).toString() : color, width });
     await pause();
   }
   const outlines = [];
   for (const shape of map.places) {
     shape.outlineAt = outlines.length / 6;
-    segmentsOf([shape.versions[0]]).forEach(v => outlines.push(v));
+    segmentsOf([shape]).forEach(v => outlines.push(v));
     shape.outlineSize = outlines.length / 6 - shape.outlineAt;
     await pause();
   }
@@ -134,7 +134,7 @@ const GLSL = {
       if (depth < 0.0) discard;
       result = vec4(color.rgb * color.a, color.a);
       if (anchor.z < 0.5) return;
-      // The same stripes as in stripesAt() (07_globe_canvas.js)
+      // The same stripes as in drawStripes() (07_globe_canvas.js)
       vec2 px = vec2(gl_FragCoord.x / resolution, screen.y - gl_FragCoord.y / resolution) - anchor.xy;
       float along = mod(px.x + px.y, ${STRIPES.period.toFixed(1)});
       float outside = abs(along - ${(STRIPES.period / 2).toFixed(2)}) * 0.70711 - ${(STRIPES.width / 2).toFixed(2)};
@@ -287,7 +287,7 @@ function createGlobeGl(earcut) {
       return texture;
     };
     const stripes = newTexture();
-    const middles = Float32Array.from(mesh.shapes.flatMap(({ versions: [{ cap }], claim }) => [cap.x, cap.y, cap.z, claim ? 1 : 0]));
+    const middles = Float32Array.from(mesh.shapes.flatMap(({ cap, claim }) => [cap.x, cap.y, cap.z, claim ? 1 : 0]));
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, mesh.shapes.length, 1, 0, gl.RGBA, gl.FLOAT, middles);
     return {
       shapes: mesh.shapes, array, corners: mesh.triangles.length / 4, texture: newTexture(), stripes, colors: new Uint8Array(mesh.shapes.length * 4),

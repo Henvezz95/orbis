@@ -81,8 +81,14 @@ def build_bundle() -> dict:
     }
 
 
+def file_sizes() -> dict:
+    """{file beside the page: bytes}, for the progress bar while it is downloaded."""
+    return {path.relative_to(DIST).as_posix(): path.stat().st_size for path in sorted(DIST.rglob("*.json"))}
+
+
 def render_page() -> str:
-    bundle = build_bundle()
+    """After the files beside the page are written: it knows their sizes."""
+    bundle = {**build_bundle(), "fileSizes": file_sizes()}
     data = json.dumps(bundle, separators=(",", ":"), ensure_ascii=False).replace("</", "<\\/")
     built = date.fromisoformat(bundle["meta"]["built"])
     page = (SRC / "index.html").read_text(encoding="utf-8")
@@ -141,10 +147,10 @@ def write_groups() -> None:
 def build() -> Path:
     DIST.mkdir(exist_ok=True)
     out = DIST / "index.html"
-    out.write_text(render_page(), encoding="utf-8")
     write_regions()
     write_imf()
     write_groups()
+    out.write_text(render_page(), encoding="utf-8")
     shutil.copytree(SITE, DIST, dirs_exist_ok=True)
     print(f"Built {out.relative_to(ROOT)} ({out.stat().st_size / 1e6:.2f} MB)")
     return out

@@ -11,7 +11,7 @@ function updateStatus() {
   statusLed.classList.toggle("live", st === "live");
   statusLed.classList.toggle("pending", st === "pending");
   if (st === "live") statusText.textContent = m.liveLabel || "Live World Bank API";
-  else if (st === "pending") statusText.textContent = "Syncing World Bank…";
+  else if (st === "pending") statusText.textContent = `Syncing World Bank… ${percentText(m.dataKey)}`;
   else statusText.textContent = `Snapshot ${m.built || level.built || BUNDLE.meta.built}`;
   statusEl.title = `${m.label}: ${sourceOf(m).detail}` +
     (st === "live" ? "" : m.wbCode ? "\nEmbedded snapshot loads instantly; the World Bank API is queried in the background." : "\nEmbedded snapshot (no live API for this indicator).");
@@ -23,13 +23,9 @@ async function syncMetricLive(m) {
   if (!wbCode || liveState.has(dk)) return;
   liveState.set(dk, "pending");
   updateStatus();
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 12000);
   try {
     const url = `https://api.worldbank.org/v2/country/all/indicator/${wbCode}?format=json&per_page=20000&date=${FIRST_DATA_YEAR}:${LAST_DATA_YEAR}`;
-    const resp = await fetch(url, { signal: controller.signal });
-    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-    const json = await resp.json();
+    const json = JSON.parse(await download(url, "the World Bank", { key: dk, meter: worldBankMeter(), seconds: 12 }));
     if (!Array.isArray(json) || !Array.isArray(json[1])) throw new Error("Unexpected payload");
 
     const grouped = new Map();
@@ -74,7 +70,7 @@ async function syncMetricLive(m) {
     // Silently stay on the embedded snapshot
     liveState.set(dk, "failed");
   } finally {
-    clearTimeout(timeoutId);
+    arrived.delete(dk);
     updateStatus();
   }
 }

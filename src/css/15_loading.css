@@ -1,4 +1,4 @@
-/* Loading overlay (only while topology loads, <1s) */
+/* The message over the globe while something downloads */
 #init-banner {
   position: absolute;
   top: 50%;
@@ -13,6 +13,40 @@
   text-align: center;
   display: none;
 }
+
+.progress {
+  position: relative;
+  width: min(250px, 100vw - 90px);
+  height: 12px;
+  margin: 12px auto 8px;
+  border: 2px solid var(--border);
+  background: #fff;
+  overflow: hidden;
+}
+
+.progress i {
+  position: absolute;
+  inset: 0;
+  background: var(--accent);
+  transform: scaleX(var(--share));
+  transform-origin: left;
+  transition: transform 0.15s linear;
+}
+
+/* Nothing has arrived yet: a piece that moves back and forth */
+.progress.waiting i {
+  width: 28%;
+  transform: none;
+  transition: none;
+  animation: progress-waiting 0.9s ease-in-out infinite alternate;
+}
+
+@keyframes progress-waiting {
+  to { transform: translateX(257%); }
+}
+
+.progress-text { max-width: 250px; margin: 0 auto; line-height: 1.45; }
+.progress-note { color: var(--muted); font-size: 11px; }
 
 @media (max-width: 1250px) {
   .brand-sub { display: none; }

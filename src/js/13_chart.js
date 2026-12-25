@@ -90,6 +90,7 @@ function renderChart(state, animate) {
       : GROUPS.has(state.countries[0])
         ? `${placeName(state.countries[0])}, ${m.label}: ${noGroupData(m, state.countries[0])}.`
         : `${placeName(state.countries[0])}: no data for ${m.label}.`;
+    if (!multi && isLoadingMembers(m, state.countries[0])) empty.insertAdjacentHTML("beforeend", PROGRESS_BAR);
     box.appendChild(empty);
     return;
   }

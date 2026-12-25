@@ -116,22 +116,6 @@ const WB_POPULAR = new Set([
 const OWID_CODES = { OWID_KOS: "XKX", OWID_WRL: WORLD };
 const NUMBER_PATTERN = /^-?\d+(\.\d+)?(e[-+]?\d+)?$/i;
 
-async function download(url, sourceName) {
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 30000);
-  try {
-    const resp = await fetch(url, { signal: controller.signal });
-    if (!resp.ok) throw new Error(`${sourceName} answered HTTP ${resp.status}`);
-    return await resp.text();
-  } catch (err) {
-    if (err.name === "AbortError") throw new Error("the request timed out");
-    if (err instanceof TypeError) throw new Error(`${sourceName} could not be reached (offline or blocked)`);
-    throw err;
-  } finally {
-    clearTimeout(timeoutId);
-  }
-}
-
 function addPoint(points, iso3, year, value) {
   if (!countryNames.has(iso3) || !(year >= FIRST_DATA_YEAR && year <= LAST_DATA_YEAR) || !Number.isFinite(value)) return;
   if (!points.has(iso3)) points.set(iso3, []);
@@ -158,7 +142,8 @@ async function loadWorldBank(entry) {
   const base = "https://api.worldbank.org/v2";
   const id = encodeURIComponent(entry.code);
   const [dataText, metaText] = await Promise.all([
-    download(`${base}/country/all/indicator/${id}?format=json&per_page=20000&date=${FIRST_DATA_YEAR}:${LAST_DATA_YEAR}`, "the World Bank"),
+    download(`${base}/country/all/indicator/${id}?format=json&per_page=20000&date=${FIRST_DATA_YEAR}:${LAST_DATA_YEAR}`, "the World Bank",
+      { key: entry.key, meter: worldBankMeter() }),
     download(`${base}/indicator/${id}?format=json`, "the World Bank").catch(() => null)
   ]);
   let json;
@@ -219,7 +204,7 @@ async function fillGaps(result, fileName) {
 
 async function loadImf(entry) {
   const { id, unit, name, short } = entry.imf;
-  const file = await fetchBesidePage(`imf/${id}.json`);
+  const file = await fetchBesidePage(`imf/${id}.json`, entry.key);
   const points = new Map();
   Object.entries(file.series).forEach(([iso3, [first, ...values]]) => {
     values.forEach((value, i) => {
@@ -257,9 +242,10 @@ function parseOwidCsv(text, column) {
 }
 
 async function loadOwid(entry) {
-  const { slug, column, unit, format, source, publisher } = entry.owid;
+  const { slug, column, unit, format, source, publisher, size } = entry.owid;
   const text = await download(
-    `https://ourworldindata.org/grapher/${slug}.csv?v=1&csvType=full&useColumnShortNames=true`, "Our World in Data");
+    `https://ourworldindata.org/grapher/${slug}.csv?v=1&csvType=full&useColumnShortNames=true`, "Our World in Data",
+    { key: entry.key, meter: sizeMeter(size) });
   return {
     points: parseOwidCsv(text, column),
     label: entry.name,

@@ -1002,3 +1002,77 @@ def test_the_world_can_be_zoomed_in_further(open_app):
     page = open_app("#m=gdppc&w=ITA&r=-12.5,-42,1")
     wait_for_globe(page)
     assert round(radius / int(page.get_attribute("#globe", "data-radius"))) == 12
+
+
+def test_borders_along_a_parallel_are_curved(open_app):
+    """The border of Canada and the USA follows 49 degrees north; with too few points it is up to 0.8 degrees off."""
+    page = open_app("#m=fertility&w=USA&r=109,-62,1", viewport={"width": 1440, "height": 1000})
+    wait_for_globe(page)
+    offset = page.evaluate("""() => {
+      const canvas = document.getElementById('globe'), scale = canvas.width / canvas.clientWidth;
+      const [x, y, r] = ['x', 'y', 'radius'].map(name => canvas.dataset[name] * scale);
+      const { data } = canvas.getContext('2d').getImageData(x, y, 1, r * 0.5);
+      const outline = [...Array(data.length / 4).keys()].filter(i => data[4 * i] > 130 && data[4 * i + 1] < 90);
+      return outline[0] === undefined ? null : Math.asin((outline[0] + 1) / r) * 180 / Math.PI;
+    }""")
+    assert offset == pytest.approx(62 - 49, abs=0.35)
+
+
+# Answers whose address contains window.slow arrive in quarters, each when the test asks for it
+SLOW_DOWNLOADS = """
+  const real = window.fetch;
+  const waiting = [];
+  const turn = () => new Promise(resolve => waiting.push(resolve));
+  window.sendMore = () => waiting.length > 0 && (waiting.shift()(), true);
+  window.fetch = async (url, options) => {
+    if (!String(url).includes(window.slow)) return real(url, options);
+    await turn();
+    const body = new Uint8Array(await (await real(url, options)).arrayBuffer());
+    let sent = 0;
+    return new Response(new ReadableStream({
+      async pull(stream) {
+        if (sent) await turn();
+        stream.enqueue(body.slice(body.length * sent / 4, body.length * (sent + 1) / 4));
+        if (++sent === 4) stream.close();
+      }
+    }, { highWaterMark: 0 }));
+  };
+"""
+
+
+def follow_progress(page):
+    """What the progress bar says before and after each quarter of the download."""
+    seen = []
+    for _ in range(4):
+        page.wait_for_selector("#init-banner .progress")
+        page.wait_for_timeout(100)
+        value = page.get_attribute("#init-banner .progress", "aria-valuenow")
+        seen.append((value and int(value), page.inner_text(".progress-note")))
+        page.wait_for_function("sendMore()")
+    page.wait_for_selector("#init-banner", state="hidden")
+    return seen
+
+
+@pytest.mark.parametrize("options", [PHONE, {}], ids=["phone", "desktop"])
+def test_downloads_show_their_progress(open_app, options):
+    before = lambda page: page.add_init_script(f"window.slow = 'world-regions.json'; {SLOW_DOWNLOADS}")
+    page = open_app("#m=oe_gdp&w=JPA", charts=False, before=before, **options)
+    waiting, *shares = follow_progress(page)
+    assert waiting == (None, "Waiting for the answer…")
+    assert [value for value, _ in shares] == [25, 50, 75]
+    assert [note for _, note in shares] == ["25%", "50%", "75%"]
+    page.wait_for_selector(f"{WINDOWS} .series-line")
+
+
+def test_progress_counts_the_rows_of_the_world_bank(open_app):
+    rows = [{"countryiso3code": code, "date": str(year), "value": 5.0, "countryname": ""}
+            for code in list(BUNDLED["names"])[:200] for year in range(2000, 2025)]
+
+    def before(page):
+        page.route("**/api.worldbank.org/**SL.UEM**", lambda route: route.fulfill(
+            body=json.dumps([{"total": len(rows)}, rows], separators=(",", ":")), headers={"Access-Control-Allow-Origin": "*"}))
+        page.add_init_script(f"window.slow = 'SL.UEM.TOTL.ZS?format=json&per_page'; {SLOW_DOWNLOADS}")
+
+    page = open_app("#m=SL.UEM.TOTL.ZS&w=ITA", charts=False, before=before)
+    assert [value for value, _ in follow_progress(page)] == [None, 25, 50, 75]
+    page.wait_for_selector("#btn-indicator:has-text('Unemployment')")

@@ -6,15 +6,14 @@ initBanner.style.display = "block";
 
 // The countries, and between them the areas whose status is not agreed (scripts/borders.py)
 function buildWorldMap() {
-  const [detailed, coarse] = WORLD_VERSIONS.map(t => topojson.feature(t, t.objects.countries).features);
   return {
-    places: detailed.map((f, i) => {
+    places: topojson.feature(BUNDLE.worldMap, BUNDLE.worldMap.objects.countries).features.map(f => {
       if (hasAnyData(f.id)) countryAnchor.set(f.id, mainLandmassCentroid(f));
       const name = countryNames.get(f.id) || WITHOUT_DATA[f.id];
-      return { id: f.id, name, isPlace: true, ...shapeVersions(f.geometry, coarseGeometry(f.geometry, coarse[i].geometry)) };
+      return { id: f.id, name, isPlace: true, ...drawableShape(f.geometry) };
     }),
     others: [],
-    striped: stripedAreas(...WORLD_VERSIONS),
+    striped: stripedAreas(BUNDLE.worldMap),
     dots: Object.entries(BUNDLE.smallPlaces).map(([id, place]) => {
       countryAnchor.set(id, place);
       return { id, name: placeName(id), isPlace: true, at: Array.from(unitVectors([place])) };

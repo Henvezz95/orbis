@@ -50,6 +50,7 @@ def test_owid_catalogue_matches_chart_list():
     for entry in entries:
         assert entry["unit"] and entry["source"] and entry["format"] in {"percent", "dollar", "number", "temperature"}, entry
         assert 1960 <= entry["years"][0] <= entry["years"][1] < date.today().year, entry
+        assert entry["size"] > 1000, entry
 
 
 def test_owid_values_are_read_strictly():

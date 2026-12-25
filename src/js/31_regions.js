@@ -50,20 +50,6 @@ const REGION_DETAILS = {
   }
 };
 
-// The files sit beside the page; a copy opened from disk uses the public ones
-async function fetchBesidePage(name) {
-  const site = document.querySelector('meta[property="og:url"]').content;
-  for (const url of [name, `${site}${name}`]) {
-    try {
-      const resp = await fetch(url);
-      if (resp.ok) return await resp.json();
-    } catch (_) {
-      // Try the next address
-    }
-  }
-  throw new Error("the data could not be downloaded");
-}
-
 // ---- The values of a list ----
 // GDP in other measures: the file has one factor per country and year, because the source
 // converts all regions of a country alike
@@ -99,7 +85,7 @@ function addRegionMetric(m, { series, source }, regionLevel) {
 // Indicators that do not come with the map have a small file each
 async function openRegionIndicator(entry) {
   const list = REGION_LISTS.find(l => l.id === entry.level);
-  const file = await fetchBesidePage(list.file.replace(".json", `/${entry.key}.json`));
+  const file = await fetchBesidePage(list.file.replace(".json", `/${entry.key}.json`), entry.key);
   return addRegionMetric(REGION_METRICS[list.id].find(m => m.key === entry.key), file, LEVELS[list.id]);
 }
 
@@ -204,7 +190,11 @@ async function setLevel(id, { restoring = false, arriving = false, fromHistory =
     levelBusy = true;
     try {
       const list = REGION_LISTS.find(l => l.id === id);
-      LEVELS[id] = buildRegionLevel(list, await withBanner(`Loading ${list.inText}…`, fetchBesidePage(list.file)));
+      LEVELS[id] = await withBanner(id, `Loading ${list.inText}…`, async () => {
+        const file = await fetchBesidePage(list.file, id);
+        await untilShown();
+        return buildRegionLevel(list, file);
+      });
     } catch (err) {
       showToast(`Couldn’t open the regions: ${err.message}`);
       return false;
