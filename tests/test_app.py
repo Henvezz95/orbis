@@ -885,3 +885,41 @@ def test_groups_on_phones(open_app):
     page.locator(f"{WINDOWS} .popup-add").first.tap()
     page.locator(".ph-search-list .li-chip", has_text="Eurozone").tap()
     page.wait_for_selector(".cmp-row:has-text('Eurozone') .vl:has-text('$')")
+
+
+def test_notes_explain_contested_and_calculated_figures(open_app):
+    page = open_app("#m=population&w=CYP,EUU;ITA;VAT")
+    page.wait_for_function("""document.querySelector('.popup-win .cmp-list').innerText.includes("452M")""")
+    windows = page.locator(".popup-win")
+    assert windows.nth(1).locator(".notes-btn").is_hidden()  # nothing to say about Italy
+    assert windows.nth(2).locator(".source-line").inner_text().endswith("Source: UN, via Our World in Data")
+
+    windows.nth(2).locator(".popup-close").click()  # it lies over the first one
+    windows.nth(0).locator(".notes-btn").click()
+    notes = page.locator(".notes-menu").inner_text()
+    assert "Northern Cyprus" in notes and "UN projections for Cyprus: 0.3%" in notes
+    page.keyboard.press("Escape")
+    assert page.locator(".notes-menu").is_hidden()
+
+    windows.nth(0).locator(".notes-btn").click()
+    page.click(".notes-more")
+    assert page.locator(".notes-menu").is_hidden()
+    top = "document.querySelector('#help-data').getBoundingClientRect().top - document.querySelector('.help-win').getBoundingClientRect().top"
+    assert 0 <= page.evaluate(top) < 600
+    page.keyboard.press("Escape")
+
+    windows.nth(0).locator(".popup-dl").click()
+    with page.expect_download() as download:
+        page.click(".dl-menu >> text=CSV data")
+    csv = Path(download.value.path()).read_text(encoding="utf-8")
+    assert "# Cyprus: The whole island" in csv and "# European Union: Published by the World Bank" in csv
+
+
+def test_notes_on_phones(open_app):
+    page = open_app("#m=gdppc&w=ASEAN,IRL", **PHONE)
+    page.wait_for_function("document.querySelectorAll('.cmp-row .vl em').length >= 2 && !document.querySelector('.cmp-list').innerText.includes('no data')")
+    page.locator(".popup-win .notes-btn").tap()
+    panel = page.locator("#ph-panel")
+    assert "average of its 11 members, weighted by population" in panel.inner_text() and "multinational" in panel.inner_text()
+    panel.locator(".notes-more").tap()
+    assert page.locator("#help-data").is_visible()

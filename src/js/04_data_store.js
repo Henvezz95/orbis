@@ -33,12 +33,22 @@ const yearRange = new Map(); // metricKey -> [firstYear, lastYear] across countr
 const liveState = new Map(); // metricKey -> "pending" | "live" | "failed" (see 25_live_refresh.js)
 
 // The World Bank's figures include UN projections, which are left out here too: only places with
-// statistics of their own have later years (found by scripts/un_projections.py), and groups of them
+// statistics of their own have later years (found by scripts/un_projections.py). The published
+// total of a group keeps them if nearly all its people live in such places: all but Cyprus in the EU.
+const MAX_PROJECTED = 0.01; // also in scripts/prepare_groups.py
 function isProjection(wbCode, id, year) {
   const limit = BUNDLE.lastRecorded[wbCode]; // [last recorded year, "ITA DEU ..." with later ones]
   if (!limit || year <= limit[0]) return false;
-  const places = GROUPS.has(id) ? GROUPS.get(id).members : [id];
-  return !places.every(iso3 => (limit[1] || "").includes(iso3));
+  if (GROUPS.has(id)) return projectedPart(limit, GROUPS.get(id).members).share >= MAX_PROJECTED;
+  return !(limit[1] || "").includes(id);
+}
+
+// The members without statistics of their own after the last recorded year, and their share of the people
+function projectedPart([lastYear, own = ""], members) {
+  const people = id => (pointAt(METRIC_BY_KEY.get("population"), id, lastYear) || {}).value;
+  const places = members.filter(id => !own.includes(id));
+  const share = members.every(people) ? d3.sum(places, people) / d3.sum(members, people) : 1;
+  return { places, share };
 }
 
 function buildEntry(iso3, points, source) {

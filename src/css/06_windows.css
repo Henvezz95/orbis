@@ -246,7 +246,7 @@
 /* Credit under every chart */
 .source-line {
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   gap: 8px;
   padding: 0 10px 6px;
   background: #f7f8f4;
@@ -283,3 +283,67 @@
   color: #fafaf6;
   box-shadow: 2px 2px 0 #55606e;
 }
+
+/* The "i" under a chart: notes on contested or combined figures (10_data_notes.js) */
+.notes-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 15px;
+  height: 15px;
+  padding: 0;
+  border: 1.5px solid var(--accent);
+  border-radius: 50%;
+  background: #fff;
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 800;
+  line-height: 1;
+  cursor: pointer;
+}
+.notes-btn[hidden] { display: none; }
+.source-line .notes-btn { position: relative; z-index: 36; } /* above the corner that resizes the window, which is large on tablets */
+button.notes-btn:hover, .notes-btn[aria-expanded="true"] { background: var(--accent); color: #fff; }
+
+.menu.notes-menu {
+  position: fixed;
+  right: auto;
+  width: min(330px, calc(100vw - 16px));
+  max-height: min(420px, calc(100vh - 16px));
+  padding: 0;
+  overflow-y: auto;
+  z-index: 3100;
+}
+.notes-title {
+  position: sticky;
+  top: 0;
+  padding: 6px 10px;
+  background: var(--win-bar);
+  color: var(--win-bar-text);
+  font-weight: 700;
+}
+.data-note { padding: 8px 10px; }
+.data-note + .data-note { border-top: 1px dashed #d4d8cf; }
+.data-note b { display: block; margin-bottom: 3px; }
+.data-note p { margin: 0; line-height: 1.5; }
+.data-note small { display: block; margin-top: 4px; font-size: 10px; color: var(--muted); }
+.data-note a { color: inherit; text-underline-offset: 2px; }
+.data-note a:hover { color: var(--accent); }
+.notes-more {
+  display: block;
+  width: 100%;
+  padding: 8px 10px;
+  border: none;
+  border-top: 1px solid #d4d8cf;
+  background: transparent;
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+.notes-more:hover { text-decoration: underline; }

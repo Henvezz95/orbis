@@ -425,6 +425,8 @@
 /* Credit line, as thin as it can be */
 .phone .source-line { order: 4; flex-shrink: 0; padding: 0 12px 6px; background: transparent; font-size: 9.5px; }
 .phone .source-names { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.phone .notes-btn, .touch .notes-btn { position: relative; width: 17px; height: 17px; font-size: 11px; }
+.phone .source-line .notes-btn::after, .touch .source-line .notes-btn::after { content: ""; position: absolute; inset: -12px -10px -10px -12px; } /* room for a finger */
 .phone .see-regions { position: relative; font-size: 11px; }
 .phone .see-regions::after { content: ""; position: absolute; inset: -12px -10px -8px; }
 
@@ -557,6 +559,9 @@
 .ph-panel.bottom { bottom: calc(10px + var(--safe-bottom)); max-height: calc(100% - 70px); transform: translateY(24px); }
 
 .ph-panel-title { padding: 8px 10px 6px; font-size: 13px; font-weight: 800; }
+.ph-panel .data-note { font-size: 13px; }
+.ph-panel .data-note small { font-size: 11.5px; }
+.ph-panel .notes-more { min-height: 44px; font-size: 13px; }
 
 .ph-row {
   width: 100%;

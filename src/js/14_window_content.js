@@ -212,6 +212,8 @@ function renderPopup(state, animate) {
   state.el.classList.toggle("has-measure", !!m.variants);
   buildIndicatorCells(state);
   showSources(state.sourceEl, [m], false, state.countries);
+  state.notesBtn.hidden = !dataNotes(m, state.countries).length;
+  if (notesButton === state.notesBtn) closeDataNotes(); // it was about the previous chart
   const only = multi ? null : state.countries[0];
   const regions = only && regionsText(only);
   state.regionsBtn.textContent = GROUPS.has(only) ? `${memberCount(only)} ›` : regions ? `See ${regions} ›` : "";

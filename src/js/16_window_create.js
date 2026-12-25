@@ -48,7 +48,7 @@ function createWindow(countries, pos) {
       <span class="foot-left"></span>
       <span class="delta-pill"></span>
     </div>
-    <div class="source-line"><span class="source-names"></span><button class="see-regions"></button></div>
+    <div class="source-line"><button class="notes-btn" title="About this data: what it covers and how it was put together" aria-label="About this data" aria-expanded="false" hidden>i</button><span class="source-names"></span><button class="see-regions"></button></div>
   `;
 
   popupsLayer.appendChild(winEl);
@@ -78,6 +78,7 @@ function createWindow(countries, pos) {
     gridEl: winEl.querySelector(".stat-grid"),
     cmpTabsEl: winEl.querySelector(".cmp-tabs"),
     sourceEl: winEl.querySelector(".source-names"),
+    notesBtn: winEl.querySelector(".notes-btn"),
     regionsBtn: winEl.querySelector(".see-regions"),
     chart: null
   };
@@ -98,6 +99,7 @@ function createWindow(countries, pos) {
   winEl.querySelector(".popup-close").addEventListener("click", () => closeWindow(state));
   winEl.querySelector(".popup-dl").addEventListener("click", (e) => openExportMenu(state, e.currentTarget));
   winEl.querySelector(".popup-opts").addEventListener("click", () => openChartOptions(state));
+  state.notesBtn.addEventListener("click", () => openDataNotes(state));
   updateCountryFills();
   windowsChanged();
   if (phone.on) revealCard(winEl);

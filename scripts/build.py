@@ -75,6 +75,7 @@ def build_bundle() -> dict:
         "regionLists": region_lists(),
         "groups": load_json("group_values.json")["groups"],
         "smallPlaces": load_json("small_places.json"),
+        "notes": {**load_json("notes.json"), "worldBank": load_json("world_bank_notes.json")},
     }
 
 

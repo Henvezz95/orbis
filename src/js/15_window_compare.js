@@ -62,6 +62,7 @@ function removeWithUndo(state, iso3) {
 function closeWindow(state) {
   const gi = measureGroups.indexOf(state.measureBtns);
   if (gi >= 0) measureGroups.splice(gi, 1);
+  if (notesButton === state.notesBtn) closeDataNotes();
   state.el.remove();
   openWindows.delete(state.id);
   windowsChanged();

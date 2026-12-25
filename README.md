@@ -45,6 +45,8 @@ one for each further indicator (`world-regions/`, `imf/`). It loads d3, earcut a
 | `data/world_regions.json`, `data/world_region_map.json` | The world's regions: data and boundaries (generated) |
 | `data/groups.json`, `data/small_places.json` | Groups of countries that can join a comparison, and places shown as dots (edit by hand) |
 | `data/group_values.json`, `data/group_rules.json`, `data/group_ages.json` | Figures of the groups, and how to combine their members (generated) |
+| `data/notes.json` | Notes behind the "i" under a chart: contested, joined or calculated figures (edit by hand, always with a source) |
+| `data/world_bank_notes.json` | The World Bank's remarks on single countries, for the same notes (generated) |
 | `data/imf.json` | Public finances, and inflation where the World Bank has none (generated) |
 | `data/indicators.json`, `data/owid_catalogue.json` | Data snapshot and chart details (generated) |
 | `scripts/` | Build, download and data preparation |
@@ -94,6 +96,12 @@ built-in indicators, in the browser for the others (`src/js/04_groups.js`).
 `scripts/prepare_group_rules.py` works out how to combine each World Bank indicator and tests it on the
 groups the World Bank does publish; run it by hand when indicators are added. After a change of members
 in `data/groups.json`, run `scripts/prepare_group_ages.py` and `scripts/prepare_groups.py`.
+A published total keeps the years with UN projections if they concern less than 1% of the group's people
+(`MAX_PROJECTED`): in the EU, only Cyprus.
+
+Disputed territories stay as each source counts them; `data/notes.json` says what a figure covers.
+`scripts/prepare_notes.py` collects the World Bank's own remarks (exchange rates, PPP estimates, joined
+populations); run it by hand with a new edition of its data.
 
 The IMF's figures are not part of the monthly refresh: its World Economic Outlook appears in April and
 October, and the IMF asks for permission before regular automatic downloads. After a new edition, run

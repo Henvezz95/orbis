@@ -33,10 +33,13 @@ REGION_SHORT = {
 # The World Bank's data has no three-letter code for these
 WB_INCOME_GROUPS = {"XD": "HIC", "XT": "UMC", "XN": "LMC", "XM": "LIC"}
 
+# Too few people for anything else: the UN assumes a fertility rate of exactly 1 in every year
+POPULATION_ONLY = {"VAT"}
+
 # Shown in the app as data credits; {chart-name} becomes that chart's current citation
 SOURCES = {
     "fertility": "World Bank WDI SP.DYN.TFRT.IN{no-projections}; Taiwan: UN WPP via OWID",
-    "population": "World Bank WDI SP.POP.TOTL{no-projections}; Taiwan: UN WPP via OWID",
+    "population": "World Bank WDI SP.POP.TOTL{no-projections}; Taiwan and Vatican City: UN WPP via OWID",
     "gdp": "World Bank WDI NY.GDP.MKTP.CD (current US$)",
     "gdp_real": "World Bank WDI NY.GDP.MKTP.KD (constant 2015 US$)",
     "gdp_ppp": "World Bank WDI NY.GDP.MKTP.PP.KD (PPP, constant 2021 int'l $)",
@@ -61,7 +64,7 @@ def round_sig(x: float, sig: int) -> float:
 # Rounding and storage units per series
 STORE = {
     "fertility": lambda v: round(v, 2),
-    "population": lambda v: round(v / 1e3),             # thousands
+    "population": lambda v: round(v / 1e3) if v >= 1e3 else round(v / 1e3, 3),  # thousands
     "gdp": lambda v: round_sig(v / 1e6, 4),             # US$ millions (nominal)
     "gdp_real": lambda v: round_sig(v / 1e6, 4),        # constant 2015 US$ millions
     "gdp_ppp": lambda v: round_sig(v / 1e6, 4),         # PPP constant 2021 int'l $ millions
@@ -125,7 +128,7 @@ def load_names(wb_countries: list) -> dict:
     names = {c["id"]: NAME_CLEANUP.get(c["name"], c["name"]) for c in wb_countries}
     own = json.loads((DATA / "countries.json").read_text(encoding="utf-8"))
     names.update(dict(own.values()))
-    names.update({"XKX": "Kosovo", "TWN": "Taiwan", "WLD": "World"})
+    names.update({"XKX": "Kosovo", "TWN": "Taiwan", "VAT": "Vatican City", "WLD": "World"})
     return names
 
 
@@ -142,12 +145,12 @@ def load_series(universe: set, limits: dict) -> dict:
     def wb(code):
         return recorded_only(load_wb(code, universe), limits.get(code))
 
-    def owid(chart, column, factor=1.0):
-        return load_owid(chart, column, universe, factor)
+    def owid(chart, column, factor=1.0, places=universe - POPULATION_ONLY):
+        return load_owid(chart, column, places, factor)
 
     return {
         "fertility": with_fallback(wb("SP.DYN.TFRT.IN"), owid("children-born-per-woman", "fertility_rate_hist")),
-        "population": with_fallback(wb("SP.POP.TOTL"), owid("population", "population_historical")),
+        "population": with_fallback(wb("SP.POP.TOTL"), owid("population", "population_historical", places=universe)),
         "gdp": wb("NY.GDP.MKTP.CD"),
         "gdp_real": wb("NY.GDP.MKTP.KD"),
         "gdp_ppp": wb("NY.GDP.MKTP.PP.KD"),
@@ -195,6 +198,7 @@ def main() -> None:
     names = load_names(wb_countries)
     region_of = {c["id"]: REGIONS.index(c["region"]["value"].strip()) for c in wb_countries}
     region_of["TWN"] = REGIONS.index("East Asia & Pacific")
+    region_of["VAT"] = REGIONS.index("Europe & Central Asia")
 
     limits = projection_limits(set(names))
     metrics = {key: {iso3: encode(values, STORE[key]) for iso3, values in sorted(countries.items())}

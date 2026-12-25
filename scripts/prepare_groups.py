@@ -12,6 +12,7 @@ from prepare_data import STORE, encode, load_owid_entities, load_wb, read_wb
 from un_projections import recorded_only
 
 CARRY_YEARS = 3  # a weight can be this old, as for the values shown in the app
+MAX_PROJECTED = 0.01  # share of a group's people; also in src/js/04_data_store.js
 
 # indicator -> World Bank code, chart of Our World in Data (name, column, factor), how to combine members
 SOURCES = {
@@ -49,12 +50,19 @@ def combine(values: dict, members: list, weights: dict | None) -> dict:
     return out
 
 
-def projection_limit(limits: dict, code: str, members: list) -> list | None:
-    """As for countries: later years stay only if every member has statistics of its own."""
+def projection_limit(limits: dict, code: str, members: list, population: dict) -> list | None:
+    """Published totals keep their later years if nearly everyone lives in places with statistics of their own.
+
+    In the EU, for example, only Cyprus has none after 2023: 0.3% of its people.
+    """
     limit = limits.get(code)
-    if limit and len(limit) > 1 and set(members) <= set(limit[1].split()):
+    if not limit:
         return None
-    return limit and limit[:1]
+    own = set(" ".join(limit[1:]).split())
+    people = {m: carried(population.get(m, {}), limit[0]) for m in members}
+    if not all(people.values()) or sum(n for m, n in people.items() if m not in own) >= MAX_PROJECTED * sum(people.values()):
+        return limit[:1]
+    return None
 
 
 def main() -> None:
@@ -83,7 +91,7 @@ def main() -> None:
         metrics[key], origin[key] = {}, {}
         for group in groups:
             gid, members = group["id"], group["members"].split()
-            series = recorded_only({gid: published.get(gid, {})}, projection_limit(limits, code, members)).get(gid)
+            series = recorded_only({gid: published.get(gid, {})}, projection_limit(limits, code, members, population)).get(gid)
             source = "wb"
             if not series:
                 entity = next((e for e in group.get("owid", []) if e in entities), None)

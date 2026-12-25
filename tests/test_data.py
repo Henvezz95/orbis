@@ -1,5 +1,6 @@
 """Checks on the data files; catches typos in the hand-edited event list."""
 import json
+import re
 import sys
 from datetime import date
 from pathlib import Path
@@ -10,7 +11,7 @@ DATA = Path(__file__).resolve().parent.parent / "data"
 sys.path.insert(0, str(DATA.parent / "scripts"))
 from check_refresh import find_problems  # noqa: E402
 from prepare_group_rules import natural_rule  # noqa: E402
-from prepare_groups import combine  # noqa: E402
+from prepare_groups import combine, projection_limit  # noqa: E402
 from prepare_regions import prepare, read_table  # noqa: E402
 from prepare_imf import join, last_recorded_year, missing_years, read_coverage, read_weo  # noqa: E402
 from prepare_owid import Unusable, read_columns  # noqa: E402
@@ -293,11 +294,41 @@ def test_group_values_fit_their_members():
                 assert abs(sum(parts) / at(total, 2023) - 1) < 0.02, (gid, key)  # some continents have a few more territories
         low, high = (f(at(metrics["lifeexp"][m], 2022) for m in members) for f in (min, max))
         assert low < at(values["metrics"]["lifeexp"][gid], 2022) < high, gid
-        # Projections of a single member are enough to end the series
+        # Later years need statistics of their own for (nearly) all the people
         population = values["metrics"]["population"][gid]
-        own = set(limits["SP.POP.TOTL"][1].split())
-        assert set(members) <= own or population[0] + len(population) - 2 <= limits["SP.POP.TOTL"][0], gid
+        last, own = limits["SP.POP.TOTL"][0], set(limits["SP.POP.TOTL"][1].split())
+        people = {m: at(metrics["population"][m], last) for m in members}
+        projected = sum(n for m, n in people.items() if m not in own) / sum(people.values())
+        assert projected < 0.01 or population[0] + len(population) - 2 <= last, gid
     assert values["origin"]["gdp"]["EUU"] == "wb" and values["origin"]["gdp"]["ASEAN"] == "sum"
+
+
+def test_published_totals_may_include_a_few_projections():
+    limits, population = {"X": [2023, "BIG"]}, {"BIG": {2023: 1000.0}, "TINY": {2022: 5.0}, "MID": {2023: 50.0}}
+    assert projection_limit(limits, "X", ["BIG", "TINY"], population) is None  # 0.5%: all years stay
+    assert projection_limit(limits, "X", ["BIG", "MID"], population) == [2023]
+    assert projection_limit(limits, "X", ["BIG", "GONE"], population) == [2023]  # unknown size
+    assert projection_limit({"X": [2023]}, "X", ["BIG"], population) == [2023]  # projections for everyone
+    assert projection_limit({}, "X", ["BIG"], population) is None
+
+
+def test_notes_are_about_existing_places_and_indicators():
+    notes, remarks, bundle = load("notes.json"), load("world_bank_notes.json"), load("indicators.json")
+    codes = [code for code, *_ in bundle["wdi"]["list"]] + ["medage", "imf:debt"]
+    for topic, pattern in notes["topics"].items():
+        assert any(re.match(pattern, code) for code in codes), topic
+    for note in notes["notes"]:
+        assert note.get("place", "WLD") in bundle["names"] and note["text"].endswith("."), note
+        assert set(note["topics"].split()) <= set(notes["topics"]) and set(note["sources"].split()) <= set(notes["sources"]), note
+    places = {*remarks["exchange"], *remarks["ppp"].split(), *remarks["joined"], *remarks["breaks"]}
+    assert len(places) > 50 and places <= set(bundle["names"])
+
+
+def test_vatican_city_has_only_its_population():
+    bundle, values = load("indicators.json"), load("group_values.json")
+    assert [key for key, places in bundle["metrics"].items() if "VAT" in places] == ["population"]
+    assert 0.3 < bundle["metrics"]["population"]["VAT"][-1] < 1  # thousands
+    assert not any("VAT" in group["members"].split() for group in values["groups"])
 
 
 def test_groups_need_data_from_every_member():

@@ -201,16 +201,22 @@ function groupCredits(metrics, ids) {
       const { by, full, rule } = JSON.parse(origin);
       const names = same.map(placeName).join(", ");
       if (by) return { short: `${names}: ${by}`, full: `${names}: ${full}` };
-      const of = same.length > 1 ? "their members" : `its ${GROUPS.get(same[0]).members.length} members`;
-      const how = rule === "sum" ? `sum of ${of}`
-        : rule === "growth" ? `growth of ${of} together`
-          : rule === "median" ? `median of ${of}`
-            : rule === "ages" ? `from the ages of everyone in ${of}`
-              : `average of ${of}`;
-      const weight = rule in groupData.weights ? `, weighted by ${groupData.weights[rule][0]}` : "";
-      return { short: `${names}: ${how}`, full: `${names}: calculated by orbis.exe, ${how}${weight}, for years when all have data` };
+      return {
+        short: `${names}: ${ruleText(rule, same)}`,
+        full: `${names}: calculated by orbis.exe, ${ruleText(rule, same, true)}, for years when all have data`
+      };
     });
   });
+}
+
+// "average of its 11 members, weighted by population"
+function ruleText(rule, ids, withWeight = false) {
+  const members = ids.length > 1 ? "their members" : `its ${GROUPS.get(ids[0]).members.length} members`;
+  if (rule === "sum") return `sum of ${members}`;
+  if (rule === "median") return `median of ${members}`;
+  if (rule === "growth") return `growth of ${members} together`;
+  if (rule === "ages") return `from the ages of everyone in ${members}`;
+  return `average of ${members}${withWeight && rule in groupData.weights ? `, weighted by ${groupData.weights[rule][0]}` : ""}`;
 }
 
 // ---- Choosing one ----

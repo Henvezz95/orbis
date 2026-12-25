@@ -66,7 +66,9 @@ function exportCsv(st) {
   if (!data) return;
   const metrics = st.kind === "bubble" ? bubbleMetrics(st) : [st.metric || activeMetric];
   const meta = metrics.map(m => `# ${m.label} — ${m.unit}. ${creditText([m], st.countries)}\n`).join("");
-  const text = meta + [data.header, ...data.lines].map(row => row.map(csvCell).join(",")).join("\n") + "\n";
+  const notes = st.kind ? [] : dataNotes(metrics[0], st.countries);
+  const remarks = notes.map(note => `# ${note.place ? placeName(note.place) : "Note"}: ${note.text}\n`).join("");
+  const text = meta + remarks + [data.header, ...data.lines].map(row => row.map(csvCell).join(",")).join("\n") + "\n";
   downloadBlob(new Blob([text], { type: "text/csv;charset=utf-8" }), `${slug(data.name)}.csv`);
   showToast(`Downloaded ${slug(data.name)}.csv`);
 }

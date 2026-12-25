@@ -28,13 +28,22 @@ function sourceOf(m) {
   return { name: "World Bank", detail, url: `https://data.worldbank.org/indicator/${m.wbCode}` };
 }
 
+// The World Bank has no figures for these two: the built-in ones are the UN's
+const UN_PLACES = new Set(["TWN", "VAT"]);
+const FILLED_BY_UN = new Set(["population", "fertility", "lifeexp"]);
+const UN_SOURCE = { name: `UN, ${VIA_OWID}`, detail: `UN, World Population Prospects, ${VIA_OWID}`, url: `${OWID_PAGE}population` };
+function sourcesFor(m, places) {
+  if (!FILLED_BY_UN.has(m.key) || !places.some(id => UN_PLACES.has(id))) return [sourceOf(m)];
+  return places.every(id => UN_PLACES.has(id)) ? [UN_SOURCE] : [sourceOf(m), UN_SOURCE];
+}
+
 // "Source: World Bank", each name linked to its page; the full citation shows on hover,
 // or in place of the name when there is room for it
 function showSources(element, metrics, inFull = false, places = []) {
-  const byName = new Map(metrics.map(sourceOf).flatMap(s => (s.also && !inFull ? [s, s.also] : [s])).map(s => [s.name, s]));
+  const byName = new Map(metrics.flatMap(m => sourcesFor(m, places)).flatMap(s => (s.also && !inFull ? [s, s.also] : [s])).map(s => [s.name, s]));
   element.textContent = byName.size > 1 ? "Sources: " : "Source: ";
   const groups = groupCredits(metrics, places);
-  element.title = Array.from(new Set([...metrics.map(m => sourceOf(m).detail), ...groups.map(g => g.full)])).join("\n");
+  element.title = Array.from(new Set([...metrics.flatMap(m => sourcesFor(m, places)).map(s => s.detail), ...groups.map(g => g.full)])).join("\n");
   Array.from(byName.values()).forEach((s, i) => {
     const link = makeEl("a", "", inFull ? s.detail : s.name);
     link.href = s.url;
@@ -47,6 +56,6 @@ function showSources(element, metrics, inFull = false, places = []) {
 
 // Plain-text credit for images and CSV files
 function creditText(metrics, places = []) {
-  const credits = Array.from(new Set([...metrics.map(m => sourceOf(m).detail), ...groupCredits(metrics, places).map(g => g.full)]));
+  const credits = Array.from(new Set([...metrics.flatMap(m => sourcesFor(m, places)).map(s => s.detail), ...groupCredits(metrics, places).map(g => g.full)]));
   return `${credits.length > 1 ? "Sources" : "Source"}: ${credits.join("; ")}`;
 }

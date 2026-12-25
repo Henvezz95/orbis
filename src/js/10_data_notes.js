@@ -1,0 +1,132 @@
+// =========================================================================
+// NOTES ON THE DATA — the "i" under a chart, shown only when there is something to say:
+//     figures that are contested, or joined or calculated from several sources.
+//     Written by hand in data/notes.json; the World Bank's own remarks on single countries are
+//     collected by scripts/prepare_notes.py. For groups the text is worked out here.
+// =========================================================================
+const DATA_NOTES = BUNDLE.notes.notes.map(note => ({
+  ...note,
+  matches: new RegExp(note.topics.split(" ").map(topic => `^(${BUNDLE.notes.topics[topic]})`).join("|")),
+  sources: note.sources.split(" ").map(key => BUNDLE.notes.sources[key])
+}));
+const WORLD_BANK_NOTES = BUNDLE.notes.worldBank;
+const WORLD_BANK_SOURCE = [BUNDLE.notes.sources.wb];
+const codeOf = m => m.wbCode || m.key;
+
+function worldBankRemarks(code, id) {
+  const { exchange, ppp, joined, breaks } = WORLD_BANK_NOTES;
+  const remarks = [];
+  if (code === "SP.POP.TOTL" && joined[id]) {
+    remarks.push(`Joined from two sources: UN estimates until ${joined[id] - 1}, the national statistics office from ${joined[id]}.`);
+  }
+  if (code === "SP.POP.TOTL" && breaks[id]) {
+    remarks.push(`The World Bank marks a break in ${breaks[id].replace(/, (\d+)$/, " and $1")}: the figures before and after are not fully comparable.`);
+  }
+  const isPpp = /\.PP\./.test(code);
+  if (isPpp && ppp.split(" ").includes(id)) {
+    remarks.push("There is no survey of local prices behind this PPP rate: the World Bank estimates it with a statistical model.");
+  }
+  if (!isPpp && /^(NY|NE|NV)\..*\.CD$/.test(code) && id in exchange) {
+    remarks.push(`This country has had more than one exchange rate. ${exchange[id] ? `For ${exchange[id]}` : "For some years"} the World Bank converts to dollars at its own estimate, not at the official rate.`);
+  }
+  return remarks;
+}
+
+// How the figures of a group were made: published elsewhere, calculated, or with a few projections
+function groupRemarks(m, id) {
+  const origin = groupOrigin(m, id);
+  if (origin && origin.by) {
+    return [`The group’s own figure, published by ${origin.by === "World Bank" ? "the World Bank" : origin.by}. The figures of the countries have other sources.`];
+  }
+  if (origin) {
+    return [`The sources have no figure for this group, so orbis.exe calculates one: ${ruleText(origin.rule, [id], true)}, only for the years when all of them have data.`];
+  }
+  const entry = store.get(m.dataKey).get(id);
+  const limit = BUNDLE.lastRecorded[codeOf(m)];
+  if (!entry || !limit || entry.latest.year <= limit[0]) return [];
+  const { places, share } = projectedPart(limit, GROUPS.get(id).members);
+  if (!places.length) return [];
+  return [`Published by the World Bank. After ${limit[0]} it includes UN projections for ${places.map(placeName).join(", ")}: ${fmtTrim(+(share * 100).toPrecision(1))}% of the people in the group.`];
+}
+
+// [{ place: id or null, text, sources: [[name, url], ...] }]
+function dataNotes(m, ids) {
+  const code = codeOf(m);
+  const aboutPlaces = ids.flatMap(id => (GROUPS.has(id)
+    ? groupRemarks(m, id).map(text => ({ place: id, text, sources: [] }))
+    : [...DATA_NOTES.filter(note => note.place === id && note.matches.test(code)),
+      ...worldBankRemarks(code, id).map(text => ({ place: id, text, sources: WORLD_BANK_SOURCE }))]));
+  return [...aboutPlaces, ...DATA_NOTES.filter(note => !note.place && note.matches.test(code))];
+}
+
+// ---- The panel: from the bottom on phones, beside the button elsewhere ----
+const notesMenu = makeEl("div", "menu notes-menu");
+notesMenu.setAttribute("role", "dialog");
+notesMenu.setAttribute("aria-label", "About this data");
+document.body.appendChild(notesMenu);
+let notesButton = null; // the one that opened it
+
+function fillNotes(panel, { metric, countries }) {
+  let place;
+  dataNotes(metric, countries).forEach(note => {
+    const block = makeEl("div", "data-note");
+    const title = note.place ? placeName(note.place) : metric.label;
+    if (title !== place) block.append(makeEl("b", "", title));
+    place = title;
+    block.append(makeEl("p", "", note.text));
+    if (note.sources.length) {
+      const credit = makeEl("small", "", note.sources.length > 1 ? "Sources: " : "Source: ");
+      note.sources.forEach(([name, url], i) => {
+        const link = makeEl("a", "", name);
+        link.href = url;
+        link.target = "_blank";
+        link.rel = "noopener";
+        credit.append(i ? ", " : "", link);
+      });
+      block.append(credit);
+    }
+    panel.append(block);
+  });
+  const more = makeEl("button", "notes-more", "How the data is chosen ›");
+  more.addEventListener("click", () => {
+    closeDataNotes();
+    closePhonePanel();
+    openHelp("help-data");
+  });
+  panel.append(more);
+}
+
+function openDataNotes(state) {
+  if (phone.on) {
+    openPhonePanel(`notes-${state.id}`, "bottom", panel => {
+      panel.append(panelTitle("About this data"));
+      fillNotes(panel, state);
+    });
+    return;
+  }
+  const wasOpen = notesButton === state.notesBtn;
+  closeDataNotes();
+  if (wasOpen) return;
+  notesButton = state.notesBtn;
+  notesButton.setAttribute("aria-expanded", "true");
+  notesMenu.textContent = "";
+  notesMenu.append(makeEl("div", "notes-title", "About this data"));
+  fillNotes(notesMenu, state);
+  notesMenu.classList.add("open");
+  notesMenu.scrollTop = 0;
+  // Below the button if there is room, or else above it
+  const { left, top, bottom } = notesButton.getBoundingClientRect();
+  const { offsetWidth: width, offsetHeight: height } = notesMenu;
+  const below = bottom + 6 + height <= window.innerHeight - 8;
+  notesMenu.style.left = `${Math.max(8, Math.min(left - 10, window.innerWidth - width - 8))}px`;
+  notesMenu.style.top = `${Math.max(8, below ? bottom + 6 : top - 6 - height)}px`;
+}
+
+function closeDataNotes() {
+  if (notesButton) notesButton.setAttribute("aria-expanded", "false");
+  notesButton = null;
+  notesMenu.classList.remove("open");
+}
+document.addEventListener("pointerdown", e => {
+  if (!e.target.closest(".notes-menu, .notes-btn")) closeDataNotes();
+});
