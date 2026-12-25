@@ -15,8 +15,8 @@ SMALLEST_PART = 2500  # km2; smaller islands are left out unless they matter for
 WITHOUT_DATA = {"ATF"}  # the French Southern Lands; Antarctica is added below
 ALL_PARTS = {"PSE", "golan_heights", "india_china_border", "southern_kurils"}  # small, but part of the rules: Gaza
 SMALL = 15000         # km2
-DETAIL = {"exact": 1200, "small": 6000, "usual": 12000}  # metres
-QUANTIZATION = 10000
+DETAIL = {"exact": 1200, "small": 5000, "usual": 6000}  # metres; one pixel is 2 km at the largest zoom
+QUANTIZATION = 20000
 
 
 def main() -> None:

@@ -44,10 +44,7 @@ function addTriangle(a, b, c, index, out) {
     addTriangle(middle, q, r, index, out);
     return;
   }
-  // Counter-clockwise seen from outside, so that the chip can skip the far side
-  const [u, v] = [b, c].map(d => [d[0] - a[0], d[1] - a[1], d[2] - a[2]]);
-  const facing = (u[1] * v[2] - u[2] * v[1]) * a[0] + (u[2] * v[0] - u[0] * v[2]) * a[1] + (u[0] * v[1] - u[1] * v[0]) * a[2];
-  (facing > 0 ? [a, b, c] : [a, c, b]).forEach(d => out.push(d[0], d[1], d[2], index));
+  [a, b, c].forEach(d => out.push(d[0], d[1], d[2], index));
 }
 
 // Pairs of points: every piece of the lines
@@ -117,8 +114,11 @@ const GLSL = {
     out float depth;
     void main() {
       ivec2 shape = ivec2(int(corner.w), 0);
-      gl_Position = position(toScreen(corner.xyz));
       depth = dot(corner.xyz, toward);
+      gl_Position = position(toScreen(corner.xyz));
+      // The chip cuts off everything below -1 here: the far side, exactly at the horizon. Its own way
+      // of skipping triangles that face away also lost very thin ones, which can face anywhere.
+      gl_Position.z = depth - 1.0;
       color = texelFetch(colors, shape, 0);
       vec4 middle = texelFetch(stripes, shape, 0);
       anchor = vec3(toScreen(middle.xyz), middle.w);
@@ -362,9 +362,7 @@ function createGlobeGl(earcut) {
       gl.bindTexture(gl.TEXTURE_2D, mesh.texture);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, mesh.shapes.length, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, mesh.colors);
       gl.bindVertexArray(mesh.array);
-      gl.enable(gl.CULL_FACE);
       gl.drawArrays(gl.TRIANGLES, 0, mesh.corners);
-      gl.disable(gl.CULL_FACE);
 
       use(programs.lines);
       mesh.lines.forEach(line => drawLines(line, line.color, line.width));

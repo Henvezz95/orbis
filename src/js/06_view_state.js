@@ -27,7 +27,7 @@ const LEVELS = {
     bubble: { yKey: "fertility", xKey: "gdppc", xLog: true, yLog: false },
     featured: ["ITA", "KOR", "USA", "CHN", "IND", "JPN", "CHL", "URY", "ARG", "KAZ", "NER", "FRA"],
     starters: { left: ["ITA"], right: ["KOR"] },
-    home: { rotate: [-14, -36, 0], zoom: 1 }, maxZoom: 5.2
+    home: { rotate: [-14, -36, 0], zoom: 1 }, maxZoom: 12
   }
 };
 let level = LEVELS.countries;

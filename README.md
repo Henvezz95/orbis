@@ -62,7 +62,7 @@ The globe is a canvas (`src/js/07_globe_canvas.js`). While it moves, the graphic
 WebGL (`07_globe_webgl.js`); without WebGL, the canvas does both. On phones, charts more than a screen
 away are redrawn later (`16_window_refresh.js`): redraw charts through `whenNear()`.
 
-GitHub Pages allows about 100 GB of downloads a month, so weight matters. The page is about 0.5 MB
+GitHub Pages allows about 100 GB of downloads a month, so weight matters. The page is about 0.55 MB
 compressed; larger data belongs in a file of its own, downloaded when someone opens it.
 
 ### Borders

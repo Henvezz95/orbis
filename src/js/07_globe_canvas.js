@@ -64,7 +64,7 @@ const drawableLines = mesh => mesh.coordinates.flatMap(withoutEdges).map(line =>
 
 // The shape of Antarctica runs along the edges of a flat map, which are no coasts
 function withoutEdges(line) {
-  const isEdge = ([lon, lat], [lon2, lat2]) => (Math.abs(lon) > 179.9 && Math.abs(lon2) > 179.9) || (lat < -89 && lat2 < -89);
+  const isEdge = ([lon, lat], [lon2, lat2]) => lat < -60 && lat2 < -60 && (Math.min(Math.abs(lon), Math.abs(lon2)) > 179.9 || Math.max(lat, lat2) < -89);
   const parts = [[]];
   line.forEach((point, i) => {
     if (i && isEdge(line[i - 1], point)) parts.push([]);
@@ -102,17 +102,17 @@ function visibility({ x, y, z, radius }, { toward, reach }) {
 
 // Adds a line to the current path. Behind the globe, points of a closed line move to its
 // edge, and those of an open one are left out. Plain loops: this runs for every point.
-function traceLine(line, view, isAcross, isClosed) {
+function traceLine(line, view, isAcross, isClosed, pen = globeCtx) {
   const { cx, cy, k } = view;
   const [rx, ry] = view.right;
   const [ux, uy, uz] = view.up;
   const n = line.length;
   if (!isAcross) {
-    globeCtx.moveTo(cx + k * (line[0] * rx + line[1] * ry), cy - k * (line[0] * ux + line[1] * uy + line[2] * uz));
+    pen.moveTo(cx + k * (line[0] * rx + line[1] * ry), cy - k * (line[0] * ux + line[1] * uy + line[2] * uz));
     for (let i = 3; i < n; i += 3) {
-      globeCtx.lineTo(cx + k * (line[i] * rx + line[i + 1] * ry), cy - k * (line[i] * ux + line[i + 1] * uy + line[i + 2] * uz));
+      pen.lineTo(cx + k * (line[i] * rx + line[i + 1] * ry), cy - k * (line[i] * ux + line[i + 1] * uy + line[i + 2] * uz));
     }
-    if (isClosed) globeCtx.closePath();
+    if (isClosed) pen.closePath();
     return;
   }
 
@@ -134,11 +134,11 @@ function traceLine(line, view, isAcross, isClosed) {
       x /= length;
       y /= length;
     }
-    if (isDrawing) globeCtx.lineTo(cx + k * x, cy - k * y);
-    else globeCtx.moveTo(cx + k * x, cy - k * y);
+    if (isDrawing) pen.lineTo(cx + k * x, cy - k * y);
+    else pen.moveTo(cx + k * x, cy - k * y);
     isDrawing = true;
   }
-  if (isClosed) globeCtx.closePath();
+  if (isClosed) pen.closePath();
 }
 
 // ---- Drawing ----
@@ -155,35 +155,62 @@ function fillShape(shape, view) {
     globeCtx.fillStyle = shape.fill;
     globeCtx.fill();
   }
-  if (shape.claim) {
-    globeCtx.fillStyle = stripesAt(shape, view);
-    globeCtx.fill();
+  if (shape.claim) drawStripes(shape, lines, view, seen === ACROSS_EDGE);
+}
+
+// Diagonal stripes: always equally wide on screen, but they move along with the area. Drawn as
+// lines: with a repeated pattern, some phones stop drawing the rest of the globe.
+// 07_globe_webgl.js draws the same ones.
+const STRIPES = { period: 7, width: 1.5, color: [31, 36, 43], alpha: 0.45 }; // px; the period is measured along the screen's edge
+
+// Follows the edge of an area like the canvas would, and notes where each stripe crosses it.
+// Along a stripe x + y is the same everywhere, and x - y says how far along it a point is.
+class StripePen {
+  constructor(anchorX, anchorY, { w, h }) {
+    this.offset = anchorX + anchorY + STRIPES.period / 2;
+    this.first = -this.offset / STRIPES.period; // the stripes on screen
+    this.last = (w + h - this.offset) / STRIPES.period;
+    this.crossings = new Map(); // number of the stripe -> places
+  }
+
+  moveTo(x, y) {
+    this.start = this.at = [x, y];
+  }
+
+  lineTo(x, y) {
+    const [x0, y0] = this.at;
+    this.at = [x, y];
+    const [from, to] = [x0 + y0, x + y].map(sum => (sum - this.offset) / STRIPES.period);
+    const end = Math.min(Math.max(from, to), this.last);
+    for (let stripe = Math.ceil(Math.max(Math.min(from, to), this.first)); stripe < end; stripe++) {
+      if (!this.crossings.has(stripe)) this.crossings.set(stripe, []);
+      this.crossings.get(stripe).push(x0 - y0 + (stripe - from) / (to - from) * (x - y - x0 + y0));
+    }
+  }
+
+  closePath() {
+    this.lineTo(...this.start);
+  }
+
+  stroke() {
+    globeCtx.beginPath();
+    this.crossings.forEach((places, stripe) => {
+      const sum = stripe * STRIPES.period + this.offset;
+      places.sort((a, b) => a - b).forEach((place, i) => {
+        globeCtx[i % 2 ? "lineTo" : "moveTo"]((sum + place) / 2, (sum - place) / 2); // in, out, in, out
+      });
+    });
+    globeCtx.strokeStyle = `rgba(${STRIPES.color}, ${STRIPES.alpha})`;
+    globeCtx.lineWidth = STRIPES.width;
+    globeCtx.stroke();
   }
 }
 
-// Diagonal stripes: always equally wide on screen, but they move along with the area.
-// 07_globe_webgl.js draws the same ones.
-const STRIPES = { period: 7, width: 1.5, color: [31, 36, 43], alpha: 0.45 }; // px; the period is measured along the screen's edge
-const stripeTiles = new Map(); // size in pixels -> pattern
-function stripesAt({ versions: [{ cap }] }, { cx, cy, right, up }) {
-  const { period, width, color, alpha } = STRIPES;
-  const size = Math.round(period * globeCtx.getTransform().a);
-  if (!stripeTiles.has(size)) {
-    const tile = new ImageData(size, size);
-    for (let i = 0; i < size * size; i++) {
-      const along = (((i % size) + Math.floor(i / size) + 1) * period / size) % period;
-      const outside = Math.abs(along - period / 2) * Math.SQRT1_2 - width / 2;
-      tile.data.set([...color, 255 * alpha * Math.max(0, Math.min(1, 0.5 - outside * size / period))], i * 4);
-    }
-    const canvas = Object.assign(document.createElement("canvas"), { width: size, height: size });
-    canvas.getContext("2d").putImageData(tile, 0, 0);
-    stripeTiles.set(size, globeCtx.createPattern(canvas, "repeat"));
-  }
-  const k = projection.scale();
-  const pattern = stripeTiles.get(size);
-  pattern.setTransform(new DOMMatrix([period / size, 0, 0, period / size,
-    cx + k * (cap.x * right[0] + cap.y * right[1]), cy - k * (cap.x * up[0] + cap.y * up[1] + cap.z * up[2])]));
-  return pattern;
+function drawStripes({ versions: [{ cap }] }, lines, view, isAcross) {
+  const { cx, cy, k, right, up } = view;
+  const pen = new StripePen(cx + k * (cap.x * right[0] + cap.y * right[1]), cy - k * (cap.x * up[0] + cap.y * up[1] + cap.z * up[2]), view);
+  lines.forEach(line => traceLine(line, view, isAcross, true, pen));
+  pen.stroke();
 }
 
 function strokeLines(list, view, color, width) {

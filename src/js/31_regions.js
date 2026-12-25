@@ -25,7 +25,7 @@ const REGION_DETAILS = {
     bubble: { yKey: "oe_life", xKey: "oe_gdppc", xLog: true, yLog: false },
     featured: ["US06", "US36", "CA35", "ME09", "BR20", "CN19", "IN14", "JPD", "AU1", "ZA03", "ITC4", "UKI"],
     starters: { left: ["US06"], right: ["ITC4", "DE2", "CN19"] },
-    home: { rotate: [52, -34, 0], zoom: 1.08 }, maxZoom: 22,
+    home: { rotate: [52, -34, 0], zoom: 1.08 }, maxZoom: 32,
     // How far from its middle a country's regions are kept in view, in radians (0.22: about 1,400 km)
     reach: { USA: 0.42, CAN: 0.44, MEX: 0.26, BRA: 0.36, ARG: 0.33, CHL: 0.36, RUS: 0.62, CHN: 0.38, IND: 0.28, IDN: 0.42, AUS: 0.36 }
   },
@@ -45,7 +45,7 @@ const REGION_DETAILS = {
     bubble: { yKey: "eu_unemployment", xKey: "eu_gdp_pps", xLog: true, yLog: false },
     featured: ["ITH5", "ITC4", "ITG1", "FR10", "DE21", "ES30", "ES51", "PL91", "AT13", "EL42", "SE11", "TR10"],
     starters: { left: ["ITH5"], right: ["ITC4", "ITG1", "ITA"] },
-    home: { rotate: [-12, -51, 0], zoom: 3 }, maxZoom: 30,
+    home: { rotate: [-12, -51, 0], zoom: 3 }, maxZoom: 42,
     reach: {}
   }
 };
@@ -262,5 +262,5 @@ function frameRegionsOf(country) {
   }
   const [[x0, y0], [x1, y1]] = extent();
   const size = Math.max(0.024, x1 - x0, y1 - y0);
-  flyTo(flat.rotate(), Math.max(1, Math.min(level.maxZoom, 1.75 / size)));
+  flyTo(flat.rotate(), Math.max(1, Math.min(level.maxZoom * 0.7, 1.75 / size))); // with the surroundings of a small one
 }

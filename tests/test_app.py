@@ -970,3 +970,35 @@ def test_notes_say_how_borders_are_drawn(open_app):
     assert "On the map" in notes and "part of China" in notes and "no opinion on the status" in notes
     page.click(".notes-more:has-text('borders')")
     assert page.locator("#help-borders").is_visible() and page.locator(".help-sources .stripes").count() == 1
+
+
+def dark_pixels(page, x0, y0, x1, y1):
+    """How much of a part of the globe, in shares of its radius from its centre, is outline."""
+    wait_for_globe(page)
+    return page.evaluate("""([x0, y0, x1, y1]) => {
+      const canvas = document.getElementById('globe'), scale = canvas.width / canvas.clientWidth;
+      const [x, y, r] = ['x', 'y', 'radius'].map(name => canvas.dataset[name] * scale);
+      const { data } = canvas.getContext('2d').getImageData(x + x0 * r, y + y0 * r, (x1 - x0) * r, (y1 - y0) * r);
+      let dark = 0;
+      for (let i = 0; i < data.length; i += 4) dark += data[i] < 110 && data[i + 1] < 110 && data[i + 2] < 110;
+      return dark;
+    }""", [x0, y0, x1, y1])
+
+
+def test_borders_are_drawn_around_disputed_areas_and_beyond_180_degrees(open_app):
+    page = open_app("#m=fertility&w=ITA&r=-77,-34,3")  # Kashmir in the middle
+    # Repeated patterns fail on some phones, and everything drawn after them is lost
+    page.add_init_script("CanvasRenderingContext2D.prototype.createPattern = () => { throw new Error('no patterns'); }")
+    page.reload()
+    assert dark_pixels(page, -0.04, -0.04, 0.04, 0.04) > 40
+    page = open_app("#m=fertility&w=ITA&r=175,-66,5")  # Russia's eastern end, at 185 degrees
+    assert dark_pixels(page, -0.05, -0.05, 0.05, 0.05) > 15
+
+
+def test_the_world_can_be_zoomed_in_further(open_app):
+    page = open_app("#m=gdppc&w=ITA&r=-12.5,-42,99")
+    wait_for_globe(page)
+    radius = int(page.get_attribute("#globe", "data-radius"))
+    page = open_app("#m=gdppc&w=ITA&r=-12.5,-42,1")
+    wait_for_globe(page)
+    assert round(radius / int(page.get_attribute("#globe", "data-radius"))) == 12

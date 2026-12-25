@@ -60,11 +60,9 @@ function borderMesh(topology, kinds, filter) {
 const isAgreed = (a, b) => a === b || b.kind !== "disputed";
 const DISPUTED_BORDER = { width: 0.9, dash: [3, 2.5] };
 
+const WORLD_VERSIONS = [BUNDLE.worldMap, simplifyTopology(BUNDLE.worldMap)];
 function worldBorders(isShown, color) {
-  const lines = filter => {
-    const mesh = borderMesh(BUNDLE.worldMap, ["countries", "disputed"], filter);
-    return [mesh, mesh];
-  };
+  const lines = filter => WORLD_VERSIONS.map(topology => borderMesh(topology, ["countries", "disputed"], filter));
   return [
     { versions: lines((a, b) => (isShown(a.id) || isShown(b.id)) && isAgreed(a, b)), color, width: 0.55 },
     { versions: lines((a, b) => isShown(b.id) && !isAgreed(a, b)), color, ...DISPUTED_BORDER }
@@ -74,12 +72,11 @@ function worldBorders(isShown, color) {
 // The areas whose status is not agreed. They have no colour, unless the source has figures for
 // just this area: then the region under it (one of "places") is coloured.
 const STRIPED_FILL = "#eef0ea";
-function stripedAreas(topology, coarse = topology, places = new Set()) {
+function stripedAreas(topology, coarse, places = new Set()) {
   const [detailed, simple] = [topology, coarse].map(t => topojson.feature(t, t.objects.disputed).features);
   return detailed.map((f, i) => {
     const { name, claim, region } = BUNDLE.disputed[f.id];
-    const geometries = topology === coarse ? [f.geometry] : [f.geometry, coarseGeometry(f.geometry, simple[i].geometry)];
-    return { id: f.id, name, claim, fill: places.has(region) ? null : STRIPED_FILL, ...shapeVersions(...geometries) };
+    return { id: f.id, name, claim, fill: places.has(region) ? null : STRIPED_FILL, ...shapeVersions(f.geometry, coarseGeometry(f.geometry, simple[i].geometry)) };
   });
 }
 
