@@ -118,7 +118,7 @@ function refreshGlobe() {
   renderLegendWorld();
   syncTimelineControls();
   if (searchResults.classList.contains("open")) renderSearch(searchResults, searchInput.value, closeSearch);
-  if (lastHover && tooltipEl.style.display === "block") showTooltip(lastHover.event, lastHover.shape);
+  if (lastHover && tooltipEl.style.display === "block") showTooltip(lastHover.event, lastHover.shape, lastHover.area);
 }
 
 // Another year, or newer values: the charts keep their curves

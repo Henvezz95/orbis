@@ -1,6 +1,7 @@
 // =========================================================================
 // NOTES ON THE DATA — the "i" under a chart, shown only when there is something to say:
 //     figures that are contested, or joined or calculated from several sources.
+//     For places with disputed borders, it also says how the map draws them.
 //     Written by hand in data/notes.json; the World Bank's own remarks on single countries are
 //     collected by scripts/prepare_notes.py. For groups the text is worked out here.
 // =========================================================================
@@ -9,6 +10,8 @@ const DATA_NOTES = BUNDLE.notes.notes.map(note => ({
   matches: new RegExp(note.topics.split(" ").map(topic => `^(${BUNDLE.notes.topics[topic]})`).join("|")),
   sources: note.sources.split(" ").map(key => BUNDLE.notes.sources[key])
 }));
+const BORDER_NOTES = new Map(BUNDLE.notes.borders.flatMap(({ places, text, sources }) =>
+  places.split(" ").map(place => [place, { place, text, sources: sources.split(" ").map(key => BUNDLE.notes.sources[key]) }])));
 const WORLD_BANK_NOTES = BUNDLE.notes.worldBank;
 const WORLD_BANK_SOURCE = [BUNDLE.notes.sources.wb];
 const codeOf = m => m.wbCode || m.key;
@@ -59,6 +62,8 @@ function dataNotes(m, ids) {
   return [...aboutPlaces, ...DATA_NOTES.filter(note => !note.place && note.matches.test(code))];
 }
 
+const borderNotes = ids => ids.filter(id => BORDER_NOTES.has(id)).map(id => BORDER_NOTES.get(id));
+
 // ---- The panel: from the bottom on phones, beside the button elsewhere ----
 const notesMenu = makeEl("div", "menu notes-menu");
 notesMenu.setAttribute("role", "dialog");
@@ -67,10 +72,21 @@ document.body.appendChild(notesMenu);
 let notesButton = null; // the one that opened it
 
 function fillNotes(panel, { metric, countries }) {
+  const [aboutData, aboutBorders] = [dataNotes(metric, countries), borderNotes(countries)];
+  addNotes(panel, aboutData, metric.label);
+  if (aboutData.length) addHelpLink(panel, "How the data is chosen ›", "help-data");
+  if (!aboutBorders.length) return;
+  panel.append(makeEl("div", "notes-part", "On the map"));
+  addNotes(panel, aboutBorders);
+  panel.append(makeEl("p", "notes-disclaimer", "Borders and names on the map express no opinion on the status of any territory."));
+  addHelpLink(panel, "How the borders are drawn ›", "help-borders");
+}
+
+function addNotes(panel, notes, generalTitle) {
   let place;
-  dataNotes(metric, countries).forEach(note => {
+  notes.forEach(note => {
     const block = makeEl("div", "data-note");
-    const title = note.place ? placeName(note.place) : metric.label;
+    const title = note.place ? placeName(note.place) : generalTitle;
     if (title !== place) block.append(makeEl("b", "", title));
     place = title;
     block.append(makeEl("p", "", note.text));
@@ -87,13 +103,16 @@ function fillNotes(panel, { metric, countries }) {
     }
     panel.append(block);
   });
-  const more = makeEl("button", "notes-more", "How the data is chosen ›");
-  more.addEventListener("click", () => {
+}
+
+function addHelpLink(panel, text, section) {
+  const link = makeEl("button", "notes-more", text);
+  link.addEventListener("click", () => {
     closeDataNotes();
     closePhonePanel();
-    openHelp("help-data");
+    openHelp(section);
   });
-  panel.append(more);
+  panel.append(link);
 }
 
 function openDataNotes(state) {

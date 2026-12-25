@@ -1,5 +1,5 @@
 """Browser smoke tests on the built page. The World Bank API is blocked, so they use the
-embedded snapshot; d3 and the map geometry still come from the CDN."""
+embedded snapshot; d3 still comes from the CDN."""
 import functools
 import http.server
 import json
@@ -923,3 +923,50 @@ def test_notes_on_phones(open_app):
     assert "average of its 11 members, weighted by population" in panel.inner_text() and "multinational" in panel.inner_text()
     panel.locator(".notes-more").tap()
     assert page.locator("#help-data").is_visible()
+
+
+def test_disputed_areas_are_striped_and_explained(open_app):
+    page = open_app("#m=gdppc&w=ITA&r=13.5,-25,3")  # Western Sahara in the middle
+    x, y = globe_centre(page)
+    page.mouse.move(x, y)
+    page.wait_for_selector("#globe-tooltip:has-text('Western Sahara')")
+    tooltip = page.locator("#globe-tooltip").inner_text()
+    assert "status not agreed" in tooltip and "Claimed by Morocco and by the Polisario Front" in tooltip
+    # Stripes: light and dark along a short line, where a country has one colour
+    colours = """([x, y]) => {
+      const canvas = document.getElementById('globe'), scale = canvas.width / canvas.clientWidth;
+      const { left, top } = canvas.getBoundingClientRect();
+      const row = canvas.getContext('2d').getImageData((x - left) * scale, (y - top) * scale, 16 * scale, 1).data;
+      return new Set(Array.from({ length: row.length / 4 }, (_, i) => Math.round(row[4 * i] / 24))).size;
+    }"""
+    wait_for_globe(page)
+    assert page.evaluate(colours, [x, y]) >= 3
+    page.mouse.click(x, y)
+    page.wait_for_timeout(300)
+    assert page.locator(WINDOWS).count() == 1  # nothing to open
+
+
+def test_a_region_in_a_disputed_area_keeps_its_figures(open_app):
+    page = open_app("#m=oe_population&w=IN01&r=-75.5,-33.9,8")
+    page.wait_for_selector(f"{WINDOWS} .popup-name:has-text('Jammu and Kashmir')")
+    wait_for_globe(page)
+    page.mouse.move(*globe_centre(page))
+    page.wait_for_selector("#globe-tooltip:has-text('Jammu and Kashmir')")
+    tooltip = page.locator("#globe-tooltip").inner_text()
+    assert "Status not agreed: administered by India, claimed by Pakistan" in tooltip and "No data" not in tooltip
+
+
+def test_taps_on_disputed_areas_explain_them(open_app):
+    page = open_app("#m=gdppc&w=ITA&r=13.5,-25,3", **PHONE)
+    sheet_height(page)
+    page.touchscreen.tap(*globe_centre(page))
+    page.wait_for_selector(".toast.show:has-text('Western Sahara: status not agreed')")
+
+
+def test_notes_say_how_borders_are_drawn(open_app):
+    page = open_app("#m=population&w=TWN")
+    page.locator(f"{WINDOWS} .notes-btn").click()
+    notes = page.locator(".notes-menu").inner_text()
+    assert "On the map" in notes and "part of China" in notes and "no opinion on the status" in notes
+    page.click(".notes-more:has-text('borders')")
+    assert page.locator("#help-borders").is_visible() and page.locator(".help-sources .stripes").count() == 1

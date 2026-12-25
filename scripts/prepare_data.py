@@ -127,7 +127,7 @@ def load_names(wb_countries: list) -> dict:
     """All World Bank economies, preferring the display names in data/countries.json."""
     names = {c["id"]: NAME_CLEANUP.get(c["name"], c["name"]) for c in wb_countries}
     own = json.loads((DATA / "countries.json").read_text(encoding="utf-8"))
-    names.update(dict(own.values()))
+    names.update(own)
     names.update({"XKX": "Kosovo", "TWN": "Taiwan", "VAT": "Vatican City", "WLD": "World"})
     return names
 

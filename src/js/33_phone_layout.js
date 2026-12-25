@@ -82,10 +82,9 @@ document.addEventListener("pointerdown", e => {
 // ---- Places on the globe ----
 const placeName = id => countryNames.get(id) || id;
 
-function pickPlaceOnPhone(iso3) {
+function pickPlaceOnPhone(iso3, name) {
   if (!hasAnyData(iso3)) {
-    const f = worldFeatures.find(x => x.properties.iso3 === iso3);
-    showToast(`${countryNames.get(iso3) || (f ? f.properties.displayName : iso3)}: ${(level.noDataText || "no data available").toLowerCase()}`);
+    showToast(`${countryNames.get(iso3) || name}: ${(level.noDataText || "no data available").toLowerCase()}`);
     return;
   }
   const target = phone.compareWith;

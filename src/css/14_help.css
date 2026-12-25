@@ -39,8 +39,16 @@
 .help-body td { padding: 4px 6px; vertical-align: top; }
 .help-body td:first-child { white-space: nowrap; font-weight: 700; color: var(--muted); width: 1%; }
 .help-body tr.sep td { border-top: 1px dashed #c8cdc4; padding-top: 8px; }
-.help-title { margin: 14px 6px 4px; padding-top: 10px; border-top: 1px dashed #c8cdc4; font-size: 12px; }
+.help-title { margin: 14px 6px 4px; padding-top: 10px; border-top: 1px dashed #c8cdc4; font-size: 12px; scroll-margin-top: 26px; } /* below the bar */
 .help-sources td { line-height: 1.4; }
+.help-intro { margin: 2px 6px 8px; font-size: 11px; line-height: 1.5; }
+.stripes { /* like the disputed areas on the globe */
+  display: inline-block;
+  width: 26px;
+  height: 14px;
+  border: 1px dashed #2a2f36;
+  background: repeating-linear-gradient(135deg, #eef0ea 0 3.4px, #979b98 3.4px 5px);
+}
 .help-about {
   margin: 10px 6px 0;
   padding-top: 8px;
@@ -64,3 +72,4 @@ kbd {
   text-align: center;
   color: var(--text);
 }
+.phone .help-title { scroll-margin-top: 48px; }

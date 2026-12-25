@@ -1,28 +1,28 @@
 // =========================================================================
-// LOAD WORLD TOPOLOGY + START
+// WORLD MAP + START
 // =========================================================================
 const initBanner = document.getElementById("init-banner");
 initBanner.style.display = "block";
 
-const TOPO_URLS = [
-  "https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json",
-  "https://unpkg.com/world-atlas@2/countries-110m.json"
-];
-
-async function loadWorldTopology() {
-  for (const url of TOPO_URLS) {
-    try {
-      const resp = await fetch(url);
-      if (!resp.ok) continue;
-      return await resp.json();
-    } catch (_) {
-      // Try next CDN
-    }
-  }
-  throw new Error("Could not load world-atlas TopoJSON from CDN.");
+// The countries, and between them the areas whose status is not agreed (scripts/borders.py)
+function buildWorldMap() {
+  const { countries } = BUNDLE.worldMap.objects;
+  return {
+    places: topojson.feature(BUNDLE.worldMap, countries).features.map(f => {
+      if (hasAnyData(f.id)) countryAnchor.set(f.id, mainLandmassCentroid(f));
+      return { id: f.id, name: countryNames.get(f.id) || WITHOUT_DATA[f.id], isPlace: true, ...shapeVersions(f.geometry) };
+    }),
+    others: [],
+    striped: stripedAreas(BUNDLE.worldMap),
+    dots: Object.entries(BUNDLE.smallPlaces).map(([id, place]) => {
+      countryAnchor.set(id, place);
+      return { id, name: placeName(id), isPlace: true, at: Array.from(unitVectors([place])) };
+    }),
+    lines: worldBorders(() => true, "#2a2f36")
+  };
 }
 
-// Initial UI state (works even before the map geometry arrives)
+// Initial UI state (works even before the map is drawn)
 renderBar();
 renderLegend();
 recomputeRanks();
@@ -37,33 +37,11 @@ function openDefaultWindows() {
   createWindow(level.starters.right, computePopupPosition("right"));
 }
 
-loadWorldTopology()
-  .then(world => {
+// Once the files after this one have run
+Promise.resolve()
+  .then(() => {
     initBanner.style.display = "none";
-    const geo = topojson.feature(world, world.objects.countries);
-
-    worldFeatures = geo.features.map(f => {
-      const rawId = String(f.id ?? "").padStart(3, "0");
-      const mapped = ISO_NUM_MAP[rawId] || ISO_NUM_MAP[String(f.id)];
-      const featName = (f.properties && f.properties.name) || "Unknown";
-      const iso3 = mapped ? mapped[0] : (NAME_TO_ISO3[featName] || `ID_${rawId}`);
-      const name = countryNames.get(iso3) || (mapped ? mapped[1] : featName);
-      f.properties = { ...f.properties, iso3, displayName: name };
-      if (hasAnyData(iso3)) countryAnchor.set(iso3, mainLandmassCentroid(f));
-      return f;
-    });
-    const borders = drawableLines(topojson.mesh(world, world.objects.countries));
-    worldMap = {
-      places: worldFeatures.map(f => ({
-        id: f.properties.iso3, name: f.properties.displayName, isPlace: true, ...shapeVersions(f.geometry)
-      })),
-      others: [],
-      dots: Object.entries(BUNDLE.smallPlaces).map(([id, place]) => {
-        countryAnchor.set(id, place);
-        return { id, name: placeName(id), isPlace: true, at: Array.from(unitVectors([place])) };
-      }),
-      lines: [{ versions: [borders, borders], color: "#2a2f36", width: 0.55 }]
-    };
+    worldMap = buildWorldMap();
     updateCountryFills();
     globeCanvas.dataset.ready = "";
     redrawGlobe();
@@ -79,7 +57,8 @@ loadWorldTopology()
     setTimeout(startWebGl, 400);
   })
   .catch(err => {
-    initBanner.innerHTML = `<strong>Map geometry could not load.</strong><br/><span style="color:#5b636e;">An active internet connection is required to fetch D3 &amp; world-atlas TopoJSON.</span><br/><small>${err.message}</small>`;
+    initBanner.style.display = "block";
+    initBanner.innerHTML = `<strong>The map could not be drawn.</strong><br/><small>${err.message}</small>`;
   });
 
 // The window was resized, or the tablet turned

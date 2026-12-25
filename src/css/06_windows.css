@@ -347,3 +347,6 @@ button.notes-btn:hover, .notes-btn[aria-expanded="true"] { background: var(--acc
   cursor: pointer;
 }
 .notes-more:hover { text-decoration: underline; }
+.notes-part { padding: 6px 10px; border-top: 1.5px solid var(--win-bar); background: #e9ebe5; font-weight: 700; }
+.notes-title + .notes-part, .ph-panel-title + .notes-part { border-top: none; }
+.notes-disclaimer { margin: 0; padding: 0 10px 8px; font-size: 10px; line-height: 1.5; color: var(--muted); }

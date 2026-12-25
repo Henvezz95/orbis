@@ -37,7 +37,9 @@ one for each further indicator (`world-regions/`, `imf/`). It loads d3, earcut a
 | `src/index.html` | Page markup |
 | `src/css/`, `src/js/` | Styles and code by feature, joined in file-name order |
 | `data/events.json` | Wars, crises and other events (edit by hand) |
-| `data/countries.json` | Map ids, country codes and display names (edit by hand) |
+| `data/countries.json` | Country codes and display names (edit by hand) |
+| `data/world_map.json` | Shapes of the countries and of disputed areas (generated) |
+| `data/disputed_areas.json` | Areas whose status is not agreed: names and claims (edit by hand) |
 | `data/owid_charts.json` | Our World in Data charts in the indicator list (edit by hand) |
 | `data/region_names.json`, `data/world_region_names.json` | Short names and other search terms for regions (edit by hand) |
 | `data/world_region_shapes.json` | Which map shapes make up each OECD region (edit by hand) |
@@ -60,8 +62,28 @@ The globe is a canvas (`src/js/07_globe_canvas.js`). While it moves, the graphic
 WebGL (`07_globe_webgl.js`); without WebGL, the canvas does both. On phones, charts more than a screen
 away are redrawn later (`16_window_refresh.js`): redraw charts through `whenNear()`.
 
-GitHub Pages allows about 100 GB of downloads a month, so weight matters. The page is about 0.45 MB
+GitHub Pages allows about 100 GB of downloads a month, so weight matters. The page is about 0.5 MB
 compressed; larger data belongs in a file of its own, downloaded when someone opens it.
+
+### Borders
+
+All three maps follow the same rules (`scripts/borders.py`, explained in the app under Help and sources):
+
+1. A place has a shape or a dot of its own if the sources publish figures for it. So Taiwan is
+   separate, although the World Bank draws it as part of China.
+2. Borders are those of the World Bank's Official Boundaries.
+3. Areas whose status the World Bank lists as undetermined are striped and belong to no country.
+
+The maps express no opinion on the status of any territory. To rebuild them (needs Node.js and
+`pip install shapely`; the first run downloads 160 MB):
+
+```sh
+python scripts/prepare_world_map.py
+python scripts/prepare_region_map.py        # Europe's regions
+python scripts/prepare_world_region_map.py  # the OECD's regions
+```
+
+What a chart says about the borders of a place is in `data/notes.json`, under `borders`.
 
 ### Tests
 
@@ -123,7 +145,8 @@ listed, with the reason, in `scripts/prepare_world_regions.py`.
 | [United Nations](https://population.un.org/wpp/) | World Population Prospects | CC BY 3.0 IGO |
 | [Eurostat](https://ec.europa.eu/eurostat) | European regions | [CC BY 4.0](https://ec.europa.eu/eurostat/help/copyright-notice) |
 | [OECD](https://www.oecd.org/en/topics/regions-cities-and-local-statistics) | The world's regions (*Regions, Cities and Local Areas* database) | [Free to use with attribution](https://www.oecd.org/en/about/terms-conditions.html); adapted, not an official OECD view |
-| [Natural Earth](https://www.naturalearthdata.com) | Country shapes, via world-atlas; regions outside Europe | Public domain |
+| [World Bank Official Boundaries](https://datacatalog.worldbank.org/search/dataset/0038272/world-bank-official-boundaries) | Countries and disputed areas; adapted | CC BY 4.0 |
+| [Natural Earth](https://www.naturalearthdata.com) | Regions outside Europe, Antarctica, southern Kuril Islands | Public domain |
 | [geoBoundaries](https://www.geoboundaries.org) | Costa Rica, and part of Indonesia (BPS, WFP and OCHA) | Public domain; CC BY 3.0 IGO |
 | [Eurostat GISCO](https://ec.europa.eu/eurostat/web/gisco/geodata/statistical-units) | Region boundaries, © EuroGeographics for the administrative boundaries | Non-commercial use only |
 

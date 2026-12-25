@@ -1,10 +1,11 @@
 // =========================================================================
 // DRAWING THE GLOBE — on a canvas, instead of an element per country, so that it turns
 // smoothly on phones and tablets. While it moves, 07_globe_webgl.js draws it if it can.
-//     A map is { places, others, dots, lines }:
+//     A map is { places, others, striped, dots, lines }:
 //       places    shapes coloured by the indicator, others: shapes around them
+//       striped   areas whose status is not agreed: { id, name, claim, fill, ... }, on top of the others
 //       dots      { id, name, at, fill, outline }: places too small for a shape, such as Malta
-//       lines     borders, each drawn once: [{ versions, color, width }]
+//       lines     borders, each drawn once: [{ versions, color, width, dash }]
 //     A shape is { id, name, versions, polygons, fill, outline }. Its versions, detailed and coarse,
 //     hold the points as unit vectors, so turning the globe takes two multiplications each.
 //     Skipped: shapes behind the globe or outside the screen. While the globe is small or
@@ -59,7 +60,18 @@ function shapeVersions(...geometries) {
   });
   return { versions: [versions[0], versions[versions.length - 1]], polygons };
 }
-const drawableLines = mesh => mesh.coordinates.map(line => drawable([line]));
+const drawableLines = mesh => mesh.coordinates.flatMap(withoutEdges).map(line => drawable([line]));
+
+// The shape of Antarctica runs along the edges of a flat map, which are no coasts
+function withoutEdges(line) {
+  const isEdge = ([lon, lat], [lon2, lat2]) => (Math.abs(lon) > 179.9 && Math.abs(lon2) > 179.9) || (lat < -89 && lat2 < -89);
+  const parts = [[]];
+  line.forEach((point, i) => {
+    if (i && isEdge(line[i - 1], point)) parts.push([]);
+    parts[parts.length - 1].push(point);
+  });
+  return parts.filter(part => part.length > 1);
+}
 
 // ---- What the projection currently shows ----
 function currentView() {
@@ -139,8 +151,39 @@ function fillShape(shape, view) {
   if (seen === OUT_OF_VIEW) return;
   globeCtx.beginPath();
   lines.forEach(line => traceLine(line, view, seen === ACROSS_EDGE, true));
-  globeCtx.fillStyle = shape.fill;
-  globeCtx.fill();
+  if (shape.fill) {
+    globeCtx.fillStyle = shape.fill;
+    globeCtx.fill();
+  }
+  if (shape.claim) {
+    globeCtx.fillStyle = stripesAt(shape, view);
+    globeCtx.fill();
+  }
+}
+
+// Diagonal stripes: always equally wide on screen, but they move along with the area.
+// 07_globe_webgl.js draws the same ones.
+const STRIPES = { period: 7, width: 1.5, color: [31, 36, 43], alpha: 0.45 }; // px; the period is measured along the screen's edge
+const stripeTiles = new Map(); // size in pixels -> pattern
+function stripesAt({ versions: [{ cap }] }, { cx, cy, right, up }) {
+  const { period, width, color, alpha } = STRIPES;
+  const size = Math.round(period * globeCtx.getTransform().a);
+  if (!stripeTiles.has(size)) {
+    const tile = new ImageData(size, size);
+    for (let i = 0; i < size * size; i++) {
+      const along = (((i % size) + Math.floor(i / size) + 1) * period / size) % period;
+      const outside = Math.abs(along - period / 2) * Math.SQRT1_2 - width / 2;
+      tile.data.set([...color, 255 * alpha * Math.max(0, Math.min(1, 0.5 - outside * size / period))], i * 4);
+    }
+    const canvas = Object.assign(document.createElement("canvas"), { width: size, height: size });
+    canvas.getContext("2d").putImageData(tile, 0, 0);
+    stripeTiles.set(size, globeCtx.createPattern(canvas, "repeat"));
+  }
+  const k = projection.scale();
+  const pattern = stripeTiles.get(size);
+  pattern.setTransform(new DOMMatrix([period / size, 0, 0, period / size,
+    cx + k * (cap.x * right[0] + cap.y * right[1]), cy - k * (cap.x * up[0] + cap.y * up[1] + cap.z * up[2])]));
+  return pattern;
 }
 
 function strokeLines(list, view, color, width) {
@@ -214,7 +257,12 @@ function paintGlobe(isMoving) {
     map.places.forEach(shape => fillShape(shape, view));
     const hoveredShape = hovered && hovered.isPlace && !hovered.at ? hovered : null;
     if (hoveredShape) fillShape({ ...hovered, fill: d3.color(hovered.fill).darker(0.234) }, view);
-    map.lines.forEach(({ versions, color, width: lineWidth }) => strokeLines(versions[view.version], view, color, lineWidth));
+    map.striped.forEach(shape => fillShape(shape, view));
+    map.lines.forEach(({ versions, color, width: lineWidth, dash }) => {
+      globeCtx.setLineDash(dash && !isMoving ? dash : []);
+      strokeLines(versions[view.version], view, color, lineWidth);
+    });
+    globeCtx.setLineDash([]);
     map.places.forEach(shape => {
       if (shape.outline) strokeLines([shape.versions[view.version]], view, shape.outline, 1.6);
     });
@@ -323,17 +371,21 @@ function dotNear(x, y, reach) {
   return best;
 }
 
-// ---- Which shape is at a point of the canvas ----
-function shapeAt(x, y, dotReach = 2) {
+// ---- What is at a point of the canvas: { shape, area }, where area is a disputed one ----
+function findAt(x, y, dotReach = 2) {
   const map = currentMap();
   const view = currentView();
   const dot = map && dotReach && dotNear(x, y, dotReach);
-  if (dot) return dot.shape;
+  if (dot) return { shape: dot.shape };
   const [across, along] = [(x - view.cx) / view.k, (view.cy - y) / view.k];
   const depth = 1 - across * across - along * along;
-  if (!map || depth < 0) return null;
+  if (!map || depth < 0) return { shape: null };
   const point = view.right.map((v, i) => v * across + view.up[i] * along + view.toward[i] * Math.sqrt(depth));
-  return [...map.places, ...map.others].find(shape => containsPoint(shape.versions[view.version], point)) || null;
+  const find = shapes => shapes.find(shape => containsPoint(shape.versions[view.version], point));
+  const place = find(map.places);
+  const area = find(map.striped);
+  // A region with figures of its own can lie in a disputed area, or partly
+  return place ? { shape: place, area } : { shape: area || find(map.others) || null };
 }
 
 // Seen from right above the point, an odd number of sides cross the way out of the shape

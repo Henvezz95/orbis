@@ -5,20 +5,18 @@ Run by hand when the OECD changes its territorial grid. Needs "pip install shape
   European countries   Eurostat GISCO, (c) EuroGeographics for the administrative boundaries
   Costa Rica           geoBoundaries cantons (public domain)
   North Kalimantan     geoBoundaries districts, from BPS, WFP and OCHA (CC BY 3.0 IGO)
+  disputed areas and Palestine: World Bank Official Boundaries (CC BY 4.0), see borders.py
   everything else      Natural Earth 1:10m states and provinces, without lakes (public domain)
 data/world_region_shapes.json says which Natural Earth shapes or cantons make up each region.
 """
 import json
-import subprocess
-import tempfile
 from collections import defaultdict
-from math import radians, sin
-from pathlib import Path
 
 from shapely import make_valid
-from shapely.geometry import MultiPolygon, Polygon, mapping, shape
+from shapely.geometry import box, shape
 from shapely.ops import unary_union
 
+from borders import area, feature, load, main_parts, polygons, read_topology, to_topology
 from common import DATA, fetch
 
 NATURAL_EARTH = ("https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/"
@@ -31,53 +29,16 @@ NUTS_FIX = {"IS001": "IS01", "IS002": "IS02"}  # Iceland's two OECD regions are 
 NORTH_KALIMANTAN = {"Bulungan", "Kota Tarakan", "Malinau", "Nunukan", "Tana Tidung"}
 CRIMEA = {"UA-43", "UA-40"}  # drawn with Ukraine, as in the Eurostat map
 # Natural Earth's own codes -> the codes used in the app
-COUNTRY_FIX = {"KOS": "XKX", "PSX": "PSE", "SAH": "ESH", "SDS": "SSD", "SOL": "SOM", "KAB": "KAZ"}
-NAMES = {"ESH": "Western Sahara", "ATF": "French Southern Lands", "SGS": "South Georgia", "FLK": "Falkland Islands"}
-SKIPPED = {"CRI", "CYN", "ATA", "KAS"}  # shapes from other sources, Antarctica and a disputed glacier
+COUNTRY_FIX = {"KOS": "XKX", "SDS": "SSD", "SOL": "SOM", "KAB": "KAZ"}
+NAMES = {"ATF": "French Southern Lands"}
+NORTH_OF_WESTERN_SAHARA = box(-20, 27.6667, 0, 40)
+# Shapes from other sources, Antarctica, and what Natural Earth has for some disputed areas
+SKIPPED = {"CRI", "CYN", "ATA", "KAS", "SAH", "PSX", "FLK", "SGS"}
+ENTIRELY_DISPUTED = "IN01"  # Jammu and Kashmir: its shape is that of the disputed area
 SMALLEST_PART = 400  # km2; smaller islands are left out unless they matter for their region
 SMALLEST_COUNTRY = 2000
 SMALL_REGION = 6000
 DETAIL = {"small region": 2500, "region": 7000, "country": 20000}  # metres
-
-
-def polygons(geometry) -> list:
-    if geometry.geom_type == "Polygon":
-        return [geometry]
-    return [p for part in getattr(geometry, "geoms", []) for p in polygons(part)]
-
-
-def area(polygon) -> float:
-    """Area in km2 on the sphere."""
-    def ring(points):
-        points = list(points.coords)
-        return abs(sum(radians(x2 - x1) * (2 + sin(radians(y1)) + sin(radians(y2)))
-                       for (x1, y1), (x2, y2) in zip(points, points[1:])) * 6371.0088 ** 2 / 2)
-    return ring(polygon.exterior) - sum(ring(hole) for hole in polygon.interiors)
-
-
-def read_topology(topology: dict):
-    """Yield (properties, geometry) of every shape in a quantized TopoJSON file."""
-    (sx, sy), (tx, ty) = topology["transform"]["scale"], topology["transform"]["translate"]
-    arcs = []
-    for arc in topology["arcs"]:
-        x = y = 0
-        points = []
-        for dx, dy in arc:
-            x, y = x + dx, y + dy
-            points.append((x * sx + tx, y * sy + ty))
-        arcs.append(points)
-
-    def ring(indices):
-        points = []
-        for i in indices:
-            arc = arcs[i] if i >= 0 else arcs[~i][::-1]
-            points += arc[1:] if points else arc
-        return points
-
-    for item in next(iter(topology["objects"].values()))["geometries"]:
-        if item.get("arcs"):
-            parts = [item["arcs"]] if item["type"] == "Polygon" else item["arcs"]
-            yield item["properties"], make_valid(MultiPolygon([Polygon(ring(p[0]), [ring(h) for h in p[1:]]) for p in parts]))
 
 
 def geoboundaries(country: str) -> dict:
@@ -85,15 +46,8 @@ def geoboundaries(country: str) -> dict:
     return {f["properties"]["shapeName"]: make_valid(shape(f["geometry"])) for f in json.loads(fetch(link))["features"]}
 
 
-def main_parts(geometry, smallest: float):
-    """Drop small islands, but keep any that is at least a fifth of the largest part."""
-    parts = [(area(p), p) for p in polygons(geometry)]
-    limit = min(smallest, max(size for size, _ in parts) / 5)
-    return MultiPolygon([p for size, p in parts if size >= limit])
-
-
-def collect() -> tuple[dict, dict]:
-    """{region: geometry} and {country: geometry} for the countries without regional data."""
+def collect() -> tuple[dict, dict, dict]:
+    """{region: geometry}, {country: geometry} for the countries without regional data, {disputed area: geometry}."""
     regions = json.loads((DATA / "world_regions.json").read_text(encoding="utf-8"))["regions"]
     assigned = json.loads((DATA / "world_region_shapes.json").read_text(encoding="utf-8"))
     parts, others = defaultdict(list), defaultdict(list)
@@ -131,36 +85,40 @@ def collect() -> tuple[dict, dict]:
     missing = set(regions) - set(parts)
     if missing:
         raise ValueError(f"no shape for {sorted(missing)}")
-    others = {code: unary_union(g) for code, g in others.items()}
-    others = {code: g for code, g in others.items() if sum(map(area, polygons(g))) >= SMALLEST_COUNTRY}
-    return {code: unary_union(parts[code]) for code in regions}, others
+    countries, disputed = load()
+    others["PSE"] = [countries["PSE"]]
+    others["MAR"] = [unary_union(others["MAR"]).intersection(NORTH_OF_WESTERN_SAHARA)]
+    apart = unary_union([*disputed.values(), countries["PSE"]])
+    regions = {code: unary_union(parts[code]).difference(apart) for code in regions}
+    others = {code: unary_union(g) if code == "PSE" else unary_union(g).difference(apart) for code, g in others.items()}
+    return regions, {code: g for code, g in others.items() if sum(map(area, polygons(g))) >= SMALLEST_COUNTRY}, disputed
 
 
 def main() -> None:
-    regions, others = collect()
+    regions, others, disputed = collect()
     info = json.loads((DATA / "world_regions.json").read_text(encoding="utf-8"))["regions"]
+    # Two regions of India lie in disputed areas, one of them entirely
+    covered = {details["region"]: key for key, details in
+               json.loads((DATA / "disputed_areas.json").read_text(encoding="utf-8")).items() if "region" in details}
     features = []
-    for kind, shapes, smallest in (("region", regions, SMALLEST_PART), ("country", others, SMALLEST_COUNTRY)):
+    for kind, shapes, smallest in (("region", regions, SMALLEST_PART), ("country", others, SMALLEST_COUNTRY),
+                                   ("disputed", disputed, 0)):
         for code, geometry in shapes.items():
-            size = "small region" if kind == "region" and sum(map(area, polygons(geometry))) < SMALL_REGION else kind
-            features.append({"type": "Feature", "properties": {"id": code, "kind": kind, "detail": DETAIL[size]},
-                             "geometry": mapping(main_parts(geometry, smallest))})
-    with tempfile.TemporaryDirectory() as folder:
-        source, target = Path(folder, "all.geojson"), Path(folder, "out.json")
-        source.write_text(json.dumps({"type": "FeatureCollection", "features": features}), encoding="utf-8")
-        # "clean" closes the thin gaps between shapes of different origin, so borders are shared
-        subprocess.run(["npx", "--yes", "mapshaper", str(source), "-clean", "gap-fill-area=3000km2", "sliver-control=1",
-                        "-simplify", "weighted", "keep-shapes", "variable", "interval=detail",
-                        "-clean", "-split", "kind", "-o", str(target), "format=topojson", "quantization=12000",
-                        "id-field=id"], check=True)
-        topology = json.loads(target.read_text(encoding="utf-8"))
+            if code == ENTIRELY_DISPUTED:
+                continue
+            small = kind != "country" and sum(map(area, polygons(geometry))) < SMALL_REGION or code == "PSE"
+            detail = DETAIL["small region" if small else "region" if kind == "disputed" else kind]
+            features.append(feature(code, kind, detail, geometry if code == "PSE" else main_parts(geometry, smallest)))
+    topology = to_topology(features, 20000)
     objects = topology["objects"]
     objects["regions"], objects["neighbours"] = objects.pop("region"), objects.pop("country")
-    for shape_ in objects["regions"]["geometries"]:
-        shape_["properties"] = {"country": info[shape_["id"]]["country"]}
-    for shape_ in objects["neighbours"]["geometries"]:
-        code = shape_["id"]
-        shape_["properties"] = {"name": NAMES[code]} if code in NAMES else {}
+    arcs_of = {item["id"]: item["arcs"] if item["type"] == "MultiPolygon" else [item["arcs"]]
+               for kind in ("regions", "disputed") for item in objects[kind]["geometries"]}
+    objects["regions"]["geometries"] = [
+        {"type": "MultiPolygon", "arcs": arcs_of.get(code, []) + arcs_of.get(covered.get(code), []), "id": code,
+         "properties": {"country": info[code]["country"]}} for code in info]
+    for item in objects["neighbours"]["geometries"]:
+        item["properties"] = {"name": NAMES[item["id"]]} if item["id"] in NAMES else {}
     path = DATA / "world_region_map.json"
     path.write_text(json.dumps(topology, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     print(f"Wrote {path.name} ({path.stat().st_size / 1e6:.2f} MB): {len(regions)} regions, {len(others)} other countries")

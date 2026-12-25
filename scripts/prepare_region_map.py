@@ -2,10 +2,14 @@
 
 Run by hand when Eurostat publishes a new NUTS version (about every three years).
 Neighbouring countries without regional data come from the same source, so that their
-borders and coasts match the regions.
+borders and coasts match the regions. Disputed areas follow borders.py: Western Sahara is one in
+this source too, and the Golan Heights are cut out of Syria. Needs what prepare_world_map.py needs.
 """
 import json
 
+from shapely.ops import unary_union
+
+from borders import area, feature, load, polygons, read_topology, to_topology
 from common import DATA, fetch
 
 GISCO = "https://gisco-services.ec.europa.eu/distribution/v2"
@@ -51,15 +55,28 @@ def describe_region(p: dict):
     return p["NUTS_ID"], {"name": SINGLE_REGION.get(country, p["NAME_LATN"].strip()), "country": p["ISO3_CODE"]}
 
 
-def describe_neighbour(p: dict):
-    return (p["ISO3_CODE"], {"name": p["NAME_ENGL"]}) if p.get("ISO3_CODE") in NEIGHBOURS else None
+def prepare_neighbours(countries: dict) -> dict:
+    shapes = {info["ISO3_CODE"]: (info["NAME_ENGL"], geometry) for info, geometry in read_topology(countries)
+              if info.get("ISO3_CODE") in NEIGHBOURS}
+    geometry = {code: g for code, (_, g) in shapes.items()}
+    golan = load()[1]["golan_heights"].difference(geometry["ISR"])
+    # What is left of Syria on the far side of the Golan Heights is only a difference between the two sources
+    syria = polygons(geometry["SYR"].difference(golan))
+    largest = max(syria, key=area)
+    disputed = {"golan_heights": unary_union([golan, *(p for p in syria if p is not largest)]), "western_sahara": geometry.pop("ESH")}
+    geometry["SYR"] = largest
+    topology = to_topology([*(feature(code, "neighbours", 0, g) for code, g in geometry.items()),
+                            *(feature(code, "disputed", 0, g) for code, g in disputed.items())], 100000, steps=[])
+    for item in topology["objects"]["neighbours"]["geometries"]:
+        item["properties"] = {"name": shapes[item["id"]][0]}
+    return topology
 
 
 def main() -> None:
     regions = json.loads(fetch(f"{GISCO}/nuts/topojson/NUTS_RG_{SCALE}_{VERSION}_4326_LEVL_2.json"))
     countries = json.loads(fetch(f"{GISCO}/countries/topojson/CNTR_RG_{SCALE}_2024_4326.json"))
     out = {"regions": subset(regions, "regions", describe_region),
-           "neighbours": subset(countries, "neighbours", describe_neighbour)}
+           "neighbours": prepare_neighbours(countries)}
     path = DATA / "region_map.json"
     path.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     print(f"Wrote {path.name} ({path.stat().st_size / 1e6:.2f} MB)")

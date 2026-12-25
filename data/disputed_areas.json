@@ -1,0 +1,17 @@
+{
+  "jammu_kashmir_india": { "name": "Jammu and Kashmir", "claim": "administered by India, claimed by Pakistan", "in_file": ["Jammu and Kashmir"], "around": [76.5, 34.0], "region": "IN01" },
+  "jammu_kashmir_pakistan": { "name": "Jammu and Kashmir", "claim": "administered by Pakistan, claimed by India", "in_file": ["Jammu and Kashmir"], "around": [75.4, 34.9] },
+  "karakoram": { "name": "Karakoram Range", "claim": "administered by China, claimed by India", "in_file": ["Karakoram Range"] },
+  "aksai_chin": { "name": "Aksai Chin", "claim": "administered by China, claimed by India", "in_file": ["Aksai Chin"] },
+  "arunachal_pradesh": { "name": "Arunachal Pradesh", "claim": "administered by India, claimed by China", "in_file": ["Arunachal Pradesh"], "region": "IN07" },
+  "india_china_border": { "name": "Border areas of India and China", "claim": "claimed by both countries", "in_file": ["Chumar East", "Chumar West", "Demchok", "Jadh Ganga Valley", "Kauirik", "Lapthal", "Shipki Pass"] },
+  "kalapani": { "name": "Kalapani", "claim": "administered by India, claimed by Nepal", "in_file": ["Kalapani"] },
+  "doklam": { "name": "Doklam", "claim": "claimed by Bhutan and China", "in_file": ["Doklam"] },
+  "western_sahara": { "name": "Western Sahara", "claim": "claimed by Morocco and by the Polisario Front", "in_file": ["Western Sahara"] },
+  "golan_heights": { "name": "Golan Heights", "claim": "administered by Israel, claimed by Syria", "in_file": ["Golan Heights", "Shebaa Farms Dispute"] },
+  "abyei": { "name": "Abyei", "claim": "claimed by Sudan and South Sudan", "in_file": ["Abyei"] },
+  "ilemi": { "name": "Ilemi Triangle", "claim": "claimed by Kenya and South Sudan", "in_file": ["Ilemi Triangle"] },
+  "falklands": { "name": "Falkland Islands (Malvinas)", "claim": "administered by the United Kingdom, claimed by Argentina", "in_file": ["Falkland Islands"] },
+  "south_georgia": { "name": "South Georgia and South Sandwich Islands", "claim": "administered by the United Kingdom, claimed by Argentina", "in_file": ["South Georgia and South Sandwich Islands"] },
+  "southern_kurils": { "name": "Southern Kuril Islands", "claim": "administered by Russia, claimed by Japan", "in_file": [] }
+}

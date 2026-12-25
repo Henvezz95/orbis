@@ -31,8 +31,6 @@ const projection = d3.geoOrthographic()
   .rotate([-14, -36, 0]) // Centered nicely on Europe/Mediterranean at load
   .clipAngle(90);
 
-let worldFeatures = [];
-
 // Move the globe, keeping the zoom level
 function placeGlobe({ cx, cy, scale }) {
   const zoom = projection.scale() / baseScale;
@@ -182,7 +180,7 @@ function focusCountry(iso3) {
 
 // ---- The place under the mouse or the finger ----
 let hovered = null;   // shape under the mouse
-let lastHover = null; // { event, shape }: keeps the tooltip in sync when the indicator or the year changes
+let lastHover = null; // { event, shape, area }: keeps the tooltip in sync when the indicator or the year changes
 
 function setHovered(shape) {
   if (shape === hovered) return;
@@ -199,13 +197,13 @@ function hideTooltip() {
 
 globeCanvas.addEventListener("pointermove", event => {
   if (event.pointerType === "touch" || activePointers.size) return; // the globe is being turned
-  const shape = shapeAt(...d3.pointer(event, globeCanvas));
+  const { shape, area } = findAt(...d3.pointer(event, globeCanvas));
   if (!shape) {
     hideTooltip();
     return;
   }
   setHovered(shape);
-  showTooltip(event, shape);
+  showTooltip(event, shape, area);
 });
 globeCanvas.addEventListener("pointerleave", hideTooltip);
 
@@ -215,21 +213,43 @@ globeCanvas.addEventListener("click", event => {
   const isTouch = phone.on || event.pointerType === "touch";
   // Fingers are wide: a tap in the sea next to a small island or country counts for it. On land,
   // the dot of a microstate needs a larger map, or it would get the taps on the country around it.
-  const shape = shapeAt(x, y, !isTouch || projection.scale() > 450 ? 2 : 0);
+  const { shape } = findAt(x, y, !isTouch || projection.scale() > 450 ? 2 : 0);
   const near = !shape && isTouch && currentMap() && smallPlaceNear(x, y, { size: 22, reach: 12 });
-  if (shape || near) pickPlace(event, (shape || near.shape).id);
+  if (shape && shape.claim) {
+    if (isTouch) showToast(`${shape.name}: ${NOT_AGREED}, so no data. It is ${shape.claim}.`);
+  } else if (shape || near) {
+    pickPlace(event, shape || near.shape);
+  }
 });
 
 // A click or tap on a place opens its chart, or adds it to a comparison
-function pickPlace(event, iso3) {
-  if (phone.on) pickPlaceOnPhone(iso3);
+function pickPlace(event, { id: iso3, name }) {
+  if (phone.on) pickPlaceOnPhone(iso3, name);
   else if (event.shiftKey) addToFrontWindow(iso3);
   else openCountryWindow(iso3);
 }
 
-function showTooltip(event, shape) {
-  lastHover = { event, shape };
+const NOT_AGREED = "status not agreed";
+const capitalized = text => text[0].toUpperCase() + text.slice(1);
+function showTooltip(event, shape, area) {
+  lastHover = { event, shape, area };
+  fillTooltip(shape, area);
+  tooltipEl.style.display = "block";
+  const w = tooltipEl.offsetWidth || 190;
+  const h = tooltipEl.offsetHeight || 85;
+  tooltipEl.style.left = `${Math.min(window.innerWidth - w - 6, event.clientX + 14)}px`;
+  tooltipEl.style.top = `${Math.min(window.innerHeight - h - 6, event.clientY + 14)}px`;
+}
+
+function fillTooltip(shape, area) {
   const iso3 = shape.id;
+  if (shape.claim) {
+    ttName.textContent = shape.name;
+    ttVal.textContent = "No data";
+    ttYear.textContent = NOT_AGREED;
+    ttHint.textContent = capitalized(shape.claim);
+    return;
+  }
   const m = activeMetric;
   ttName.textContent = countryNames.get(iso3) || shape.name;
   const pt = pointAt(m, iso3, viewYear);
@@ -244,6 +264,7 @@ function showTooltip(event, shape) {
     if (eventsLocal && viewYear !== null) {
       localEventsAt(iso3, viewYear).forEach(ev => lines.push(`<span style="color:var(--accent)">&#9873; ${eventLabel(ev)}</span>`));
     }
+    if (area) lines.push(`${capitalized(NOT_AGREED)}: ${area.claim}`);
     lines.push("Click: chart · Shift+click: compare");
     ttHint.innerHTML = lines.join("<br>");
   } else {
@@ -254,9 +275,4 @@ function showTooltip(event, shape) {
       ? `No ${m.label} data${viewYear === null ? "" : " for this year"}<br>Click: chart · Shift+click: compare`
       : level.noDataText || "No data available");
   }
-  tooltipEl.style.display = "block";
-  const w = tooltipEl.offsetWidth || 190;
-  const h = tooltipEl.offsetHeight || 85;
-  tooltipEl.style.left = `${Math.min(window.innerWidth - w - 6, event.clientX + 14)}px`;
-  tooltipEl.style.top = `${Math.min(window.innerHeight - h - 6, event.clientY + 14)}px`;
 }

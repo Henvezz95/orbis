@@ -363,3 +363,74 @@ def test_group_rules_are_complete():
     factors = {f.lstrip("-") for _, products in rules["weights"].values() for product in products for f in product}
     assert {f for f in factors if not f.startswith("owid:")} <= codes
     assert set(rules["growth"].values()) <= set(rules["rules"]["sum"]) | set(rules["rules"]["population"])
+
+
+# ---- Borders: the three maps must agree, see scripts/borders.py ----
+def shapes_of(topology):
+    """{(kind, id): [polygon, ...]}, a polygon being a list of rings of (longitude, latitude)."""
+    (sx, sy), (tx, ty) = topology["transform"]["scale"], topology["transform"]["translate"]
+    arcs = []
+    for arc in topology["arcs"]:
+        x = y = 0
+        arcs.append([((x := x + dx) * sx + tx, (y := y + dy) * sy + ty) for dx, dy in arc])
+    ring = lambda ids: [point for i in ids for point in (arcs[i] if i >= 0 else arcs[~i][::-1])]
+    return {(kind, item["id"]): [[ring(ids) for ids in polygon] for polygon in (item["arcs"] if item["type"] == "MultiPolygon" else [item["arcs"]])]
+            for kind, collection in topology["objects"].items() for item in collection["geometries"]}
+
+
+def places_at(shapes, x, y):
+    def is_inside(rings):
+        return sum((y1 > y) != (y2 > y) and x < (x2 - x1) * (y - y1) / (y2 - y1) + x1
+                   for ring in rings for (x1, y1), (x2, y2) in zip(ring, ring[1:])) % 2 == 1
+    return {code for (_, code), polygons in shapes.items() if any(is_inside(rings) for rings in polygons)}
+
+
+MAPS = {
+    "world": lambda: shapes_of(load("world_map.json")),
+    "OECD": lambda: shapes_of(load("world_region_map.json")),
+    "Europe": lambda: {**shapes_of(load("region_map.json")["regions"]), **shapes_of(load("region_map.json")["neighbours"])}
+}
+BORDERS = {  # longitude, latitude, then what the world, OECD and Europe maps must show (None: not on that map)
+    "Crimea": (34.2, 45.3, "UKR", "UKR", "UKR"),
+    "Northern Cyprus": (33.4, 35.27, "CYP", "CY00", "CY00"),
+    "Gaza": (34.40, 31.42, "PSE", "PSE", "PSE"),
+    "West Bank": (35.25, 32.1, "PSE", "PSE", "PSE"),
+    "Golan Heights": (35.78, 33.0, "golan_heights", "golan_heights", "golan_heights"),
+    "Western Sahara": (-13.5, 25.5, "western_sahara", "western_sahara", "western_sahara"),
+    "Kosovo": (20.9, 42.55, "XKX", "XKX", "XK00"),
+    "Abkhazia": (41.2, 43.0, "GEO", "GEO", "GEO"),
+    "Transnistria": (29.55, 46.9, "MDA", "MDA", "MDA"),
+    "Taiwan": (121, 23.8, "TWN", "TWN", None),
+    "Somaliland": (45, 9.6, "SOM", "SOM", None),
+    "Kashmir, Pakistan": (74.8, 35.8, "jammu_kashmir_pakistan", "jammu_kashmir_pakistan", None),
+    "Aksai Chin": (79.3, 35.2, "aksai_chin", "aksai_chin", None),
+    "Abyei": (28.5, 9.7, "abyei", "abyei", None),
+}
+
+
+@pytest.mark.parametrize("index, name", list(enumerate(MAPS)))
+def test_all_maps_draw_the_same_borders(index, name):
+    shapes = MAPS[name]()
+    for place, (x, y, *expected) in BORDERS.items():
+        if expected[index]:
+            assert places_at(shapes, x, y) == {expected[index]}, place
+    if name == "OECD":  # figures for a region that lies in a disputed area
+        assert places_at(shapes, 75, 33.8) == {"IN01", "jammu_kashmir_india"}
+        assert places_at(shapes, 94.5, 28.2) == {"IN07", "arunachal_pradesh"}
+
+
+def test_every_place_is_on_the_map():
+    names, dots, areas = load("indicators.json")["names"], load("small_places.json"), load("disputed_areas.json")
+    shapes = shapes_of(load("world_map.json"))
+    countries = {code for kind, code in shapes if kind == "countries"}
+    assert countries | set(dots) == set(names) - {"WLD"} | {"ATA", "ATF"} and not countries & set(dots)
+    assert {code for kind, code in shapes if kind == "disputed"} == set(areas)
+    assert {area["region"] for area in areas.values() if "region" in area} <= set(load("world_regions.json")["regions"])
+
+
+def test_border_notes_are_about_existing_places():
+    notes = load("notes.json")
+    known = {*load("indicators.json")["names"], *load("world_regions.json")["regions"], *load("regions.json")["regions"]}
+    places = [place for note in notes["borders"] for place in note["places"].split()]
+    assert len(places) == len(set(places)) and set(places) <= known
+    assert all(set(note["sources"].split()) <= set(notes["sources"]) and note["text"].endswith(".") for note in notes["borders"])

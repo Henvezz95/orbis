@@ -68,7 +68,9 @@ def build_bundle() -> dict:
     """Combine the generated indicators with the hand-edited data files."""
     return {
         **load_json("indicators.json"),
-        "isoCountries": load_json("countries.json"),
+        "worldMap": load_json("world_map.json"),
+        "disputed": {key: {k: area[k] for k in ("name", "claim", "region") if k in area}
+                     for key, area in load_json("disputed_areas.json").items()},
         "events": load_json("events.json"),
         "owid": load_json("owid_catalogue.json"),
         "imf": imf_coverage(),

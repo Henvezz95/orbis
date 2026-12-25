@@ -67,15 +67,16 @@ async function prepareMesh(map, earcut) {
     await new Promise(resolve => { setTimeout(resolve, 0); });
     since = performance.now();
   };
-  const shapes = [...map.others, ...map.places];
+  const shapes = [...map.others, ...map.places, ...map.striped];
   const triangles = [];
   for (let i = 0; i < shapes.length; i++) {
     trianglesOf(shapes[i], i, earcut, triangles);
     await pause();
   }
   const lines = [];
-  for (const { versions, color, width } of map.lines) {
-    lines.push({ points: Float32Array.from(segmentsOf(versions[0])), color, width });
+  for (const { versions, color, width, dash } of map.lines) {
+    // In motion, a fainter line stands in for a dashed one
+    lines.push({ points: Float32Array.from(segmentsOf(versions[0])), color: dash ? d3.color(color).copy({ opacity: 0.55 }).toString() : color, width });
     await pause();
   }
   const outlines = [];
@@ -110,13 +111,36 @@ const GLSL = {
   shapes: [`${VIEW_GLSL}
     in vec4 corner;                // x, y, z and the number of the shape
     uniform sampler2D colors;
+    uniform sampler2D stripes;     // for every shape its middle, and 1 if it is striped
     flat out vec4 color;
+    flat out vec3 anchor;
     out float depth;
     void main() {
+      ivec2 shape = ivec2(int(corner.w), 0);
       gl_Position = position(toScreen(corner.xyz));
       depth = dot(corner.xyz, toward);
-      color = texelFetch(colors, ivec2(int(corner.w), 0), 0);
-    }`, HIDE_FAR_SIDE_GLSL],
+      color = texelFetch(colors, shape, 0);
+      vec4 middle = texelFetch(stripes, shape, 0);
+      anchor = vec3(toScreen(middle.xyz), middle.w);
+    }`, `#version 300 es
+    precision highp float;
+    uniform vec2 screen;
+    uniform float resolution;
+    flat in vec4 color;
+    flat in vec3 anchor;
+    in float depth;
+    out vec4 result;
+    void main() {
+      if (depth < 0.0) discard;
+      result = vec4(color.rgb * color.a, color.a);
+      if (anchor.z < 0.5) return;
+      // The same stripes as in stripesAt() (07_globe_canvas.js)
+      vec2 px = vec2(gl_FragCoord.x / resolution, screen.y - gl_FragCoord.y / resolution) - anchor.xy;
+      float along = mod(px.x + px.y, ${STRIPES.period.toFixed(1)});
+      float outside = abs(along - ${(STRIPES.period / 2).toFixed(2)}) * 0.70711 - ${(STRIPES.width / 2).toFixed(2)};
+      float a = ${STRIPES.alpha.toFixed(2)} * clamp(0.5 - outside * resolution, 0.0, 1.0);
+      result = vec4(vec3(${STRIPES.color.map(v => (v / 255).toFixed(3)).join(", ")}) * a, a) + result * (1.0 - a);
+    }`],
   lines: [`${VIEW_GLSL}
     in vec3 start, end;            // one piece of line, drawn as a thin rectangle
     uniform vec4 lineColor;
@@ -225,7 +249,7 @@ function createGlobeGl(earcut) {
   const numbersOf = color => {
     if (!rgba.has(color)) {
       const { r, g, b, opacity } = d3.rgb(color);
-      rgba.set(color, [r, g, b, opacity * 255]);
+      rgba.set(color, [r || 0, g || 0, b || 0, opacity * 255]);
     }
     return rgba.get(color);
   };
@@ -255,12 +279,18 @@ function createGlobeGl(earcut) {
     const corner = programs.shapes.attribute("corner");
     gl.enableVertexAttribArray(corner);
     gl.vertexAttribPointer(corner, 4, gl.FLOAT, false, 0, 0);
-    const texture = gl.createTexture();
-    gl.bindTexture(gl.TEXTURE_2D, texture);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    const newTexture = () => {
+      const texture = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, texture);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+      return texture;
+    };
+    const stripes = newTexture();
+    const middles = Float32Array.from(mesh.shapes.flatMap(({ versions: [{ cap }], claim }) => [cap.x, cap.y, cap.z, claim ? 1 : 0]));
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, mesh.shapes.length, 1, 0, gl.RGBA, gl.FLOAT, middles);
     return {
-      shapes: mesh.shapes, array, corners: mesh.triangles.length / 4, texture, colors: new Uint8Array(mesh.shapes.length * 4),
+      shapes: mesh.shapes, array, corners: mesh.triangles.length / 4, texture: newTexture(), stripes, colors: new Uint8Array(mesh.shapes.length * 4),
       lines: mesh.lines.map(({ points, color, width }) => ({ ...lineBuffer(points), color, width })),
       outlines: lineBuffer(mesh.outlines)
     };
@@ -323,7 +353,12 @@ function createGlobeGl(earcut) {
       drawLines(graticule, FAINT_GRATICULE, 0.6);
 
       use(programs.shapes);
-      mesh.shapes.forEach((shape, i) => mesh.colors.set(numbersOf(shape.fill), i * 4));
+      mesh.shapes.forEach((shape, i) => mesh.colors.set(numbersOf(shape.fill || "transparent"), i * 4));
+      gl.uniform1f(programs.shapes.uniform("resolution"), resolution);
+      gl.uniform1i(programs.shapes.uniform("stripes"), 1);
+      gl.activeTexture(gl.TEXTURE1);
+      gl.bindTexture(gl.TEXTURE_2D, mesh.stripes);
+      gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, mesh.texture);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, mesh.shapes.length, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, mesh.colors);
       gl.bindVertexArray(mesh.array);
