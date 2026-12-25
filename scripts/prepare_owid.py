@@ -25,6 +25,10 @@ class Unusable(Exception):
     pass
 
 
+class NoUnit(Unusable):
+    pass
+
+
 def read_columns(text: str, names: set) -> dict:
     """{column: {(iso3, year): value}} for countries and complete years only.
 
@@ -49,13 +53,17 @@ def read_columns(text: str, names: set) -> dict:
     return {name: values for name, values in columns.items() if values}
 
 
-def check_chart(chart: dict, names: set) -> dict:
-    slug = chart["slug"]
+def download_chart(slug: str, download=fetch) -> tuple:
     try:
-        body = fetch(f"{OWID}/{slug}.csv{OWID_QUERY}")
-        meta = json.loads(fetch(f"{OWID}/{slug}.metadata.json{OWID_QUERY}"))
+        return download(f"{OWID}/{slug}.csv{OWID_QUERY}"), json.loads(download(f"{OWID}/{slug}.metadata.json{OWID_QUERY}"))
     except DownloadError as err:
         raise Unusable(str(err))
+
+
+def check_chart(chart: dict, names: set, download=fetch) -> tuple:
+    """(entry of the catalogue, {(iso3, year): value})"""
+    slug = chart["slug"]
+    body, meta = download_chart(slug, download)
 
     columns = read_columns(body.decode("utf-8"), names)
     if len(columns) != 1:
@@ -69,19 +77,21 @@ def check_chart(chart: dict, names: set) -> dict:
     if max(years) < YEAR_MAX - MAX_AGE:
         raise Unusable(f"newest value is from {max(years)}")
 
-    info = meta["columns"][column]
+    info = meta["columns"].get(column)
+    if not info:
+        raise Unusable("a column without a description")
     unit = chart.get("unit") or info.get("unit")
     if not unit:
-        raise Unusable('no unit; add one in owid_charts.json')
+        raise NoUnit('no unit; add one in owid_charts.json')
     short = (info.get("shortUnit") or "").strip()
     return {
         "slug": slug,
         "column": column,
-        "name": chart.get("name") or meta["chart"]["title"],
+        "name": chart.get("name") or meta["chart"].get("title") or info.get("titleShort") or slug,
         "unit": unit,
         "format": chart.get("format") or ("percent" if short == "%" or unit.startswith("%") else "dollar" if short == "$" else "number"),
         "topic": chart["topic"],
-        **{key: chart[key] for key in ("words", "publisher") if key in chart},
+        **{key: chart[key] for key in ("words", "publisher", "running_total") if key in chart},
         **({"popular": True} if chart.get("popular") else {}),
         "years": [min(years), max(years)],
         "countries": len(countries),
@@ -89,7 +99,7 @@ def check_chart(chart: dict, names: set) -> dict:
         "source": clean_citation(info["citationShort"]),
         # For groups without a figure in the chart: as in data/group_rules.json, or not at all
         **({"combine": chart["combine"]} if "combine" in chart else {}),
-    }
+    }, values
 
 
 def main() -> None:
@@ -98,7 +108,7 @@ def main() -> None:
 
     def attempt(chart):
         try:
-            return check_chart(chart, names)
+            return check_chart(chart, names)[0]
         except Unusable as err:
             return str(err)
 

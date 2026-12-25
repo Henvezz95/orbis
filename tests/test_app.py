@@ -85,7 +85,11 @@ def open_app(browser, page_url):
 
 def wait_for_globe(page):
     """Until it rests: another canvas shows it while it moves or changes colour."""
-    page.wait_for_timeout(250)
+    page.wait_for_selector("#globe[data-radius]")
+    where = "['x', 'y', 'radius'].map(name => document.getElementById('globe').dataset[name]).join()"
+    before = None
+    while before != (before := page.evaluate(where)):
+        page.wait_for_timeout(250)
     page.wait_for_selector("#globe-moving", state="hidden")
 
 
@@ -1086,3 +1090,13 @@ def test_progress_counts_the_rows_of_the_world_bank(open_app):
     page = open_app("#m=SL.UEM.TOTL.ZS&w=ITA", charts=False, before=before)
     assert [value for value, _ in follow_progress(page)] == [None, 25, 50, 75]
     page.wait_for_selector("#btn-indicator:has-text('Unemployment')")
+
+
+def test_running_totals_stay_in_years_without_a_new_value(open_app):
+    """Objects launched into space: the source has a row only for years with a launch."""
+    page = open_app("#m=owid:cumulative-number-of-objects-launched-into-outer-space&w=ITA")
+    page.wait_for_selector("#btn-indicator:has-text('Objects launched')")
+    assert page.inner_text(".stat-big") == "2.00"  # fake_owid: 1 in 1990, 0 in 2010, 2 in 2020
+    for year, value in ((2005, "1.00"), (2019, "0"), (2021, "2.00")):
+        set_year(page, year)
+        assert page.inner_text(".stat-big") == value

@@ -1,4 +1,5 @@
 """Checks on the data files; catches typos in the hand-edited event list."""
+import csv
 import json
 import re
 import sys
@@ -66,6 +67,29 @@ World,OWID_WRL,2000,7,
 """
     assert read_columns(csv_text, {"ITA", "WLD"}) == {
         "value": {("ITA", 2000): 0.0, ("ITA", 2003): -0.0015, ("WLD", 2000): 7.0}}
+
+
+def test_indicators_are_recognized_under_another_name():
+    np = pytest.importorskip("numpy")
+    from review_owid import YEARS, likeness
+    chance = np.random.default_rng(1)
+    water = np.where(chance.random(40 * YEARS) < 0.8, chance.uniform(5, 90, 40 * YEARS), np.nan)
+    compare = lambda x, correlation=1: likeness(x, water, correlation, 40)
+    assert compare(water / 1000) == "same numbers"                              # another unit
+    assert compare(100 - water, -1) == "same numbers"                           # "without access" and "with access"
+    assert compare(water * chance.normal(1, 0.05, len(water)), 0.99) == "nearly the same"  # another publisher
+    of_the_world = (water.reshape(40, YEARS) / np.arange(1, YEARS + 1) ** 2).ravel()
+    assert compare(of_the_world, 0.96) == "same map every year"                 # a share of the world's total
+    assert compare(chance.uniform(5, 90, len(water)), 0.1) == ""
+
+
+def test_owid_review_covers_every_chart_once():
+    with (Path(__file__).parent.parent / "data" / "owid_review.csv").open(encoding="utf-8", newline="") as file:
+        rows = list(csv.DictReader(file))
+    found = {row["slug"]: row["found"] for row in rows}
+    assert len(found) == len(rows)
+    assert {chart["slug"] for chart in load("owid_charts.json")} == {slug for slug, f in found.items() if f == "in the app"}
+    assert all(row["decision"] for row in rows if row["found"] == "new")
 
 
 def test_contradictory_owid_values_are_rejected():

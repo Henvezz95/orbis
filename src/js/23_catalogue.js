@@ -241,13 +241,26 @@ function parseOwidCsv(text, column) {
   return points;
 }
 
+// A running total stays the same in years without a row
+function keepRunningTotals(points) {
+  const lastYear = d3.max(points.values(), list => d3.max(list, p => p.year));
+  points.forEach(list => {
+    list.sort((a, b) => a.year - b.year).slice().forEach((p, i, all) => {
+      const next = i + 1 < all.length ? all[i + 1].year : lastYear + 1;
+      for (let year = p.year + 1; year < next; year++) list.push({ year, value: p.value });
+    });
+  });
+  return points;
+}
+
 async function loadOwid(entry) {
-  const { slug, column, unit, format, source, publisher, size } = entry.owid;
+  const { slug, column, unit, format, source, publisher, size, running_total: isRunningTotal } = entry.owid;
   const text = await download(
     `https://ourworldindata.org/grapher/${slug}.csv?v=1&csvType=full&useColumnShortNames=true`, "Our World in Data",
     { key: entry.key, meter: sizeMeter(size) });
+  const points = parseOwidCsv(text, column);
   return {
-    points: parseOwidCsv(text, column),
+    points: isRunningTotal ? keepRunningTotals(points) : points,
     label: entry.name,
     unit,
     format,

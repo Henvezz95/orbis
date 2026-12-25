@@ -41,6 +41,7 @@ one for each further indicator (`world-regions/`, `imf/`). It loads d3, earcut a
 | `data/world_map.json` | Shapes of the countries and of disputed areas (generated) |
 | `data/disputed_areas.json` | Areas whose status is not agreed: names and claims (edit by hand) |
 | `data/owid_charts.json` | Our World in Data charts in the indicator list (edit by hand) |
+| `data/owid_review.csv` | The other charts: which are already in the app under another name, and which could be added |
 | `data/region_names.json`, `data/world_region_names.json` | Short names and other search terms for regions (edit by hand) |
 | `data/world_region_shapes.json` | Which map shapes make up each OECD region (edit by hand) |
 | `data/regions.json`, `data/region_map.json` | European regions: data and boundaries (generated) |
@@ -106,6 +107,11 @@ python scripts/prepare_owid.py    # checks every chart, rewrites data/owid_catal
 python scripts/prepare_regions.py # downloads regional data, rewrites data/regions.json
 python scripts/prepare_world_regions.py # the same from the OECD, rewrites data/world_regions.json
 ```
+
+Our World in Data has thousands of charts, many of them a World Bank indicator under another name.
+`scripts/review_owid.py` compares their values with everything in the app and writes what it finds to
+`data/owid_review.csv`; whether and when a new one is added is noted there by hand, in the last column.
+To add one, give it a line in `data/owid_charts.json` and run `scripts/prepare_owid.py`.
 
 The app shows recorded years only. For many countries the World Bank continues its population figures
 with UN projections, without marking them; `scripts/un_projections.py` finds them by comparing with the
