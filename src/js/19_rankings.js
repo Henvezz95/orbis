@@ -16,12 +16,19 @@ function openRankings(opts = {}) {
         <button class="scale-btn active" data-mode="top" title="Highest values first">Top</button>
         <button class="scale-btn" data-mode="bottom" title="Lowest values first">Bottom</button>
       </div>
-      <span class="tc-note rk-metric"></span>
+      <select class="tc-select rk-region" title="Filter by region" aria-label="Filter by region"></select>
+      <select class="tc-select rk-pop" title="Minimum population" aria-label="Minimum population">
+        <option value="0">All sizes</option>
+        <option value="1000000">&gt; 1M</option>
+        <option value="10000000">&gt; 10M</option>
+      </select>
       <button class="tool-play" title="Play the timeline (bar chart race)">&#9654; Play</button>`,
     footerHTML: `<span class="foot-left rk-foot">Follows the globe's metric and year · click a bar to open its chart</span><span class="delta-pill rk-count"></span>`
   });
   Object.assign(st, {
     mode: opts.mode || "top",
+    regionFilter: opts.regionFilter ?? -1,
+    minPop: opts.minPop || 0,
     render: () => renderRank(st),
     onYear: () => updateRank(st, playTimer ? 300 : 450),
     onMetric: () => renderRank(st),
@@ -31,6 +38,20 @@ function openRankings(opts = {}) {
     pngSubtitle: () => `${rankYear()} · ${activeMetric.unit}`,
     pngSource: () => creditText([activeMetric]),
     pngLegend: () => level.groups.map((r, i) => ({ color: level.groupColors[i], text: r }))
+  });
+  const regSel = st.el.querySelector(".rk-region");
+  regSel.innerHTML = `<option value="-1">All regions</option>` + level.groups.map((g, i) => `<option value="${i}">${escapeHtml(g)}</option>`).join("");
+  regSel.value = String(st.regionFilter);
+  regSel.addEventListener("change", () => {
+    st.regionFilter = parseInt(regSel.value, 10);
+    updateRank(st, 400);
+  });
+  const popSel = st.el.querySelector(".rk-pop");
+  popSel.value = String(st.minPop);
+  popSel.style.display = level.isRegions ? "none" : "";
+  popSel.addEventListener("change", () => {
+    st.minPop = parseInt(popSel.value, 10) || 0;
+    updateRank(st, 400);
   });
   st.el.querySelectorAll(".rk-mode .scale-btn").forEach(b => {
     b.classList.toggle("active", b.dataset.mode === st.mode);
@@ -51,10 +72,15 @@ function rankYear() {
 }
 
 // All places in order; without a year, each with its latest value
-function rankRows(m, mode, year) {
+function rankRows(m, mode, year, { regionFilter = -1, minPop = 0 } = {}) {
   const rows = [];
   store.get(m.dataKey).forEach((_, iso3) => {
     if (!level.groupOf.has(iso3)) return;
+    if (regionFilter >= 0 && level.groupOf.get(iso3) !== regionFilter) return;
+    if (minPop > 0) {
+      const pop = pointAtKey(level.sizeKey, iso3, year);
+      if (!pop || pop.value < minPop) return;
+    }
     const pt = pointAtKey(m.dataKey, iso3, year);
     if (pt) rows.push({ iso3, value: pt.value, year: pt.year });
   });
@@ -77,7 +103,6 @@ function renderRank(st) {
   const m = activeMetric;
   st.nameEl.textContent = `Rankings · ${m.tab}`;
   showSources(st.sourceEl, [m]);
-  st.el.querySelector(".rk-metric").textContent = m.unitShort;
   const boxW = (box.clientWidth || 380) / chartUnit();
   const boxH = (box.clientHeight || 360) / chartUnit();
   const margin = { top: 4, right: 58, bottom: 4, left: 138 };
@@ -105,11 +130,21 @@ function updateRank(st, duration) {
   const m = v.m;
   const year = rankYear();
   v.watermark.text(year);
-  const all = rankRows(m, st.mode, viewYear === null ? null : year);
+  const all = rankRows(m, st.mode, viewYear === null ? null : year, { regionFilter: st.regionFilter, minPop: st.minPop });
   st.allRows = all;
-  const rows = all.slice(0, v.n);
-  st.el.querySelector(".rk-count").textContent = `${all.length} ${level.many}`;
   const selected = windowCountryColors();
+  const pinnedOutside = all.slice(v.n).filter(d => selected.has(d.iso3)).slice(0, 3);
+  const topCount = pinnedOutside.length ? Math.max(3, v.n - pinnedOutside.length) : v.n;
+  const rows = [...all.slice(0, topCount), ...pinnedOutside];
+  st.el.querySelector(".rk-count").textContent = `${all.length} ${level.many}`;
+
+  v.refG.selectAll("line.rk-pin-sep").remove();
+  if (pinnedOutside.length) {
+    v.refG.append("line").attr("class", "rk-pin-sep")
+      .attr("x1", -132).attr("x2", v.innerW + 52)
+      .attr("y1", topCount * v.rowH).attr("y2", topCount * v.rowH)
+      .attr("stroke", themeColor("--plot-stroke", "#c9cec4")).attr("stroke-dasharray", "3,2");
+  }
 
   const [lo, hi] = rankExtent(rows);
   const x = d3.scaleLinear().domain([lo, hi]).range([0, v.innerW]);

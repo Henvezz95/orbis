@@ -85,6 +85,13 @@ const EUROPE_METRICS = [
     legendTicks: [35, 40, 45, 50], ...LIFE_CHART, goodDir: null
   },
   {
+    key: "eu_population", theme: "population", tab: "Population", label: "Population", short: "POP",
+    unit: "total population", unitShort: "people",
+    color: { type: "log", domain: [2e5, 1.5e7], interpolator: d3.interpolatePurples, t0: 0.12 },
+    legendTicks: [2e5, 1e6, 5e6, 1.5e7],
+    fmt: v => fmtCompact(v), fmtAxis: v => fmtCompactAxis(v), chartModes: LIN_LOG, goodDir: null
+  },
+  {
     key: "eu_density", theme: "population", tab: "Density", label: "Population density", short: "DENSITY",
     unit: "people per km²", unitShort: "people / km²",
     color: { type: "log", domain: [10, 2000], interpolator: d3.interpolatePurples, t0: 0.1 },

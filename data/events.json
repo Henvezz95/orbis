@@ -2,8 +2,11 @@
   "global": [
     {"start": 1973, "end": 1974, "short": "OIL", "name": "1973 oil crisis (OPEC embargo)", "explains": ["gdp", "gdppc"]},
     {"start": 1979, "end": 1980, "short": "OIL", "name": "1979 oil shock (Iranian Revolution)", "explains": ["gdp", "gdppc"]},
+    {"start": 1991, "end": 1991, "short": "USSR", "name": "Collapse of the Soviet Union", "explains": ["gdp", "gdppc"]},
+    {"start": 1997, "end": 1998, "short": "AFC", "name": "Asian financial crisis", "explains": ["gdp", "gdppc"]},
     {"start": 2008, "end": 2009, "short": "GFC", "name": "Global financial crisis & Great Recession", "explains": ["gdp", "gdppc"]},
-    {"start": 2020, "end": 2021, "short": "COVID", "name": "COVID-19 pandemic", "explains": ["gdp", "gdppc", "lifeexp"]}
+    {"start": 2020, "end": 2021, "short": "COVID", "name": "COVID-19 pandemic", "explains": ["gdp", "gdppc", "lifeexp"]},
+    {"start": 2022, "end": 2023, "short": "INFL", "name": "Global inflation & energy shock", "explains": ["gdp", "gdppc", "FP.CPI.TOTL.ZG"]}
   ],
   "local": [
     {"countries": ["CHN"], "start": 1959, "end": 1961, "type": "famine", "name": "Great Chinese Famine"},

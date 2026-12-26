@@ -66,3 +66,8 @@ function setHtml(el, html) {
   writtenHtml.set(el, html);
   el.innerHTML = html;
 }
+
+function themeColor(name, fallback) {
+  const val = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  return val || fallback;
+}

@@ -43,18 +43,25 @@
             <button class="menu-item" data-action="place"><b>Place chart</b><span>One country or region over time. Search it, or click it on the globe</span></button>
             <button class="menu-item" data-action="bubble"><b>Bubble chart</b><span>Gapminder style: any two indicators, bubbles sized by population, animated over time</span></button>
             <button class="menu-item" data-action="rank"><b>Rankings</b><span>Highest or lowest values of the globe&rsquo;s indicator. Press Play for a bar chart race</span></button>
+            <button class="menu-item" data-action="dist"><b>Distribution</b><span>Every place grouped by region, showing spread and medians over time</span></button>
           </div>
         </div>
         <div class="menu-wrap">
           <button id="btn-view" class="btn" aria-haspopup="true" aria-expanded="false" title="What the globe and the charts show">View &#9662;</button>
           <div class="menu" id="view-menu">
             <label><input type="checkbox" id="ev-global" checked />Global events
-              <span class="hint">Shaded bands: 1973 &amp; 1979 oil shocks, 2008–09 financial crisis, COVID-19.</span></label>
+              <span class="hint">Shaded bands: oil shocks, USSR collapse, 1997 AFC, 2008–09 GFC, COVID-19, 2022–23 inflation.</span></label>
             <label><input type="checkbox" id="ev-local" checked />Local crises &amp; anomalies
               <span class="hint"><i class="dia filled"></i>war, famine, disaster or economic crisis<br><i class="dia hollow"></i>unusual one-year jump, no event on file</span></label>
             <label><input type="checkbox" id="show-arcs" checked />Arcs
               <span class="hint">Lines from each place to its chart window.</span></label>
+            <label><input type="checkbox" id="flat-map" />Flat map (Equal Earth)
+              <span class="hint">See the whole world at once (key <b>M</b>).</span></label>
+            <label><input type="checkbox" id="dark-theme" />Dark theme
+              <span class="hint">Switch between light paper and dark atlas mode.</span></label>
             <button class="menu-item" data-action="arrange" id="menu-arrange"><b></b><span></span></button>
+            <button class="menu-item" data-action="mapPng"><b>Save map as PNG</b><span>Current globe or flat map with legend and source credit</span></button>
+            <button class="menu-item" data-action="embed"><b>Copy embed code</b><span>Minimal iframe snippet for articles and sites</span></button>
             <button class="menu-item" data-action="reset"><b>Reset the globe</b></button>
             <button class="menu-item" data-action="closeAll"><b>Close all charts</b></button>
           </div>
@@ -127,6 +134,7 @@
         <div class="legend-event" id="legend-event"></div>
         <div class="timeline" id="timeline">
           <button id="tl-play" class="tl-btn" title="Play through the years">&#9654;</button>
+          <button id="tl-speed" class="tl-btn tl-speed" title="Playback speed">1×</button>
           <input id="tl-range" type="range" min="1960" max="{{LAST_YEAR}}" step="1" value="{{LAST_YEAR}}" aria-label="Year" />
           <button id="tl-latest" class="tl-btn active" title="Show each country's most recent value">Latest</button>
         </div>
@@ -137,6 +145,7 @@
         <div class="legend-source" id="legend-source"></div>
       </div>
 
+      <a id="embed-badge" class="embed-badge" target="_blank" rel="noopener">Orbis Terrarum ↗</a>
       <div id="init-banner">Loading the map...</div>
     </main>
   </div>
@@ -182,6 +191,8 @@
           <tr><td><kbd>L</kbd></td><td>Back to latest values</td></tr>
           <tr><td><kbd>B</kbd></td><td>Open a bubble chart</td></tr>
           <tr><td><kbd>R</kbd></td><td>Open rankings (bar chart race)</td></tr>
+          <tr><td><kbd>D</kbd></td><td>Open distribution strip plot</td></tr>
+          <tr><td><kbd>M</kbd></td><td>Switch between 3D globe and flat Equal Earth map</td></tr>
           <tr><td><kbd>W</kbd> <kbd>E</kbd></td><td>The world&rsquo;s regions, Europe&rsquo;s regions; again: back to countries</td></tr>
           <tr><td><kbd>Esc</kbd></td><td>Close menus, lists and this help</td></tr>
           <tr><td><kbd>?</kbd></td><td>Show this help</td></tr>

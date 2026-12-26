@@ -6,6 +6,7 @@ const WORLD = "WLD";
 const EU = "EU27";
 const AGGREGATES = new Set([WORLD, EU]);
 const FIRST_DATA_YEAR = 1960;
+const EARLIEST_HISTORY_YEAR = 1800; // long-run OWID and IMF series keep pre-1960 observations
 const LAST_DATA_YEAR = new Date().getFullYear() - 1; // the current year is incomplete or a projection
 const CARRY_YEARS = 3; // in year mode, reuse a country's value from up to N years earlier
 const NO_DATA_FILL = "#d5d8d2";

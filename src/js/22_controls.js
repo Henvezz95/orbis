@@ -14,7 +14,49 @@ const legendCoverageEl = document.getElementById("legend-coverage");
 buildMeasureGroup(document.getElementById("legend-measure-group"));
 const tlRange = document.getElementById("tl-range");
 const tlPlay = document.getElementById("tl-play");
+const tlSpeed = document.getElementById("tl-speed");
 const tlLatest = document.getElementById("tl-latest");
+const PLAY_SPEEDS = [1, 2, 0.5];
+let playSpeed = 1;
+
+// Interactive colour-bar filter: hover to preview a value band, click to lock/unlock
+function renderLegendFilterUI() {
+  legendBarEl.querySelectorAll(".legend-filter-band, .legend-filter-tag").forEach(n => n.remove());
+  if (!legendFilter) return;
+  const m = activeMetric;
+  const [d0, d1] = [m.color.domain[0], m.color.domain[m.color.domain.length - 1]];
+  const valAt = t => (m.color.type === "log" ? d0 * Math.pow(d1 / d0, t) : d0 + (d1 - d0) * t);
+  const band = makeEl("div", "legend-filter-band");
+  band.style.left = `${legendFilter.lo * 100}%`;
+  band.style.width = `${(legendFilter.hi - legendFilter.lo) * 100}%`;
+  const tag = makeEl("div", "legend-filter-tag", `${m.fmtAxis(valAt(legendFilter.lo))}–${m.fmtAxis(valAt(legendFilter.hi))}`);
+  tag.style.left = `${Math.max(18, Math.min(82, ((legendFilter.lo + legendFilter.hi) / 2) * 100))}%`;
+  legendBarEl.append(band, tag);
+}
+function clearLegendFilter() {
+  if (!legendFilter) return;
+  legendFilter = null;
+  renderLegendFilterUI();
+  updateCountryFills();
+}
+function setLegendBand(clientX, locked) {
+  const rect = legendBarEl.getBoundingClientRect();
+  const t = Math.max(0, Math.min(1, (clientX - rect.left) / Math.max(1, rect.width)));
+  legendFilter = { lo: Math.max(0, t - 0.14), hi: Math.min(1, t + 0.14), locked };
+  renderLegendFilterUI();
+  updateCountryFills();
+}
+legendBarEl.addEventListener("pointermove", e => {
+  if (e.pointerType === "touch" || (legendFilter && legendFilter.locked)) return;
+  setLegendBand(e.clientX, false);
+});
+legendBarEl.addEventListener("pointerleave", () => {
+  if (legendFilter && !legendFilter.locked) clearLegendFilter();
+});
+legendBarEl.addEventListener("click", e => {
+  if (legendFilter && legendFilter.locked) clearLegendFilter();
+  else setLegendBand(e.clientX, true);
+});
 
 // ---- The bar: where, what, and the starred indicators as shortcuts ----
 const placeBtn = byId("btn-place");
@@ -79,6 +121,7 @@ function renderLegend() {
 
   showSources(legendSourceEl, [m], true);
   legendCoverageEl.textContent = m.fromCatalogue || level.isRegions ? coverageText(m.dataKey) : "";
+  renderLegendFilterUI();
   renderLegendWorld();
   if (phone.on) renderPhoneBar();
 }
@@ -170,6 +213,17 @@ function stopPlay() {
   tlPlay.classList.remove("active");
   syncPlayButtons();
 }
+function startPlayLoop() {
+  clearInterval(playTimer);
+  playTimer = setInterval(() => {
+    const [, max] = yearRange.get(activeMetric.dataKey);
+    if (viewYear === null || viewYear >= max) {
+      stopPlay();
+      return;
+    }
+    setViewYear(viewYear + 1);
+  }, Math.round(320 / playSpeed));
+}
 function togglePlay() {
   if (playTimer) {
     stopPlay();
@@ -180,15 +234,13 @@ function togglePlay() {
   tlPlay.innerHTML = "&#10074;&#10074;";
   tlPlay.classList.add("active");
   setTimeout(syncPlayButtons, 0);
-  playTimer = setInterval(() => {
-    const [, max] = yearRange.get(activeMetric.dataKey);
-    if (viewYear === null || viewYear >= max) {
-      stopPlay();
-      return;
-    }
-    setViewYear(viewYear + 1);
-  }, 320);
+  startPlayLoop();
 }
+if (tlSpeed) tlSpeed.addEventListener("click", () => {
+  playSpeed = PLAY_SPEEDS[(PLAY_SPEEDS.indexOf(playSpeed) + 1) % PLAY_SPEEDS.length];
+  tlSpeed.textContent = `${playSpeed}×`;
+  if (playTimer) startPlayLoop();
+});
 
 tlRange.addEventListener("input", () => {
   stopPlay();
@@ -209,6 +261,7 @@ document.addEventListener("keydown", e => {
     layoutMenu.classList.remove("open");
     closeDataNotes();
     closeVideo();
+    clearLegendFilter();
     return;
   }
   if (e.target.closest("input, textarea, select")) return;
@@ -230,6 +283,8 @@ document.addEventListener("keydown", e => {
   if (e.key === "e" || e.key === "E") { toggleLevel("regions"); return; }
   if (e.key === "w" || e.key === "W") { toggleLevel("oecd"); return; }
   if (e.key === "r" || e.key === "R") { openRankings(); return; }
+  if (e.key === "d" || e.key === "D") { openDistribution(); return; }
+  if (e.key === "m" || e.key === "M") { setMapMode(mapMode === "flat" ? "globe" : "flat"); return; }
   if ((e.key === "a" || e.key === "A") && !phone.on) { toggleArrange(); return; }
   if (e.key === "i" || e.key === "I") { e.preventDefault(); openIndicatorList(); return; }
   if (e.key === "/") { e.preventDefault(); ACTIONS.place(); return; }

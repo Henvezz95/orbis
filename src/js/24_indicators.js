@@ -21,8 +21,19 @@ function axisNumber(v) {
 
 const signedDegrees = digits => v => `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v).toFixed(digits)} °C`;
 
+const THEME_COLORS = {
+  economy: d3.interpolateYlGn,
+  work: d3.interpolateOrRd,
+  population: d3.interpolatePurples,
+  health: d3.interpolateYlGnBu,
+  education: d3.interpolatePuBu,
+  environment: d3.interpolateYlOrBr,
+  food: d3.interpolateYlGn,
+  society: d3.interpolateViridis
+};
+
 // format: "percent", "dollar", "temperature" (a change in °C) or "number"
-function inferDisplay(format, values, { warmLimit, isWhole }) {
+function inferDisplay(format, values, { warmLimit, isWhole, theme }) {
   const isPct = format === "percent";
   const isUsd = format === "dollar";
   const sorted = values.slice().sort(d3.ascending);
@@ -33,6 +44,7 @@ function inferDisplay(format, values, { warmLimit, isWhole }) {
   const above0 = sorted.filter(v => v > 0);
   const [low, middle] = [0.1, 0.5].map(p => d3.quantileSorted(above0, p));
   const isAmount = !isPct && min === 0 && above0.length > 20 && hi / low > 1000 && hi / middle > 10;
+  const seqRamp = THEME_COLORS[theme] || d3.interpolatePuBuGn;
 
   let color;
   let legendTicks;
@@ -45,13 +57,13 @@ function inferDisplay(format, values, { warmLimit, isWhole }) {
     legendTicks = d3.scaleLinear().domain([-m, m]).ticks(4);
   } else if (isAmount || (min >= 0 && lo > 0 && hi / lo > 30)) {
     const domain = [isAmount ? low : lo, hi];
-    color = { type: "log", domain, interpolator: d3.interpolatePuBuGn, t0: 0.1 };
+    color = { type: "log", domain, interpolator: seqRamp, t0: 0.1 };
     legendTicks = yTicksFor(d3.scaleLog().domain(domain), true).slice(0, 6);
   } else {
     const max = sorted[sorted.length - 1];
     // Mostly identical values (often zeros): fall back to the full range
     const d = lo !== hi ? [lo, hi] : min !== max ? [min, max] : [min, min + 1];
-    color = { type: "linear", domain: d, interpolator: d3.interpolatePuBuGn, t0: 0.1 };
+    color = { type: "linear", domain: d, interpolator: seqRamp, t0: 0.1 };
     legendTicks = d3.scaleLinear().domain(d).ticks(4);
   }
 
@@ -89,7 +101,7 @@ async function downloadIndicator(entry) {
   if (latestValues.length < 5) throw new Error(`only ${countText(latestValues.length, "country has", "countries have")} data for it`);
 
   const isWhole = Array.from(points.values()).every(list => list.every(p => Number.isInteger(p.value)));
-  const display = inferDisplay(format, latestValues, { warmLimit: WARM_COLOR_LIMITS[entry.key], isWhole });
+  const display = inferDisplay(format, latestValues, { warmLimit: WARM_COLOR_LIMITS[entry.key], isWhole, theme: entry.theme });
   // The full history may go below zero even if the latest values do not
   display.allowNegative = Array.from(map.values()).some(e => e.min.value < 0);
   store.set(dataKey, map);
@@ -156,6 +168,9 @@ async function loadWithNotice(key) {
 
 let lastWanted = null; // when two downloads overlap, the last choice wins
 async function showIndicator(key) {
+  if (!INDICATOR_BY_KEY.has(key) && !catalogueLoaded) {
+    try { await ensureCatalogue(); } catch (_) { return false; }
+  }
   const entry = INDICATOR_BY_KEY.get(key);
   if (!entry) return false;
   if (entry.level !== level.id) return setLevel(entry.level, { indicator: key });
@@ -184,9 +199,9 @@ function readStarred() {
 const originalStars = levelId => INDICATORS.filter(d => d.builtIn && d.level === levelId).map(d => d.key);
 function starredKeys(levelId = level.id) {
   const own = starred[levelId];
-  return Array.isArray(own) ? own.map(currentKey).filter(key => INDICATOR_BY_KEY.has(key)) : originalStars(levelId);
+  return Array.isArray(own) ? own.map(currentKey).filter(key => catalogueLoaded ? INDICATOR_BY_KEY.has(key) : true) : originalStars(levelId);
 }
-const starredEntries = () => starredKeys().map(key => INDICATOR_BY_KEY.get(key));
+const starredEntries = () => starredKeys().map(key => INDICATOR_BY_KEY.get(key)).filter(Boolean);
 const isStarred = key => starredKeys(INDICATOR_BY_KEY.get(key).level).includes(key);
 
 // Starred indicators with loaded values, plus the one on screen when it is not starred
@@ -227,7 +242,11 @@ function refreshStarred() {
 
 // Starred catalogue indicators download in the background, one at a time
 async function loadStarred() {
-  const missing = starredKeys().filter(key => !METRIC_BY_KEY.has(key));
+  const raw = starredKeys();
+  if (raw.some(key => !INDICATOR_BY_KEY.has(key))) {
+    try { await ensureCatalogue(); } catch (_) { return; }
+  }
+  const missing = starredKeys().filter(key => INDICATOR_BY_KEY.has(key) && !METRIC_BY_KEY.has(key));
   let loaded = 0;
   for (const key of missing) {
     try {
@@ -250,7 +269,7 @@ const COUNTERPARTS = [
   ["fertility", "oe_fertility", "eu_fertility"],
   ["lifeexp", "oe_life", "eu_life"],
   ["medage", "", "eu_age"],
-  ["population", "oe_population", ""],
+  ["population", "oe_population", "eu_population"],
   ["SL.UEM.TOTL.ZS", "oe_unemployment", "eu_unemployment"],
   ["EN.POP.DNST", "oe_density", "eu_density"],
   ["GB.XPD.RSDV.GD.ZS", "", "eu_rd"],
@@ -273,7 +292,7 @@ const NEAREST = {
     "SE.TER.CUAT.BA.ZS": "oe_degree", "IT.NET.USER.ZS": "oe_broadband", "IP.PAT.RESD": "oe_patents", "EN.GHG.CO2.PC.CE.AR5": "oe_ghg"
   },
   regions: {
-    gdp: "eu_gdp", oe_gdp: "eu_gdp", u5mr: "eu_life", oe_infant: "eu_life", population: "eu_density", oe_population: "eu_density",
+    gdp: "eu_gdp", oe_gdp: "eu_gdp", u5mr: "eu_life", oe_infant: "eu_life",
     oe_elderly: "eu_age", oe_patents: "eu_rd",
     "SE.TER.CUAT.BA.ZS": "eu_degree", "SI.POV.NAHC": "eu_poverty", "ST.INT.ARVL": "eu_tourism"
   }

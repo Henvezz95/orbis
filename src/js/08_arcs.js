@@ -192,10 +192,22 @@ function updateArcs() {
     });
   });
   jobs.sort((a, b) => a.order - b.order);
-  jobs.forEach(j => Object.assign(j, computeArc(j.ll, j.anchor, j.edge, rotate, cx, cy, R)));
+  jobs.forEach(j => {
+    if (mapMode === "flat") {
+      const origin = flatProjection(j.ll);
+      if (!origin) return;
+      const dist = Math.hypot(j.anchor[0] - origin[0], j.anchor[1] - origin[1]);
+      const k = Math.max(24, dist * 0.35);
+      const lineD = `M${origin[0].toFixed(1)},${origin[1].toFixed(1)}C${origin[0].toFixed(1)},${(origin[1] - Math.min(30, k * 0.3)).toFixed(1)} ${(j.anchor[0] + j.edge[0] * k).toFixed(1)},${(j.anchor[1] + j.edge[1] * k).toFixed(1)} ${j.anchor[0].toFixed(1)},${j.anchor[1].toFixed(1)}`;
+      Object.assign(j, { lineD, hiddenD: "", shadowD: "", origin, originVisible: true, end: j.anchor });
+    } else {
+      Object.assign(j, computeArc(j.ll, j.anchor, j.edge, rotate, cx, cy, R));
+    }
+  });
+  const drawn = jobs.filter(j => j.lineD);
 
   // Write phase
-  const sel = arcsSvg.selectAll("g.arc").data(jobs, d => d.key);
+  const sel = arcsSvg.selectAll("g.arc").data(drawn, d => d.key);
   sel.exit().remove();
   const enter = sel.enter().append("g").attr("class", "arc");
   ["arc-shadow", "arc-hidden", "arc-halo", "arc-line", "arc-flow"].forEach(c => enter.append("path").attr("class", c));

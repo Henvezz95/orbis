@@ -223,13 +223,143 @@ function strokeLines(list, view, color, width) {
 
 function drawOcean({ cx, cy, k }) {
   const gradient = globeCtx.createRadialGradient(cx - 0.24 * k, cy - 0.32 * k, 0, cx - 0.24 * k, cy - 0.32 * k, 1.36 * k);
-  gradient.addColorStop(0, "#eef5f8");
-  gradient.addColorStop(0.75, "#d5e4ec");
-  gradient.addColorStop(1, "#bdd2de");
+  gradient.addColorStop(0, themeColor("--ocean-0", "#eef5f8"));
+  gradient.addColorStop(0.75, themeColor("--ocean-1", "#d5e4ec"));
+  gradient.addColorStop(1, themeColor("--ocean-2", "#bdd2de"));
   globeCtx.beginPath();
   globeCtx.arc(cx, cy, k, 0, 2 * Math.PI);
   globeCtx.fillStyle = gradient;
   globeCtx.fill();
+}
+
+// Flat Equal Earth rendering using cached TopoJSON features on the 2D canvas
+function unitVecsToLonLat(lines) {
+  return lines.map(line => {
+    const ring = [];
+    for (let i = 0; i < line.length; i += 3) {
+      const x = line[i], y = line[i + 1], z = line[i + 2];
+      ring.push([Math.atan2(y, x) / DEG, Math.asin(Math.max(-1, Math.min(1, z))) / DEG]);
+    }
+    return ring;
+  });
+}
+
+function flatFeature(shape) {
+  if (!shape._geo) {
+    const coords = shape.polygons
+      ? shape.polygons.map(rings => unitVecsToLonLat(rings))
+      : unitVecsToLonLat(shape.lines);
+    shape._geo = shape.polygons
+      ? { type: "MultiPolygon", coordinates: coords }
+      : { type: "MultiLineString", coordinates: coords };
+  }
+  return shape._geo;
+}
+
+function paintFlatMap(view, resolution) {
+  syncFlatProjection();
+  const [width, height] = [Math.round(view.w * resolution), Math.round(view.h * resolution)];
+  if (!width || !height) return;
+  if (globeCanvas.width !== width || globeCanvas.height !== height) {
+    globeCanvas.width = width;
+    globeCanvas.height = height;
+  }
+  globeCtx.setTransform(resolution, 0, 0, resolution, 0, 0);
+  globeCtx.clearRect(0, 0, view.w, view.h);
+  globeCtx.lineJoin = "round";
+
+  const path = d3.geoPath(flatProjection, globeCtx);
+  const sphere = { type: "Sphere" };
+  globeCtx.beginPath();
+  path(sphere);
+  globeCtx.fillStyle = themeColor("--ocean-1", "#d5e4ec");
+  globeCtx.fill();
+
+  globeCtx.beginPath();
+  path(d3.geoGraticule10());
+  globeCtx.strokeStyle = themeColor("--graticule", "#b7cad6");
+  globeCtx.lineWidth = 0.5;
+  globeCtx.stroke();
+
+  const map = currentMap();
+  if (map) {
+    const drawShapes = list => list.forEach(shape => {
+      if (!shape.fill && !shape.claim) return;
+      globeCtx.beginPath();
+      path(flatFeature(shape));
+      if (shape.fill) {
+        globeCtx.fillStyle = shape.fill;
+        globeCtx.fill();
+      }
+      if (shape.claim) {
+        globeCtx.save();
+        globeCtx.clip();
+        globeCtx.strokeStyle = "rgba(31, 36, 43, 0.4)";
+        globeCtx.lineWidth = 1.2;
+        globeCtx.beginPath();
+        for (let d = -view.h; d < view.w + view.h; d += 7) {
+          globeCtx.moveTo(d, 0);
+          globeCtx.lineTo(d - view.h, view.h);
+        }
+        globeCtx.stroke();
+        globeCtx.restore();
+      }
+    });
+    drawShapes(map.others);
+    drawShapes(map.places);
+    const hoveredShape = hovered && hovered.isPlace && !hovered.at ? hovered : null;
+    if (hoveredShape) {
+      globeCtx.beginPath();
+      path(flatFeature(hoveredShape));
+      globeCtx.fillStyle = d3.color(hoveredShape.fill).darker(0.234);
+      globeCtx.fill();
+    }
+    drawShapes(map.striped);
+    map.lines.forEach(({ parts, color, width: lw, dash }) => {
+      globeCtx.setLineDash(dash || []);
+      globeCtx.strokeStyle = color;
+      globeCtx.lineWidth = lw;
+      globeCtx.beginPath();
+      parts.forEach(part => path(flatFeature(part)));
+      globeCtx.stroke();
+    });
+    globeCtx.setLineDash([]);
+    map.places.forEach(shape => {
+      if (!shape.outline) return;
+      globeCtx.beginPath();
+      path(flatFeature(shape));
+      globeCtx.strokeStyle = shape.outline;
+      globeCtx.lineWidth = 1.5;
+      globeCtx.stroke();
+    });
+    if (hoveredShape && !hoveredShape.outline) {
+      globeCtx.beginPath();
+      path(flatFeature(hoveredShape));
+      globeCtx.strokeStyle = "#000";
+      globeCtx.lineWidth = 1.3;
+      globeCtx.stroke();
+    }
+    map.dots.forEach(dot => {
+      const [x, y, z] = dot.at;
+      const ll = [Math.atan2(y, x) / DEG, Math.asin(Math.max(-1, Math.min(1, z))) / DEG];
+      const pt = flatProjection(ll);
+      if (!pt) return;
+      const isHov = dot === hovered;
+      globeCtx.beginPath();
+      globeCtx.arc(pt[0], pt[1], 3.2 + (dot.outline || isHov ? 1 : 0), 0, 2 * Math.PI);
+      globeCtx.fillStyle = isHov ? d3.color(dot.fill).darker(0.234) : dot.fill;
+      globeCtx.fill();
+      globeCtx.strokeStyle = dot.outline || (isHov ? "#000" : DOT_BORDER.color);
+      globeCtx.lineWidth = dot.outline ? 2 : 0.9;
+      globeCtx.stroke();
+    });
+  }
+  globeCtx.beginPath();
+  path(sphere);
+  globeCtx.strokeStyle = themeColor("--border", "#1f242b");
+  globeCtx.lineWidth = 1.8;
+  globeCtx.stroke();
+  Object.assign(globeCanvas.dataset, { map: level.id, mode: "flat", x: Math.round(view.cx), y: Math.round(view.cy), radius: Math.round(flatProjection.scale()) });
 }
 
 // While the globe turns, the graphics chip draws it at the same resolution as at rest. The
@@ -251,6 +381,14 @@ function paintGlobe(isMoving) {
   const screen = window.devicePixelRatio || 1;
   const resolution = isMoving ? motionResolution() : Math.min(screen, 3);
   lastDrawn = performance.now();
+  if (mapMode === "flat") {
+    if (isGlShown) {
+      isGlShown = false;
+      glCanvas.style.visibility = "";
+    }
+    paintFlatMap(view, Math.min(screen, 2));
+    return;
+  }
   const onGl = isMoving && !!globeGl && !!currentMap() && globeGl.draw(currentMap(), view, resolution);
   if (onGl !== isGlShown) {
     isGlShown = onGl;
@@ -258,7 +396,7 @@ function paintGlobe(isMoving) {
     globeCtx.clearRect(0, 0, view.w, view.h);
   }
   if (onGl) return;
-  if (!isMoving) Object.assign(globeCanvas.dataset, { map: level.id, x: Math.round(view.cx), y: Math.round(view.cy), radius: Math.round(view.k) }); // for the tests
+  if (!isMoving) Object.assign(globeCanvas.dataset, { map: level.id, mode: "globe", x: Math.round(view.cx), y: Math.round(view.cy), radius: Math.round(view.k) }); // for the tests
   const [width, height] = [Math.round(view.w * resolution), Math.round(view.h * resolution)];
   if (!width || !height) return;
   if (globeCanvas.width !== width || globeCanvas.height !== height) {
@@ -272,7 +410,7 @@ function paintGlobe(isMoving) {
 
   // Dashes are slow to draw: while moving, a fainter line looks the same
   if (!isMoving) globeCtx.setLineDash([2, 2]);
-  strokeLines(GRATICULE, view, isMoving ? FAINT_GRATICULE : "#b7cad6", 0.6);
+  strokeLines(GRATICULE, view, isMoving ? FAINT_GRATICULE : themeColor("--graticule", "#b7cad6"), 0.6);
   globeCtx.setLineDash([]);
 
   const map = currentMap();
@@ -295,7 +433,7 @@ function paintGlobe(isMoving) {
   }
   globeCtx.beginPath();
   globeCtx.arc(view.cx, view.cy, view.k, 0, 2 * Math.PI);
-  globeCtx.strokeStyle = "#1f242b";
+  globeCtx.strokeStyle = themeColor("--border", "#1f242b");
   globeCtx.lineWidth = 2;
   globeCtx.stroke();
 }
@@ -399,6 +537,28 @@ function dotNear(x, y, reach) {
 function findAt(x, y, dotReach = 2) {
   const map = currentMap();
   const view = currentView();
+  if (mapMode === "flat") {
+    if (!map) return { shape: null };
+    if (dotReach) {
+      let best = null;
+      map.dots.forEach(dot => {
+        const [dx, dy, dz] = dot.at;
+        const pt = flatProjection([Math.atan2(dy, dx) / DEG, Math.asin(Math.max(-1, Math.min(1, dz))) / DEG]);
+        if (!pt) return;
+        const dist = Math.hypot(pt[0] - x, pt[1] - y) - 3.2;
+        if (dist <= dotReach + 2 && (!best || dist < best.distance)) best = { shape: dot, distance: dist };
+      });
+      if (best) return { shape: best.shape };
+    }
+    const ll = flatProjection.invert([x, y]);
+    if (!ll || isNaN(ll[0]) || isNaN(ll[1])) return { shape: null };
+    const cl = Math.cos(ll[1] * DEG);
+    const point = [cl * Math.cos(ll[0] * DEG), cl * Math.sin(ll[0] * DEG), Math.sin(ll[1] * DEG)];
+    const find = shapes => shapes.find(shape => containsPoint(shape, point));
+    const place = find(map.places);
+    const area = find(map.striped);
+    return place ? { shape: place, area } : { shape: area || find(map.others) || null };
+  }
   const dot = map && dotReach && dotNear(x, y, dotReach);
   if (dot) return { shape: dot.shape };
   const [across, along] = [(x - view.cx) / view.k, (view.cy - y) / view.k];

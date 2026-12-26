@@ -11,21 +11,29 @@ function serializeView() {
   if (gdpMeasure !== "nominal") put("g", gdpMeasure);
   if (viewYear !== null) put("y", viewYear);
   put("w", Array.from(openWindows.values()).map(st => st.countries.join(",")).join(";"));
+  const winModes = Array.from(openWindows.values()).map(st => st.modes[st.metric.key] || "");
+  if (winModes.some(Boolean)) put("wm", winModes.join(","));
   toolWindows.forEach(st => {
     if (st.kind === "bubble") put("b", [st.yKey, st.xKey, st.xLog ? 1 : 0, st.yLog ? 1 : 0, st.trend ? 1 : 0].join(","));
-    if (st.kind === "rank") put("k", st.mode);
+    if (st.kind === "rank") {
+      put("k", st.mode);
+      if (st.regionFilter >= 0 || st.minPop > 0) put("kf", `${st.regionFilter},${st.minPop}`);
+    }
+    if (st.kind === "dist") put("dist", "1");
   });
   if (serializeDocks()) put("d", serializeDocks());
   const [lon, lat] = projection.rotate();
   const normLon = ((lon % 360) + 540) % 360 - 180;
   put("r", `${normLon.toFixed(1)},${lat.toFixed(1)},${(projection.scale() / baseScale).toFixed(2)}`);
+  if (mapMode === "flat") put("proj", "flat");
   if (!eventsGlobal || !eventsLocal) put("ev", `${eventsGlobal ? 1 : 0}${eventsLocal ? 1 : 0}`);
   if (!arcsEnabled) put("arcs", 0);
+  if (document.body.classList.contains("embed")) put("embed", "1");
   return parts.join("&");
 }
 
-function parseViewHash() {
-  const h = location.hash.replace(/^#/, "");
+function parseHashString(raw) {
+  const h = (raw || "").replace(/^#/, "");
   if (!h) return null;
   const out = {};
   h.split("&").forEach(kv => {
@@ -39,6 +47,10 @@ function parseViewHash() {
     }
   });
   return out.m ? out : null;
+}
+
+function parseViewHash() {
+  return parseHashString(location.hash);
 }
 
 let lastHash = null;
@@ -82,9 +94,14 @@ async function applyView(saved) {
     return;
   }
   if (v.g && GDP_MEASURES.some(x => x.id === v.g)) {
+    if (v.g !== "nominal" && !level.isRegions) {
+      try { await ensureGdpMeasure(v.g); } catch (_) { v.g = "nominal"; }
+    }
     gdpMeasure = v.g;
     syncMeasureButtons();
   }
+  if (v.proj === "flat") setMapMode("flat");
+  if (v.embed === "1") enableEmbedMode();
   if (v.ev && /^[01]{2}$/.test(v.ev)) {
     evGlobalBox.checked = eventsGlobal = v.ev[0] === "1";
     evLocalBox.checked = eventsLocal = v.ev[1] === "1";
@@ -98,14 +115,25 @@ async function applyView(saved) {
     }
   }
   if (!v.r) projection.rotate(level.home.rotate).scale(baseScale * level.home.zoom);
-  const wanted = INDICATOR_BY_KEY.has(v.m) ? v.m : level.metrics[0].key;
+  const wanted = v.m;
+  if (!INDICATOR_BY_KEY.has(wanted) || (v.b && v.b.split(",").slice(0, 2).some(k => !INDICATOR_BY_KEY.has(k)))) {
+    try { await ensureCatalogue(); } catch (_) { /* continue with built-in */ }
+  }
+  const resolvedWanted = INDICATOR_BY_KEY.has(wanted) ? wanted : level.metrics[0].key;
   const year = v.y && /^\d{4}$/.test(v.y) ? +v.y : null;
-  setMetric(METRIC_BY_KEY.get(wanted) || level.metrics[0]);
+  setMetric(METRIC_BY_KEY.get(resolvedWanted) || level.metrics[0]);
   if (year !== null) setViewYear(year);
 
+  const winModes = (v.wm || "").split(",");
   (v.w || "").split(";").filter(Boolean).forEach((set, i) => {
     const countries = set.split(",").filter(c => countryNames.has(c) && hasAnyData(c));
-    if (countries.length) createWindow(countries, computePopupPosition(i === 0 ? "left" : i === 1 ? "right" : null));
+    if (countries.length) {
+      const st = createWindow(countries, computePopupPosition(i === 0 ? "left" : i === 1 ? "right" : null));
+      if (winModes[i]) {
+        st.modes[st.metric.key] = winModes[i];
+        renderPopup(st, false);
+      }
+    }
   });
   restoreDocks(v.d);
   if (phone.on) showFirstCard();
@@ -113,7 +141,7 @@ async function applyView(saved) {
 
   // Then whatever may need a download, unless the user has moved on in the meantime
   const levelId = level.id;
-  if (wanted !== activeMetric.key && (await showIndicator(wanted)) && year !== null) setViewYear(year);
+  if (resolvedWanted !== activeMetric.key && (await showIndicator(resolvedWanted)) && year !== null) setViewYear(year);
   if (v.b) {
     const [yKey, xKey, xl, yl, trend] = v.b.split(",");
     if ([yKey, xKey].every(key => INDICATOR_BY_KEY.has(key) && INDICATOR_BY_KEY.get(key).level === levelId)) {
@@ -123,7 +151,11 @@ async function applyView(saved) {
       }
     }
   }
-  if ((v.k === "top" || v.k === "bottom") && level.id === levelId) openRankings({ mode: v.k });
+  if ((v.k === "top" || v.k === "bottom") && level.id === levelId) {
+    const [rf, mp] = (v.kf || "-1,0").split(",").map(Number);
+    openRankings({ mode: v.k, regionFilter: Number.isFinite(rf) ? rf : -1, minPop: Number.isFinite(mp) ? mp : 0 });
+  }
+  if (v.dist === "1" && level.id === levelId) openDistribution();
   if (toolWindows.size && level.id === levelId) restoreDocks(v.d);
   if (phone.on && toolWindows.size) showFirstCard();
 }

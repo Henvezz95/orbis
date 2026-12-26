@@ -117,8 +117,34 @@ ANOMALY_RULES.forEach(rule => {
   });
 });
 
+// Seed precomputed real GDP/capita crisis anomalies (gdppc is loaded on demand)
+Object.entries(BUNDLE.gdpAnomalies || {}).forEach(([iso3, hits]) => {
+  if (!anomalies.has(iso3)) anomalies.set(iso3, []);
+  hits.forEach(([year, pct]) => {
+    anomalies.get(iso3).push({ year, metrics: ["gdp", "gdppc"], detail: `Real GDP per capita fell ${pct}% in one year` });
+  });
+});
+
 // Flags drawn on a country's chart for one metric: [{ year, explained, lines }]
 const flagCache = new Map();
+function catalogueAnomalies(iso3, metricKey) {
+  const m = METRIC_BY_KEY.get(metricKey);
+  if (!m || !m.fromCatalogue || iso3 === WORLD) return [];
+  const pop = popStore.get(iso3);
+  if (pop && pop.latest.value < MIN_POP_FOR_ANOMALIES) return [];
+  const entry = store.get(m.dataKey) && store.get(m.dataKey).get(iso3);
+  if (!entry || entry.points.length < 5) return [];
+  const out = [];
+  entry.points.forEach(({ year, value }) => {
+    const base = surroundingMedian(entry.byYear, year);
+    if (base === null || Math.abs(base) < 1e-6) return;
+    if (Math.abs(value - base) / Math.abs(base) >= 0.45 && Math.abs(value - base) >= 1) {
+      out.push({ year, metrics: [metricKey], detail: `Unusual ${value > base ? "spike" : "drop"}: ${m.fmtShort(value)} vs ~${m.fmtShort(base)}` });
+    }
+  });
+  return out;
+}
+
 function flagsFor(iso3, metricKey) {
   const cacheKey = `${iso3}|${metricKey}`;
   if (flagCache.has(cacheKey)) return flagCache.get(cacheKey);
@@ -129,7 +155,7 @@ function flagsFor(iso3, metricKey) {
     f.explained = f.explained || explained;
     if (!f.lines.includes(line)) f.lines.push(line);
   };
-  const countryAnoms = anomalies.get(iso3) || [];
+  const countryAnoms = [...(anomalies.get(iso3) || []), ...catalogueAnomalies(iso3, metricKey)];
 
   // Listed local events: mark the years where the data reacts, else the start year
   (localEventsByCountry.get(iso3) || []).filter(ev => concerns(ev, metricKey)).forEach(ev => {

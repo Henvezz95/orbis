@@ -9,7 +9,14 @@
   --accent: #b81d18;
   --accent-soft: #fde8e6;
   --ocean: #dce8ee;
-  --graticule: #bfd0da;
+  --ocean-0: #eef5f8;
+  --ocean-1: #d5e4ec;
+  --ocean-2: #bdd2de;
+  --graticule: #b7cad6;
+  --plot-bg: #ffffff;
+  --plot-stroke: #c9cec4;
+  --grid-minor: #ecefe9;
+  --grid-major: #d7dcd3;
   --no-data: #d5d8d2;
   --text: #1c2026;
   --muted: #5b636e;

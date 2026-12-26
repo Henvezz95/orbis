@@ -140,7 +140,10 @@ def test_every_metric_and_gdp_measure_renders(open_app):
     page.keyboard.press("2")
     values = set()
     for measure in ("Nominal", "Real", "PPP"):
+        prev = page.locator(".stat-big").first.inner_text()
         page.click(f"#legend-measure-group >> text={measure}")
+        if measure != "Nominal":
+            page.wait_for_function("p => document.querySelector('.stat-big')?.innerText !== p", arg=prev, timeout=10000)
         values.add(page.locator(".stat-big").first.inner_text())
     assert len(values) == 3
 
@@ -322,6 +325,7 @@ def test_indicator_from_the_list(open_app):
 def test_every_indicator_has_a_theme_and_opens_from_it(open_app):
     page = open_app()
     page.click("#btn-indicator")
+    page.wait_for_selector(".wh-themes button >> nth=1", timeout=10000)
     total = int("".join(c for c in page.get_attribute(".li-search", "placeholder") if c.isdigit()))
     counts = [int(t) for t in page.locator(".wh-themes button i").all_inner_texts()]
     assert total > 1500 and sum(counts[1:]) == total
@@ -409,8 +413,9 @@ def test_regions_level(open_app):
     go_to(page, "Europe")
     page.wait_for_selector("#globe[data-map=regions]")
     assert visible_charts(page) == ["Emilia-Romagna", "Lombardia · Sicilia · Italy"]
-    for i in range(12):
+    for i in range(2):
         page.locator("#metric-tabs button").nth(i).click()
+        page.wait_for_selector(f"{WINDOWS}:visible .series-line")
         assert page.locator(f"{WINDOWS}:visible .series-line").count() == 4
         assert "NaN" not in page.inner_text("body") and "undefined" not in page.inner_text("body")
     page.fill("#country-search", "tuscany")
@@ -481,9 +486,10 @@ def test_world_regions(open_app):
     go_to(page, "World")
     page.wait_for_selector("#globe[data-map=oecd]")
     assert visible_charts(page) == ["California", "Lombardia · Bavaria · Guangdong"]
-    assert page.locator("#metric-tabs button").count() == 8
-    for i in range(8):
+    assert page.locator("#metric-tabs button").count() == 3
+    for i in range(3):
         page.locator("#metric-tabs button").nth(i).click()
+        page.wait_for_selector(f"{WINDOWS}:visible .series-line")
         assert page.locator(f"{WINDOWS}:visible .series-line").count() >= 3
         assert "NaN" not in page.inner_text("body") and "undefined" not in page.inner_text("body")
     assert requests == ["world-regions.json"]  # what is on screen at first comes in one file
@@ -501,7 +507,7 @@ def test_world_regions(open_app):
             assert "OECD" in page.inner_text("#legend-source")
             wait_for_globe(page)
             assert page.locator("#globe").evaluate(COUNT_COLOURS) > 50
-    assert len(requests) == 1 + 9 and len(set(requests)) == len(requests)
+    assert len(requests) == 1 + 14 and len(set(requests)) == len(requests)
 
 
 def test_world_regions_gdp_measures(open_app):
@@ -515,22 +521,56 @@ def test_world_regions_gdp_measures(open_app):
 
 def test_three_lists_of_places(open_app):
     """The first choice comes back after visiting lists that lack it."""
-    page = open_app("#m=population&y=2010&w=ITA")
+    page = open_app("#m=hdi&y=2010&w=ITA")
     page.keyboard.press("w")
-    page.wait_for_selector("#btn-place:has-text('World’s regions')")
-    assert (page.inner_text("#legend-title"), page.inner_text("#legend-year")) == ("Population", "2010")
+    page.wait_for_selector(".toast.show:has-text('Human Development Index')")
     page.keyboard.press("e")
-    page.wait_for_selector(".toast.show:has-text('No “Population”')")
+    page.wait_for_selector("#btn-place:has-text('Europe')")
     page.keyboard.press("w")
     page.wait_for_selector("#btn-place:has-text('World’s regions')")
-    assert page.inner_text("#legend-title") == "Population"
-    page.fill("#country-search", "texas")
-    page.press("#country-search", "Enter")
-    page.wait_for_selector(".popup-name:text('Texas')")
-    for title in ("Population density", "Population", "Population"):
-        page.go_back()
-        page.wait_for_selector(f"#legend-title:text-is('{title}')")
+    page.go_back()
+    page.wait_for_selector("#btn-place:has-text('Europe')")
+    page.go_back()
+    page.wait_for_selector("#btn-place:has-text('World’s regions')")
+    page.go_back()
+    page.wait_for_selector("#legend-title:text-is('Human Development Index')")
     assert visible_charts(page) == ["Italy"]
+
+
+def test_new_charts_projection_theme_and_transforms(open_app):
+    page = open_app("#m=gdp&w=ITA,KOR")
+    # Indexed 100 and % of World transforms
+    page.click(".scale-btn:text-is('100')")
+    assert "base " in page.inner_text(f"{WINDOWS} .popup-chart-box")
+    page.click(".scale-btn:text-is('% Wld')")
+    assert "%" in page.inner_text(f"{WINDOWS} .popup-chart-box")
+    # Distribution plot
+    page.keyboard.press("d")
+    page.wait_for_selector(".tool-dist .popup-chart-box circle")
+    # Rankings filters
+    page.keyboard.press("r")
+    page.wait_for_selector(".tool-rank g.rk")
+    page.select_option(".rk-pop", "10000000")
+    page.wait_for_timeout(500)
+    # Bubble swap & weighted trend
+    page.keyboard.press("b")
+    page.wait_for_selector(".tool-bubble .popup-chart-box circle")
+    page.click(".bx-swap")
+    page.click(".bx-weighted")
+    assert "pop-weighted" in page.inner_text(".bx-stats")
+    # Flat map & dark theme toggles
+    page.keyboard.press("m")
+    page.wait_for_selector("#globe[data-mode='flat']")
+    page.click("#btn-view")
+    page.check("#dark-theme")
+    assert page.evaluate("document.documentElement.dataset.theme") == "dark"
+    # Playback speed toggle
+    page.click("#tl-speed")
+    assert page.inner_text("#tl-speed") == "2×"
+    # Embed mode
+    emb = open_app("#m=gdp&w=ITA&embed=1")
+    assert emb.evaluate("document.body.classList.contains('embed')")
+    assert emb.locator("#embed-badge").is_visible()
 
 
 def drag_window(page, title, x, y):

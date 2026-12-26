@@ -98,7 +98,39 @@ function loadPackedSeries(dataKey, raw, scale) {
   store.set(dataKey, map);
   recomputeYearRange(dataKey);
 }
-DATA_SERIES.forEach(({ dataKey, scale }) => loadPackedSeries(dataKey, BUNDLE.metrics[dataKey] || {}, scale));
+DATA_SERIES.forEach(({ dataKey, scale }) => {
+  if (BUNDLE.metrics[dataKey]) loadPackedSeries(dataKey, BUNDLE.metrics[dataKey], scale);
+});
+
+// Real and PPP GDP series are downloaded on demand from metrics/{real,ppp}.json
+const loadedMeasures = new Set(["nominal"]);
+const measureLoads = new Map();
+const GDP_SCALE = { gdp_real: 1e6, gdp_ppp: 1e6, gdppc: 1, gdppc_ppp: 1 };
+
+async function ensureGdpMeasure(id) {
+  if (loadedMeasures.has(id)) return true;
+  if (!measureLoads.has(id)) {
+    measureLoads.set(id, fetchBesidePage(`metrics/${id}.json`, `measure:${id}`).then(file => {
+      Object.entries(file).forEach(([dataKey, raw]) => {
+        loadPackedSeries(dataKey, raw, GDP_SCALE[dataKey] || 1);
+      });
+      if (typeof groupData !== "undefined" && groupData && groupData.metrics) {
+        Object.keys(file).forEach(dataKey => {
+          const map = store.get(dataKey);
+          const scale = GDP_SCALE[dataKey] || 1;
+          const packedByGroup = groupData.metrics[dataKey] || {};
+          GROUPS.forEach((_, gid) => {
+            const packed = packedByGroup[gid];
+            map.groups.set(gid, packed ? buildEntry(gid, unpackSeries(packed, scale), "snapshot") : null);
+          });
+        });
+      }
+      loadedMeasures.add(id);
+      return true;
+    }).finally(() => measureLoads.delete(id)));
+  }
+  return measureLoads.get(id);
+}
 
 // Does the list of places on screen have anything to show for this one?
 function hasAnyData(iso3) {
@@ -111,7 +143,8 @@ function hasAnyData(iso3) {
 
 // Value of a metric for a country at a given year (null year = latest available)
 function pointAt(m, iso3, year) {
-  const e = store.get(m.dataKey).get(iso3);
+  const map = store.get(m.dataKey);
+  const e = map && map.get(iso3);
   if (!e) return null;
   if (year === null) return e.latest;
   for (let y = year; y >= year - CARRY_YEARS; y--) {

@@ -22,8 +22,17 @@ function syncMeasureButtons() {
   measureGroups.forEach(buttons => buttons.forEach((b, id) => b.classList.toggle("active", id === gdpMeasure)));
 }
 
-function setGdpMeasure(id) {
+async function setGdpMeasure(id) {
   if (id === gdpMeasure) return;
+  if (!level.isRegions && id !== "nominal" && !loadedMeasures.has(id)) {
+    try {
+      await withBanner(`measure:${id}`, `Loading ${id.toUpperCase()} GDP…`, () => ensureGdpMeasure(id));
+    } catch (err) {
+      showToast(`Couldn’t load ${id.toUpperCase()} GDP: ${err.message}`);
+      syncMeasureButtons();
+      return;
+    }
+  }
   gdpMeasure = id;
   arrival = null;
   syncMeasureButtons();

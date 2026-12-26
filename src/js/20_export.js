@@ -217,6 +217,93 @@ async function exportPng(st) {
   showToast(`Downloaded ${picture.name}.png`);
 }
 
+// Export the current globe or flat map view as a framed PNG card with legend & credit
+async function exportMapPng() {
+  const m = activeMetric;
+  const srcCanvas = (typeof isGlShown !== "undefined" && isGlShown) ? glCanvas : globeCanvas;
+  if (!srcCanvas || !srcCanvas.width || !srcCanvas.height) {
+    showToast("Map is not ready yet");
+    return;
+  }
+  const pad = 20;
+  const W = 960;
+  const headH = 54;
+  const mapH = 480;
+  const footH = 74;
+  const H = headH + mapH + footH;
+  const scale = 2;
+  const canvas = document.createElement("canvas");
+  canvas.width = W * scale;
+  canvas.height = H * scale;
+  const ctx = canvas.getContext("2d");
+  ctx.scale(scale, scale);
+
+  const bg = themeColor("--win-bg", "#fafaf6");
+  const ink = themeColor("--text", "#1c2026");
+  const muted = themeColor("--muted", "#5b636e");
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = themeColor("--border", "#1f242b");
+  ctx.lineWidth = 2;
+  ctx.strokeRect(1, 1, W - 2, H - 2);
+
+  ctx.fillStyle = ink;
+  ctx.font = `bold 16px ${EXPORT_FONT}`;
+  ctx.fillText(fitText(ctx, `${m.label} (${viewYear === null ? "Latest" : viewYear})`, W - pad * 2), pad, 28);
+  ctx.fillStyle = muted;
+  ctx.font = `11px ${EXPORT_FONT}`;
+  ctx.fillText(fitText(ctx, `${m.unit}${m.variants ? ` · ${gdpMeasure}` : ""}`, W - pad * 2), pad, 44);
+
+  // Fit current map canvas proportionally into the frame
+  const ratio = Math.min((W - pad * 2) / srcCanvas.width, mapH / srcCanvas.height);
+  const dw = srcCanvas.width * ratio;
+  const dh = srcCanvas.height * ratio;
+  ctx.drawImage(srcCanvas, (W - dw) / 2, headH + (mapH - dh) / 2, dw, dh);
+
+  // Legend colour bar
+  const barW = 280;
+  const barH = 10;
+  const bx = pad;
+  const by = headH + mapH + 10;
+  const grad = ctx.createLinearGradient(bx, 0, bx + barW, 0);
+  const cs = colorScales.get(m.dataKey);
+  const [d0, d1] = [m.color.domain[0], m.color.domain[m.color.domain.length - 1]];
+  for (let i = 0; i <= 10; i++) {
+    const t = i / 10;
+    const v = m.color.type === "log" ? d0 * Math.pow(d1 / d0, t) : d0 + (d1 - d0) * t;
+    grad.addColorStop(t, cs(v));
+  }
+  ctx.fillStyle = grad;
+  ctx.fillRect(bx, by, barW, barH);
+  ctx.strokeStyle = themeColor("--border", "#1f242b");
+  ctx.lineWidth = 1;
+  ctx.strokeRect(bx, by, barW, barH);
+
+  ctx.fillStyle = muted;
+  ctx.font = `9.5px ${EXPORT_FONT}`;
+  m.legendTicks.forEach(v => {
+    const p = legendPos(m, v);
+    ctx.textAlign = p < 0.06 ? "left" : p > 0.94 ? "right" : "center";
+    ctx.fillText(m.fmtAxis(v), bx + p * barW, by + barH + 12);
+  });
+  ctx.textAlign = "left";
+  const credit = creditText([m]);
+  ctx.fillText(fitText(ctx, credit, W - pad * 2 - 120), pad, H - 14);
+  ctx.fillStyle = ink;
+  ctx.font = `bold 10px ${EXPORT_FONT}`;
+  ctx.textAlign = "right";
+  ctx.fillText("Orbis Terrarum", W - pad, H - 14);
+
+  const blob = await new Promise(done => canvas.toBlob(done, "image/png"));
+  if (!blob) {
+    showToast("Map PNG export failed in this browser");
+    return;
+  }
+  const name = `map-${slug(m.label)}-${viewYear === null ? "latest" : viewYear}.png`;
+  downloadBlob(blob, name);
+  showToast(`Downloaded ${name}`);
+}
+
 // Small transient notice at the bottom of the screen
 const toastEl = document.createElement("div");
 toastEl.className = "toast";

@@ -184,3 +184,22 @@
 @media (max-width: 900px) {
   .status-badge { display: none; }
 }
+
+/* Embed mode (?embed=1 or #...&embed=1): hides chrome, adds compact attribution link */
+.embed-badge {
+  display: none;
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  z-index: 600;
+  padding: 4px 8px;
+  background: var(--win-bg);
+  color: var(--text);
+  border: 1.5px solid var(--border);
+  box-shadow: 2px 2px 0 rgba(31, 36, 43, 0.25);
+  font-size: 10.5px;
+  font-weight: 700;
+  text-decoration: none;
+}
+body.embed .top-bar, body.embed .quick-bar { display: none; }
+body.embed .embed-badge { display: inline-block; }

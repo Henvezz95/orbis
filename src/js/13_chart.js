@@ -78,9 +78,45 @@ function renderChart(state, animate) {
   state.chart = null;
 
   const multi = state.countries.length > 1;
-  const seriesList = state.countries
-    .map(iso3 => ({ iso3, color: seriesColor(state, iso3), entry: store.get(m.dataKey).get(iso3) }))
-    .filter(s => s.entry);
+  const isIdx = mode === "idx";
+  const isShare = mode === "share";
+  const seriesMap = store.get(m.dataKey);
+  const worldSeries = seriesMap && seriesMap.get(WORLD);
+  const transformPoint = (iso3, entry) => {
+    if (isShare && worldSeries) {
+      const pts = entry.points
+        .filter(p => worldSeries.byYear.has(p.year) && worldSeries.byYear.get(p.year) > 0)
+        .map(p => ({ year: p.year, value: (p.value / worldSeries.byYear.get(p.year)) * 100 }));
+      return pts.length ? buildEntry(iso3, pts, entry.source) : null;
+    }
+    return entry;
+  };
+  const rawSeriesList = state.countries
+    .map(iso3 => {
+      const raw = store.get(m.dataKey) && store.get(m.dataKey).get(iso3);
+      return raw ? { iso3, color: seriesColor(state, iso3), entry: transformPoint(iso3, raw) } : null;
+    })
+    .filter(s => s && s.entry);
+
+  let baseYear = null;
+  let seriesList = rawSeriesList;
+  if (isIdx && rawSeriesList.length) {
+    const posYears = rawSeriesList.map(s => new Set(s.entry.points.filter(p => p.value > 0).map(p => p.year)));
+    if (viewYear !== null && posYears.every(set => set.has(viewYear))) {
+      baseYear = viewYear;
+    } else {
+      const common = [...posYears[0]].filter(y => posYears.every(set => set.has(y))).sort((a, b) => a - b);
+      baseYear = common.length ? common[0] : null;
+    }
+    seriesList = rawSeriesList.map(s => {
+      const basePt = baseYear !== null && s.entry.byYear.has(baseYear) && s.entry.byYear.get(baseYear) > 0
+        ? { year: baseYear, value: s.entry.byYear.get(baseYear) }
+        : s.entry.points.find(p => p.value > 0);
+      if (!basePt) return null;
+      const pts = s.entry.points.map(p => ({ year: p.year, value: (p.value / basePt.value) * 100 }));
+      return { ...s, baseYear: basePt.year, entry: buildEntry(s.iso3, pts, s.entry.source) };
+    }).filter(Boolean);
+  }
 
   if (!seriesList.length) {
     const empty = document.createElement("div");
@@ -95,21 +131,40 @@ function renderChart(state, animate) {
     return;
   }
 
+  const fmtVal = isIdx ? (v => `${v.toFixed(0)} (${v >= 100 ? "+" : ""}${(v - 100).toFixed(0)}%)`)
+    : isShare ? (v => `${v.toFixed(v < 1 ? 2 : 1)}%`) : m.fmt;
+  const fmtValShort = isIdx ? (v => v.toFixed(0))
+    : isShare ? (v => `${v.toFixed(v < 1 ? 2 : 1)}%`) : m.fmtShort;
+  const fmtYAxis = isIdx ? (v => fmtWhole(v))
+    : isShare ? (v => `${fmtTrim(+v.toPrecision(3))}%`) : m.fmtAxis;
+
   // Combined extent of all series drives the Y scale
   const extent = {
     min: { value: d3.min(seriesList, s => s.entry.min.value) },
     peak: { value: d3.max(seriesList, s => s.entry.peak.value) }
   };
-  const world = m.worldLine && !state.countries.includes(level.aggregate) ? store.get(m.dataKey).get(level.aggregate) : null;
-  const margin = { top: 14, right: 16, bottom: 24, left: 42 };
+  const world = m.worldLine && !isIdx && !isShare && !state.countries.includes(level.aggregate) ? store.get(m.dataKey).get(level.aggregate) : null;
+  const showEndLabels = multi && seriesList.length <= 5 && boxW >= 290;
+  const margin = { top: 14, right: showEndLabels ? 44 : 16, bottom: 24, left: 42 };
   const innerW = Math.max(120, boxW - margin.left - margin.right);
   const innerH = Math.max(46, boxH - margin.top - margin.bottom);
 
-  const [xMin, xMax] = yearRange.get(m.dataKey);
+  const [fullMin, fullMax] = yearRange.get(m.dataKey);
+  const isZoomed = Array.isArray(state.xZoom) && state.xZoom[1] > state.xZoom[0];
+  const xMin = isZoomed ? Math.max(fullMin, state.xZoom[0]) : fullMin;
+  const xMax = isZoomed ? Math.min(fullMax, state.xZoom[1]) : fullMax;
   const xScale = d3.scaleLinear().domain([xMin, xMax]).range([0, innerW]);
-  const yScale = buildYScale(m, mode, extent, innerH);
-  const isLog = mode === "log";
+  const scaleMode = (isIdx || isShare) ? "auto" : mode;
+  const yScale = buildYScale(isIdx ? { ...m, refLines: [{ value: 100, forceVisible: true }] } : m, scaleMode, extent, innerH);
+  const isLog = scaleMode === "log";
   const [yLo, yHi] = yScale.domain();
+
+  const plotBg = themeColor("--plot-bg", "#ffffff");
+  const plotStroke = themeColor("--plot-stroke", "#c9cec4");
+  const gridMinorColor = themeColor("--grid-minor", "#ecefe9");
+  const gridMajorColor = themeColor("--grid-major", "#d7dcd3");
+  const inkColor = themeColor("--text", "#1f242b");
+  const mutedColor = themeColor("--muted", "#5b636e");
 
   const uid = `chart${++chartUid}`;
   const chartSvg = d3.select(box)
@@ -134,8 +189,8 @@ function renderChart(state, animate) {
   g.append("rect")
     .attr("width", innerW)
     .attr("height", innerH)
-    .attr("fill", "#ffffff")
-    .attr("stroke", "#c9cec4")
+    .attr("fill", plotBg)
+    .attr("stroke", plotStroke)
     .attr("stroke-width", 1);
 
   // Event bands, centred on whole years: country events (single view) + global events
@@ -171,61 +226,65 @@ function renderChart(state, animate) {
     });
   }
 
-  // Vertical gridlines: every 5 years (subtle) + every 10 years (stronger + label)
+  // Vertical gridlines: adaptive step for pre-1960 long-run series
+  const span = xMax - xMin;
+  const majorStep = span > 150 ? 50 : span > 80 ? 20 : span <= 15 ? 2 : 10;
+  const minorStep = span > 80 ? majorStep / 2 : span <= 15 ? 1 : 5;
   const minorX = [];
   const majorX = [];
-  for (let y = Math.ceil(xMin / 5) * 5; y <= xMax; y += 5) {
-    (y % 10 === 0 ? majorX : minorX).push(y);
+  for (let y = Math.ceil(xMin / minorStep) * minorStep; y <= xMax; y += minorStep) {
+    (y % majorStep === 0 ? majorX : minorX).push(y);
   }
 
   g.selectAll(null).data(minorX).enter().append("line")
     .attr("x1", d => xScale(d)).attr("x2", d => xScale(d))
     .attr("y1", 0).attr("y2", innerH)
-    .attr("stroke", "#ecefe9").attr("stroke-width", 1);
+    .attr("stroke", gridMinorColor).attr("stroke-width", 1);
 
   g.selectAll(null).data(majorX).enter().append("line")
     .attr("x1", d => xScale(d)).attr("x2", d => xScale(d))
     .attr("y1", 0).attr("y2", innerH)
-    .attr("stroke", "#d7dcd3").attr("stroke-width", 1).attr("stroke-dasharray", "3,2");
+    .attr("stroke", gridMajorColor).attr("stroke-width", 1).attr("stroke-dasharray", "3,2");
 
   // Horizontal gridlines + labels
   const yTicks = yTicksFor(yScale, isLog);
   g.selectAll(null).data(yTicks).enter().append("line")
     .attr("x1", 0).attr("x2", innerW)
     .attr("y1", d => yScale(d)).attr("y2", d => yScale(d))
-    .attr("stroke", "#dde1d9").attr("stroke-width", 1).attr("stroke-dasharray", "3,2");
+    .attr("stroke", gridMajorColor).attr("stroke-width", 1).attr("stroke-dasharray", "3,2");
 
   g.selectAll(null).data(yTicks).enter().append("text")
     .attr("x", -6)
     .attr("y", d => yScale(d) + 3)
     .attr("text-anchor", "end")
     .attr("font-size", "9.5px")
-    .attr("fill", "#5b636e")
-    .text(d => m.fmtAxis(d));
+    .attr("fill", mutedColor)
+    .text(d => fmtYAxis(d));
 
   g.selectAll(null).data(majorX).enter().append("text")
     .attr("x", d => xScale(d))
     .attr("y", innerH + 14)
     .attr("text-anchor", "middle")
     .attr("font-size", "9.5px")
-    .attr("fill", "#5b636e")
-    .text(d => `'${String(d).slice(-2)}`);
+    .attr("fill", mutedColor)
+    .text(d => (span > 80 || isZoomed ? String(d) : `'${String(d).slice(-2)}`));
 
-  // Reference lines (replacement level, SDG target, HDI tiers...)
-  (m.refLines || []).forEach(ref => {
+  // Reference lines (replacement level, SDG target, HDI tiers, or index base 100)
+  const refs = isIdx ? [{ value: 100, label: baseYear !== null ? `base ${baseYear}` : "100" }] : isShare ? [] : (m.refLines || []);
+  refs.forEach(ref => {
     if (ref.value < yLo || ref.value > yHi) return;
     const yRef = yScale(ref.value);
     if (yRef < 10 || yRef > innerH - 3) return; // would collide with frame/axis
     g.append("line")
       .attr("x1", 0).attr("x2", innerW)
       .attr("y1", yRef).attr("y2", yRef)
-      .attr("stroke", "#1f242b").attr("stroke-width", 1.2)
+      .attr("stroke", inkColor).attr("stroke-width", 1.2)
       .attr("stroke-dasharray", "4,3").attr("opacity", 0.72);
     g.append("text")
       .attr("x", innerW - 3).attr("y", yRef - 3)
       .attr("text-anchor", "end")
       .attr("font-size", "9px").attr("font-weight", "700")
-      .attr("fill", "#1f242b").attr("opacity", 0.78)
+      .attr("fill", inkColor).attr("opacity", 0.78)
       .text(ref.label);
   });
 
@@ -337,13 +396,61 @@ function renderChart(state, animate) {
     revealRect.transition().duration(850).ease(d3.easeCubicOut).attr("width", innerW + 12);
   }
 
-  // Axis borders (left + bottom crisp black)
+  // Direct end-of-line labels for comparisons (<= 5 series)
+  if (showEndLabels) {
+    const labels = seriesList.map(s => {
+      const visible = s.entry.points.filter(p => p.year >= xMin && p.year <= xMax && (!isLog || p.value > 0));
+      const last = visible[visible.length - 1];
+      return last ? { iso3: s.iso3, color: s.color, y: yScale(last.value), x: xScale(last.year) } : null;
+    }).filter(Boolean).sort((a, b) => a.y - b.y);
+    for (let i = 1; i < labels.length; i++) {
+      if (labels[i].y - labels[i - 1].y < 11) labels[i].y = labels[i - 1].y + 11;
+    }
+    if (labels.length && labels[labels.length - 1].y > innerH - 3) {
+      labels[labels.length - 1].y = innerH - 3;
+      for (let i = labels.length - 2; i >= 0; i--) {
+        if (labels[i + 1].y - labels[i].y < 11) labels[i].y = labels[i + 1].y - 11;
+      }
+    }
+    labels.forEach(l => {
+      g.append("text")
+        .attr("class", "series-end")
+        .attr("data-iso", l.iso3)
+        .attr("x", innerW + 5)
+        .attr("y", Math.max(7, Math.min(innerH - 2, l.y)) + 3)
+        .attr("font-size", "8.5px")
+        .attr("font-weight", "800")
+        .attr("fill", l.color)
+        .attr("pointer-events", "none")
+        .text(placeCode(l.iso3));
+    });
+  }
+
+  // Axis borders (left + bottom crisp)
   g.append("line")
     .attr("x1", 0).attr("x2", 0).attr("y1", 0).attr("y2", innerH)
-    .attr("stroke", "#1f242b").attr("stroke-width", 1.3);
+    .attr("stroke", inkColor).attr("stroke-width", 1.3);
   g.append("line")
     .attr("x1", 0).attr("x2", innerW).attr("y1", innerH).attr("y2", innerH)
-    .attr("stroke", "#1f242b").attr("stroke-width", 1.3);
+    .attr("stroke", inkColor).attr("stroke-width", 1.3);
+
+  // Brush selection rectangle & Reset zoom control
+  const brushRect = g.append("rect")
+    .attr("y", 0).attr("height", innerH)
+    .attr("fill", "rgba(47, 128, 209, 0.16)")
+    .attr("stroke", "#2f80d1").attr("stroke-width", 1)
+    .style("display", "none").attr("pointer-events", "none");
+  if (isZoomed) {
+    g.append("text")
+      .attr("x", 4).attr("y", -3)
+      .attr("font-size", "8.5px").attr("font-weight", "700")
+      .attr("fill", "#2f80d1").style("cursor", "pointer")
+      .text("Reset zoom ×")
+      .on("click", () => {
+        state.xZoom = null;
+        renderChart(state, false);
+      });
+  }
 
   // Selected-year marker (driven by the timeline)
   const markerG = g.append("g").style("display", "none").attr("pointer-events", "none");
@@ -411,18 +518,47 @@ function renderChart(state, animate) {
     .attr("stroke-width", 1.6));
 
   const bisectYear = d3.bisector(d => d.year).center;
+  let brushStartX = null;
 
   g.append("rect")
     .attr("width", innerW)
     .attr("height", innerH)
     .attr("fill", "transparent")
     .style("cursor", "crosshair")
+    .on("dblclick", () => {
+      if (state.xZoom) {
+        state.xZoom = null;
+        renderChart(state, false);
+      }
+    })
+    .on("pointerdown.brush", event => {
+      if (event.pointerType === "touch" || event.button !== 0) return;
+      brushStartX = d3.pointer(event)[0];
+    })
+    .on("pointerup.brush pointercancel.brush", event => {
+      if (brushStartX === null) return;
+      const endX = Math.max(0, Math.min(innerW, d3.pointer(event)[0]));
+      const dx = Math.abs(endX - brushStartX);
+      const startX = brushStartX;
+      brushStartX = null;
+      brushRect.style("display", "none");
+      if (dx > 12) {
+        const y0 = Math.round(xScale.invert(Math.min(startX, endX)));
+        const y1 = Math.round(xScale.invert(Math.max(startX, endX)));
+        if (y1 - y0 >= 2) {
+          state.xZoom = [Math.max(fullMin, y0), Math.min(fullMax, y1)];
+          renderChart(state, false);
+        }
+      }
+    })
     .on("pointerenter.show", () => {
       clearTimeout(state.hideTimer);
       hoverG.style("display", null);
       hoverTag.style.display = "block";
     })
     .on("pointerleave", (event) => {
+      brushStartX = null;
+      brushRect.style("display", "none");
       // After a touch the reading stays for a moment, once the finger is out of the way
       state.hideTimer = setTimeout(() => {
         hoverG.style("display", "none");
@@ -432,6 +568,11 @@ function renderChart(state, animate) {
     })
     .on("pointerenter pointerdown pointermove", (event) => {
       const [mx] = d3.pointer(event);
+      if (brushStartX !== null && Math.abs(mx - brushStartX) > 4) {
+        const bx = Math.max(0, Math.min(innerW, Math.min(brushStartX, mx)));
+        const bw = Math.min(innerW, Math.max(brushStartX, mx)) - bx;
+        brushRect.attr("x", bx).attr("width", Math.max(0, bw)).style("display", null);
+      }
 
       if (!multi) {
         const series = seriesList[0].entry.points;
@@ -444,7 +585,7 @@ function renderChart(state, animate) {
         dots[0].attr("cx", cx).attr("cy", cy);
 
         let extra = "";
-        if (m.hoverExtra) {
+        if (!isIdx && !isShare && m.hoverExtra) {
           extra = m.hoverExtra(pt.value);
         } else if (world && world.byYear.has(pt.year)) {
           extra = ` · ${level.aggregateName} ${m.fmtShort(world.byYear.get(pt.year))}`;
@@ -453,12 +594,12 @@ function renderChart(state, animate) {
         const globLines = eventsGlobal ? globalEventsAt(pt.year).map(ev => ev.name) : [];
         if (!evLines.length && !globLines.length) {
           hoverTag.classList.remove("multi");
-          hoverTag.textContent = `${pt.year}: ${m.fmt(pt.value)}${extra}`;
+          hoverTag.textContent = `${pt.year}: ${fmtVal(pt.value)}${extra}`;
           broadcastHoverYear(state, pt.year);
         } else {
           broadcastHoverYear(state, pt.year);
           hoverTag.classList.add("multi");
-          hoverTag.innerHTML = `<div>${pt.year}: ${m.fmt(pt.value)}${extra}</div>` +
+          hoverTag.innerHTML = `<div>${pt.year}: ${fmtVal(pt.value)}${extra}</div>` +
             globLines.map(t => `<div class="ht-event glob">&#9632; ${t}</div>`).join("") +
             evLines.map(t => `<div class="ht-event">&#9873; ${t}</div>`).join("");
         }
@@ -486,7 +627,7 @@ function renderChart(state, animate) {
       rows.sort((a, b) => b[1] - a[1]);
       let html = `<div class="ht-year">${year}</div>`;
       html += rows.length
-        ? rows.map(([s, v]) => `<div class="ht-row"><i style="background:${s.color}"></i>${placeCode(s.iso3)}<b>${m.fmtShort(v)}</b></div>`).join("")
+        ? rows.map(([s, v]) => `<div class="ht-row"><i style="background:${s.color}"></i>${placeCode(s.iso3)}<b>${fmtValShort(v)}</b></div>`).join("")
         : `<div class="ht-row">no data</div>`;
       if (world && world.byYear.has(year)) {
         html += `<div class="ht-row ht-world"><i></i>${level.aggregateName}<b>${m.fmtShort(world.byYear.get(year))}</b></div>`;

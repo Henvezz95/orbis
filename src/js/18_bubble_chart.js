@@ -10,9 +10,11 @@ function openBubbleChart(opts = {}) {
     controlsHTML: `
       <label class="tc-label">Y <select class="tc-select bx-y"></select></label>
       <button class="tool-toggle bx-ylog" title="Logarithmic Y axis">log</button>
+      <button class="tool-toggle bx-swap" title="Swap X and Y axes">&#8644;</button>
       <label class="tc-label">X <select class="tc-select bx-x"></select></label>
       <button class="tool-toggle bx-xlog" title="Logarithmic X axis">log</button>
       <button class="tool-toggle bx-trend" title="Trend line and correlation across the ${level.many} shown. Correlation is not causation.">trend</button>
+      <button class="tool-toggle bx-weighted" title="Weight each ${level.one} by population in the trend line">wtd</button>
       <span class="bx-measure"><span class="measure-label">GDP</span><span class="measure-group"></span></span>
       <button class="tool-play" title="Play the timeline">&#9654; Play</button>`,
     legendHTML: `<div class="bx-stats"></div><div class="region-key"></div>`,
@@ -24,6 +26,7 @@ function openBubbleChart(opts = {}) {
     xLog: opts.xLog !== undefined ? opts.xLog : level.bubble.xLog,
     yLog: opts.yLog !== undefined ? opts.yLog : level.bubble.yLog,
     trend: opts.trend !== undefined ? opts.trend : true,
+    weighted: !!opts.weighted,
     regionFocus: null,
     render: () => renderBubble(st),
     onYear: () => updateBubbles(st, playTimer ? 300 : 450),
@@ -58,9 +61,15 @@ function openBubbleChart(opts = {}) {
       }
     });
   }));
+  st.el.querySelector(".bx-swap").addEventListener("click", () => {
+    [st.xKey, st.yKey] = [st.yKey, st.xKey];
+    [st.xLog, st.yLog] = [st.yLog, st.xLog];
+    renderBubble(st);
+  });
   st.el.querySelector(".bx-xlog").addEventListener("click", () => { st.xLog = !st.xLog; renderBubble(st); });
   st.el.querySelector(".bx-ylog").addEventListener("click", () => { st.yLog = !st.yLog; renderBubble(st); });
   st.el.querySelector(".bx-trend").addEventListener("click", () => { st.trend = !st.trend; updateBubbles(st, 0); });
+  st.el.querySelector(".bx-weighted").addEventListener("click", () => { st.weighted = !st.weighted; updateBubbles(st, 0); });
   st.el.querySelector(".tool-play").addEventListener("click", togglePlay);
 
   const key = st.el.querySelector(".region-key");
@@ -250,11 +259,22 @@ function updateBubbles(st, duration) {
       d3.select(this).attr("stroke-width", 2.2);
       const [px, py] = d3.pointer(event, st.chartBox);
       const cur = st.lastRows.find(r => r.iso3 === d.iso3) || d;
+      if (!windowCountryColors().has(d.iso3)) {
+        const pts = trailPoints(v, d.iso3).filter(p => p[2] <= bubbleYear(st));
+        v.trailsG.selectAll("path.hover-trail").remove();
+        if (pts.length > 1) {
+          v.trailsG.append("path").attr("class", "hover-trail")
+            .attr("fill", "none").attr("stroke", level.groupColors[d.region])
+            .attr("stroke-width", 1.5).attr("stroke-dasharray", "3,2").attr("opacity", 0.75)
+            .attr("d", `M${pts.map(p => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join("L")}`);
+        }
+      }
       showBubbleInfo(st, cur, px, py, "click: chart · shift: compare");
     })
     .on("pointerleave", function (event, d) {
       if (phone.on) return;
       d3.select(this).attr("stroke-width", windowCountryColors().has(d.iso3) ? 2.2 : 0.7);
+      v.trailsG.selectAll("path.hover-trail").remove();
       toolHover(st, null);
     })
     .on("click", (event, d) => {
@@ -385,15 +405,19 @@ function showBubbleInfo(st, d, x, y, hint) {
     `<div class="ht-event glob">${level.groups[d.region]} · ${hint}</div>`, x, y);
 }
 
-// Least-squares fit of y on x. Each country counts once, whatever its population.
-function linearFit(points) {
+// Least-squares fit of y on x, unweighted by default or population-weighted when requested.
+function linearFit(points, weights = null) {
   const n = points.length;
-  const mx = d3.mean(points, p => p[0]);
-  const my = d3.mean(points, p => p[1]);
-  const sxx = d3.sum(points, p => (p[0] - mx) ** 2);
-  const syy = d3.sum(points, p => (p[1] - my) ** 2);
-  const sxy = d3.sum(points, p => (p[0] - mx) * (p[1] - my));
-  if (n < MIN_TREND_COUNTRIES || !(sxx > 0) || !(syy > 0)) return null;
+  if (n < MIN_TREND_COUNTRIES) return null;
+  const w = weights || points.map(() => 1);
+  const wSum = d3.sum(w);
+  if (!(wSum > 0)) return null;
+  const mx = d3.sum(points, (p, i) => w[i] * p[0]) / wSum;
+  const my = d3.sum(points, (p, i) => w[i] * p[1]) / wSum;
+  const sxx = d3.sum(points, (p, i) => w[i] * (p[0] - mx) ** 2);
+  const syy = d3.sum(points, (p, i) => w[i] * (p[1] - my) ** 2);
+  const sxy = d3.sum(points, (p, i) => w[i] * (p[0] - mx) * (p[1] - my));
+  if (!(sxx > 0) || !(syy > 0)) return null;
   const slope = sxy / sxx;
   const r = sxy / Math.sqrt(sxx * syy);
   return { n, slope, intercept: my - slope * mx, r, r2: r * r };
@@ -402,11 +426,12 @@ const MIN_TREND_COUNTRIES = 8;
 
 // Fitted on what is on screen: log axes use log values, and a highlighted region only its countries.
 // "line" has the two ends in plot space: straight, because the fit uses the same values as the axes
-function bubbleTrend(v, allRows, regionFocus) {
+function bubbleTrend(v, allRows, regionFocus, weighted = false) {
   const rows = allRows.filter(r => regionFocus === null || r.region === regionFocus);
   const tx = v.xLog ? Math.log10 : Number;
   const ty = v.yLog ? Math.log10 : Number;
-  const fit = linearFit(rows.map(r => [tx(r.x), ty(r.y)]));
+  const weights = weighted ? rows.map(r => Math.max(0, r.pop || 0)) : null;
+  const fit = linearFit(rows.map(r => [tx(r.x), ty(r.y)]), weights);
   if (!fit) return { rows, fit };
   const unclampedY = v.yScale.copy().clamp(false);
   const end = x => {
@@ -420,7 +445,12 @@ function updateTrend(st, duration) {
   const v = st.view;
   const statsEl = st.el.querySelector(".bx-stats");
   st.el.querySelector(".bx-trend").classList.toggle("active", st.trend);
-  const { rows, fit, line } = st.trend ? bubbleTrend(v, st.lastRows, st.regionFocus) : { fit: null };
+  const wtdBtn = st.el.querySelector(".bx-weighted");
+  if (wtdBtn) {
+    wtdBtn.style.display = st.trend ? "" : "none";
+    wtdBtn.classList.toggle("active", !!st.weighted);
+  }
+  const { rows, fit, line } = st.trend ? bubbleTrend(v, st.lastRows, st.regionFocus, st.weighted) : { fit: null };
   st.fit = fit;
   v.trendLine.style("display", fit ? null : "none");
   statsEl.style.display = st.trend ? "" : "none";
@@ -433,7 +463,7 @@ function updateTrend(st, duration) {
   const strength = Math.abs(fit.r) >= 0.7 ? "strong" : Math.abs(fit.r) >= 0.4 ? "moderate" : Math.abs(fit.r) >= 0.2 ? "weak" : "little or no";
   const scales = [v.xLog && "X", v.yLog && "Y"].filter(Boolean).join(" and ");
   statsEl.innerHTML = `<b>R² ${fit.r2.toFixed(2)}</b> · r ${fit.r < 0 ? "−" : ""}${Math.abs(fit.r).toFixed(2)} · ${strength} ` +
-    `correlation · ${fit.n} ${level.many}${scales ? ` · log ${scales}` : ""}${where} · <i>not proof of cause</i>`;
+    `correlation · ${fit.n} ${level.many}${st.weighted ? " · pop-weighted" : ""}${scales ? ` · log ${scales}` : ""}${where} · <i>not proof of cause</i>`;
   v.trendLine.transition().duration(duration).attr("d", `M${line[0]}L${line[1]}`);
 }
 

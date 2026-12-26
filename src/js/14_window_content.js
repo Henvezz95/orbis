@@ -12,6 +12,7 @@ function footerParts(m, entry) {
   const l = entry.latest;
   let right;
   let dir;
+  let cagrText = "";
   // A percentage change needs two positive values; otherwise show the difference
   if (m.color.type === "log" && f.value > 0 && l.value > 0) {
     const ratio = l.value / f.value;
@@ -19,6 +20,11 @@ function footerParts(m, entry) {
       ? `×${ratio.toFixed(ratio >= 100 ? 0 : 1)}`
       : `${ratio >= 1 ? "+" : ""}${((ratio - 1) * 100).toFixed(1)}%`;
     dir = ratio > 1 ? 1 : ratio < 1 ? -1 : 0;
+    const years = l.year - f.year;
+    if (years >= 5) {
+      const cagr = (Math.pow(ratio, 1 / years) - 1) * 100;
+      cagrText = `${cagr >= 0 ? "+" : ""}${cagr.toFixed(1)}%/yr`;
+    }
   } else if (m.color.type === "log") {
     const d = l.value - f.value;
     right = `${d >= 0 ? "+" : "−"}${m.fmtShort(Math.abs(d))}`;
@@ -31,8 +37,9 @@ function footerParts(m, entry) {
   }
   return {
     left: `${f.year}: <strong>${m.fmtShort(f.value)}</strong> &rarr; ${l.year}: <strong>${m.fmtShort(l.value)}</strong>`,
-    right,
+    right: cagrText ? `${right} · ${cagrText}` : right,
     short: right,
+    cagr: cagrText,
     dir
   };
 }
@@ -76,7 +83,7 @@ function updatePopupValues(state) {
         setText(dl, f.short);
         dl.title = m.footer === "peak"
           ? `Latest vs peak (${entry.peak.year})`
-          : `Change ${entry.first.year} → ${entry.latest.year}`;
+          : `Change ${entry.first.year} → ${entry.latest.year}${f.cagr ? ` (${f.cagr})` : ""}`;
         showDirection(dl, deltaClass(m, f.dir));
       } else {
         setText(dl, "");
@@ -234,16 +241,24 @@ function renderPopup(state, animate) {
   state.nameEl.title = state.nameEl.textContent;
   state.cells.forEach((cell, key) => cell.classList.toggle("active", key === m.key));
 
-  // Rebuild Y-scale toggle for this metric
-  const current = state.modes[m.key] || m.chartModes[0].id;
+  // Rebuild Y-scale toggle for this metric (+ Indexed 100 for comparisons, % of World for additive series)
+  const modes = [...m.chartModes];
+  const map = store.get(m.dataKey);
+  const canIndex = multi && state.countries.some(id => map && map.get(id) && map.get(id).points.some(p => p.value > 0));
+  if (canIndex) modes.push({ id: "idx", label: "100", title: "Index series to 100 at common start year (or selected year)" });
+  const isAdditive = m.key === "gdp" || m.key === "population" || (typeof groupData !== "undefined" && groupData && groupData.ruleOf.get(m.key) === "sum");
+  if (!level.isRegions && isAdditive && !state.countries.includes(WORLD) && map && map.has(WORLD)) {
+    modes.push({ id: "share", label: "% Wld", title: "Share of World total (%)" });
+  }
+  const current = modes.some(md => md.id === state.modes[m.key]) ? state.modes[m.key] : modes[0].id;
   state.scaleGroupEl.innerHTML = "";
-  m.chartModes.forEach(md => {
+  modes.forEach(md => {
     const b = document.createElement("button");
     b.className = "scale-btn" + (md.id === current ? " active" : "");
     b.textContent = md.label;
-    b.title = "Switch Y-axis scale";
+    b.title = md.title || "Switch Y-axis scale";
     b.addEventListener("click", () => {
-      if ((state.modes[m.key] || m.chartModes[0].id) === md.id) return;
+      if ((state.modes[m.key] || modes[0].id) === md.id) return;
       state.modes[m.key] = md.id;
       renderPopup(state, false);
     });

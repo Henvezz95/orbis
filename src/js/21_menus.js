@@ -4,6 +4,21 @@
 const evGlobalBox = byId("ev-global");
 const evLocalBox = byId("ev-local");
 const arcsBox = byId("show-arcs");
+const flatMapBox = byId("flat-map");
+const darkThemeBox = byId("dark-theme");
+const THEME_STORE = "orbis.theme";
+
+function setDarkTheme(on) {
+  document.documentElement.dataset.theme = on ? "dark" : "";
+  if (darkThemeBox) darkThemeBox.checked = !!on;
+  try {
+    localStorage.setItem(THEME_STORE, on ? "dark" : "light");
+  } catch (_) { /* ignore */ }
+  updateCountryFills();
+  redrawGlobe();
+  openWindows.forEach(st => whenNear(st, () => renderPopup(st, false)));
+  redrawTools();
+}
 
 function onEventsChanged() {
   eventsGlobal = evGlobalBox.checked;
@@ -14,6 +29,8 @@ function onEventsChanged() {
 evGlobalBox.addEventListener("change", onEventsChanged);
 evLocalBox.addEventListener("change", onEventsChanged);
 arcsBox.addEventListener("change", () => setArcs(arcsBox.checked));
+if (flatMapBox) flatMapBox.addEventListener("change", () => setMapMode(flatMapBox.checked ? "flat" : "globe"));
+if (darkThemeBox) darkThemeBox.addEventListener("change", () => setDarkTheme(darkThemeBox.checked));
 
 const menus = [["btn-add", "add-menu"], ["btn-view", "view-menu"]].map(([button, panel]) => ({ button: byId(button), panel: byId(panel) }));
 
@@ -32,10 +49,27 @@ document.addEventListener("click", e => {
   if (!e.target.closest(".menu-wrap")) closeMenus();
 });
 
+async function copyEmbedCode() {
+  writeViewHash();
+  const base = location.href.split("#")[0].split("?")[0];
+  const hash = serializeView().replace(/(^|&)embed=1(&|$)/g, "$1").replace(/^&|&$/g, "");
+  const src = `${base}?embed=1#${hash}`;
+  const code = `<iframe src="${src}" width="960" height="600" style="border:1px solid #1f242b" loading="lazy" title="Orbis Terrarum"></iframe>`;
+  try {
+    await navigator.clipboard.writeText(code);
+    showToast("Embed code copied");
+  } catch (_) {
+    showToast("Couldn’t copy embed code");
+  }
+}
+
 const ACTIONS = {
   place: () => searchInput.focus(),
   bubble: () => openBubbleChart(),
   rank: () => openRankings(),
+  dist: () => openDistribution(),
+  mapPng: () => exportMapPng(),
+  embed: () => copyEmbedCode(),
   link: () => copyViewLink(),
   help: () => openHelp(),
   arrange: () => toggleArrange(),

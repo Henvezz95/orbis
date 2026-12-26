@@ -132,6 +132,9 @@ byId("ph-menu").addEventListener("click", () => openPhonePanel("menu", "top righ
   }
   panel.append(
     panelRow("Copy link to this view", "Same indicator, year and charts", copyViewLink),
+    panelRow(mapMode === "flat" ? "3D globe" : "Flat map (Equal Earth)", "Switch map projection", () => setMapMode(mapMode === "flat" ? "globe" : "flat")),
+    panelRow(document.documentElement.dataset.theme === "dark" ? "Light theme" : "Dark theme", "Switch colour theme", () => setDarkTheme(document.documentElement.dataset.theme !== "dark")),
+    panelRow("Save map as PNG", "Map image with legend and source", exportMapPng),
     panelRow(arcsEnabled ? "Hide arcs" : "Show arcs", "Lines from the places to their chart", () => setArcs(!arcsEnabled)),
     panelRow("Reset the globe", "", resetCamera)
   );
@@ -146,7 +149,8 @@ document.querySelectorAll(".ph-add").forEach(button => button.addEventListener("
       panelTitle("Add a chart"),
       panelRow(level.isRegions ? "Region chart" : "Country chart", "Search by name, or tap it on the map", () => openPhoneSearch()),
       panelRow("Bubble chart", "Two indicators against each other, over time", () => openBubbleChart()),
-      panelRow("Rankings", "Highest and lowest; press play for a race", () => openRankings())
+      panelRow("Rankings", "Highest and lowest; press play for a race", () => openRankings()),
+      panelRow("Distribution", "Spread and medians by region over time", () => openDistribution())
     );
   });
 }));
@@ -174,6 +178,9 @@ function openPhoneSearch(compareWith = null) {
     const list = makeEl("div", "ph-search-list");
     panel.append(head, list);
     const render = () => (compareWith ? renderCompareSearch(list, input.value, compareWith) : renderSearch(list, input.value, closePhonePanel));
+    if (!catalogueLoaded && !compareWith) {
+      ensureCatalogue().then(() => { if (panel.isConnected) render(); }).catch(() => {});
+    }
     input.addEventListener("input", render);
     listKeys(input, list, closePhonePanel);
     render();
