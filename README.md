@@ -30,11 +30,11 @@ An interactive 3D globe and atlas of over 2,000 world and subnational indicators
 - **Unified navigation:** two lists organise places and indicators by theme, with starred shortcuts and one search box that finds countries, regions, groups and indicators together; indicator and year stay in sync when switching between a country and its regions
 - **Mobile & tablet layout:** on phones and tablets under 1,000 px wide, a full-screen globe with a resizable bottom sheet of charts (swipe between cards, hold one to merge or reorder) and home-screen install (PWA)
 
-![Animated bubble chart exported as GIF](docs/media/bubble-chart.gif)
+![Subnational regions: US states GDP per capita](docs/media/regions.png)
 
-| Subnational regions (US states vs USA) | Phone layout |
-| --- | --- |
-| ![Subnational regions view](docs/media/regions.png) | <img src="docs/media/mobile.png" alt="Mobile layout" width="240" /> |
+| Animated bubble chart (GIF export) | Phone layout |
+| :---: | :---: |
+| ![Animated bubble chart exported as GIF](docs/media/bubble-chart.gif) | <img src="docs/media/mobile.png" alt="Phone layout" width="300" /> |
 
 ### Data integrity
 - **Transparent provenance:** the `(i)` under a chart explains what the indicator measures, how group or gap-filled figures were computed, which source errors were removed, and what disputed borders mean for the numbers

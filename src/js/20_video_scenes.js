@@ -172,6 +172,7 @@ function bubbleScene(st) {
       });
 
       setFont(ctx, 10, 800);
+      ctx.textAlign = "left";
       names.forEach((color, iso3) => {
         const d = current.get(iso3);
         const [a, b] = [from.names.get(iso3), to.names.get(iso3)];

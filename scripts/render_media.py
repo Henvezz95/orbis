@@ -23,8 +23,8 @@ MEDIA = ROOT / "docs" / "media"
 sys.path.insert(0, str(ROOT / "scripts"))
 from build import build  # noqa: E402
 
-DESKTOP = {"width": 1200, "height": 630}
-MOBILE = {"viewport": {"width": 390, "height": 780}, "has_touch": True, "is_mobile": True}
+DESKTOP = {"width": 1440, "height": 756}
+MOBILE = {"viewport": {"width": 390, "height": 700}, "device_scale_factor": 2, "has_touch": True, "is_mobile": True}
 WINDOWS = ".popup-win:not(.tool-win)"
 
 
@@ -65,7 +65,7 @@ def open_view(browser, base_url, view="", *, context_options=None, charts=True):
 
 
 def render_og(browser, base_url):
-    """Default desktop hero view (1200x630) used for Open Graph and the README banner."""
+    """Default desktop hero view (1440x756, 1.91:1) used for Open Graph and the README banner."""
     context, page = open_view(browser, base_url, "")
     try:
         out = SITE / "og-image.png"
@@ -114,7 +114,7 @@ def render_gif(browser, base_url):
         gif_btn = page.locator(".video-options button:text-is('GIF')")
         if gif_btn.count() > 0:
             gif_btn.click()
-        page.click(".video-options button:text-is('Wide')")
+        page.click(".video-options button:text-is('Square')")
         page.click(".video-options button:text-is('10 s')")
         page.click(".video-btn.main")
         page.wait_for_selector(".video-stage img", timeout=120000)

@@ -5,14 +5,9 @@ on:
     branches: [main]
     paths:
       - "src/**"
+      - "data/**"
       - "scripts/build.py"
       - "scripts/render_media.py"
-      - "data/events.json"
-      - "data/countries.json"
-      - "data/disputed_areas.json"
-      - "data/world_map.json"
-      - "data/region_map.json"
-      - "data/world_region_map.json"
   workflow_dispatch:
 
 permissions:

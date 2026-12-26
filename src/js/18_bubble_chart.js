@@ -279,9 +279,12 @@ function updateBubbles(st, duration) {
   const nameY = d => v.yScale(d.y) + places.get(d.iso3).y;
   const lines = v.labelsG.selectAll("line").data(labelRows.filter(d => places.get(d.iso3).line), d => d.iso3);
   lines.exit().remove();
-  const linesNow = lines.enter().append("line").attr("stroke-width", 1).merge(lines).attr("stroke", d => selected.get(d.iso3));
-  const lineMove = linesNow.transition().duration(duration).ease(playTimer ? d3.easeLinear : d3.easeCubicOut);
-  ["x1", "y1", "x2", "y2"].forEach((name, i) => lineMove.attr(name, d => (i % 2 ? v.yScale(d.y) : v.xScale(d.x)) + places.get(d.iso3).line[i]));
+  const lineEnd = i => d => (i % 2 ? v.yScale(d.y) : v.xScale(d.x)) + places.get(d.iso3).line[i];
+  const lineEnter = lines.enter().append("line").attr("stroke-width", 1);
+  ["x1", "y1", "x2", "y2"].forEach((name, i) => lineEnter.attr(name, lineEnd(i)));
+  const lineMove = lineEnter.merge(lines).attr("stroke", d => selected.get(d.iso3))
+    .transition().duration(duration).ease(playTimer ? d3.easeLinear : d3.easeCubicOut);
+  ["x1", "y1", "x2", "y2"].forEach((name, i) => lineMove.attr(name, lineEnd(i)));
   const lab = v.labelsG.selectAll("text").data(labelRows, d => d.iso3);
   lab.exit().remove();
   lab.enter().append("text")
