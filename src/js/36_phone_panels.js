@@ -134,7 +134,7 @@ byId("ph-menu").addEventListener("click", () => openPhonePanel("menu", "top righ
     panelRow("Copy link to this view", "Same indicator, year and charts", copyViewLink),
     panelRow(mapMode === "flat" ? "3D globe" : "Flat map (Equal Earth)", "Switch map projection", () => setMapMode(mapMode === "flat" ? "globe" : "flat")),
     panelRow(isDark() ? "Light theme" : "Dark theme", "Switch colour theme", () => setDarkTheme(!isDark())),
-    panelRow("Save map as PNG", "Map image with legend and source", exportMapPng),
+    panelRow("Save map as image", "With legend and sources", () => openSaveWindow(null)),
     panelRow(arcsEnabled ? "Hide arcs" : "Show arcs", "Lines from the places to their chart", () => setArcs(!arcsEnabled)),
     panelRow("Reset the globe", "", resetCamera)
   );
@@ -345,8 +345,7 @@ function fillOptions(st, panel) {
     })));
     panel.append(eventToggles());
   }
-  const downloads = [["PNG", exportPng], ["SVG", exportSvg], ["CSV", exportCsv]];
-  if (st.kind) downloads.unshift(["Video or GIF", openVideo]);
+  const downloads = [[pictureWord(st), openSaveWindow], ["CSV data", exportCsv]];
   panel.append(optionLine("Download", ...downloads.map(([label, run]) => {
     const button = makeEl("button", "ph-toggle", label);
     button.addEventListener("click", () => run(st));

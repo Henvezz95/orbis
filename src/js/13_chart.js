@@ -64,13 +64,15 @@ function withGaps(points) {
 // Screen pixels per chart unit: phones draw the same chart slightly larger, so its text stays readable
 const chartUnit = () => (phone.on ? 1.12 : 1);
 
+// Width and height for the chart of a window: its box on the page or, in a picture, the size of that
+const chartRoom = ({ size, chartBox }, w, h) => size || [(chartBox.clientWidth || w) / chartUnit(), (chartBox.clientHeight || h) / chartUnit()];
+
 function renderChart(state, animate) {
   const box = state.chartBox;
   const m = state.metric;
   const mode = chartModeOf(state);
   const unit = chartUnit();
-  const boxW = (box.clientWidth || 332) / unit; // measured before anything changes
-  const boxH = (box.clientHeight || 182) / unit;
+  const [boxW, boxH] = chartRoom(state, 332, 182); // measured before anything changes
   box.querySelectorAll("svg, .chart-empty").forEach(n => n.remove());
   const hoverTag = box.querySelector(".chart-hover-tag");
   hoverTag.style.display = "none";

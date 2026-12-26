@@ -30,13 +30,14 @@ function openRankings(opts = {}) {
     mode: opts.mode || "top",
     regionFilter: opts.regionFilter ?? -1,
     minPop: opts.minPop || 0,
+    draw: renderRank,
     render: () => renderRank(st),
     onYear: () => updateRank(st, playTimer ? 300 : 450),
     onMetric: () => renderRank(st),
     onSelection: () => updateRank(st, 0),
     csv: () => rankCsv(st),
     pngTitle: () => rankTitle(st),
-    pngSubtitle: () => `${rankYear()} · ${activeMetric.unit}`,
+    pngSubtitle: shown => `${rankYear()} · ${activeMetric.unit}${shown.hasEarlier ? " · * = earlier year" : ""}`,
     pngSource: () => creditText([activeMetric]),
     pngLegend: () => rankLegend(st)
   });
@@ -106,6 +107,7 @@ function rankExtent(rows) {
   return [lo, hi === lo ? lo + 1 : hi];
 }
 
+const RANK_ROW = 19;
 function renderRank(st) {
   if (!st.el.isConnected) return;
   const box = st.chartBox;
@@ -113,12 +115,14 @@ function renderRank(st) {
   const m = activeMetric;
   st.nameEl.textContent = `Rankings · ${m.tab}`;
   showSources(st.sourceEl, [m]);
-  const boxW = (box.clientWidth || 380) / chartUnit();
-  const boxH = (box.clientHeight || 360) / chartUnit();
+  const [boxW, boxH] = chartRoom(st, 380, 360);
   const margin = { top: 4, right: 58, bottom: 4, left: 138 };
   const innerW = Math.max(80, boxW - margin.left - margin.right);
   const innerH = Math.max(80, boxH - margin.top - margin.bottom);
-  const rowH = 19;
+  const n = Math.max(5, Math.floor((innerH - (m.worldLine ? 9 : 0)) / RANK_ROW)); // the name of the world's line is below
+  // In a picture, a short list fills the height
+  const places = st.size ? rankRows(m, st.mode, viewYear, st).length : n;
+  const rowH = places < n ? Math.min(26, innerH / (places + 0.7)) : st.size ? (innerH - (m.worldLine ? 9 : 0)) / n : RANK_ROW;
   const svgSel = d3.select(box).append("svg").attr("viewBox", `0 0 ${boxW} ${boxH}`).attr("width", boxW).attr("height", boxH);
   const g = svgSel.append("g").attr("transform", `translate(${margin.left},${margin.top})`);
   const watermark = g.append("text")
@@ -127,7 +131,7 @@ function renderRank(st) {
     .attr("fill", "var(--ink)").attr("opacity", 0.08).attr("pointer-events", "none");
   st.view = {
     m, innerW, innerH, rowH, watermark,
-    n: Math.max(5, Math.floor(innerH / rowH)),
+    n,
     refG: g.append("g"),
     barsG: g.append("g")
   };
@@ -147,6 +151,7 @@ function updateRank(st, duration) {
   const pinnedOutside = all.slice(v.n).filter(d => selected.has(d.iso3)).slice(0, 3);
   const topCount = pinnedOutside.length ? Math.max(3, v.n - pinnedOutside.length) : v.n;
   const rows = [...all.slice(0, topCount), ...pinnedOutside];
+  st.hasEarlier = viewYear !== null && rows.some(d => d.year !== year);
   st.el.querySelector(".rk-count").textContent = `${all.length} ${level.many}`;
 
   v.refG.selectAll("line.rk-pin-sep").remove();

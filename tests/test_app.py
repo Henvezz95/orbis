@@ -1,5 +1,6 @@
 """Browser smoke tests on the built page. The World Bank API is blocked, so they use the
 embedded snapshot; d3 still comes from the CDN."""
+import base64
 import functools
 import http.server
 import itertools
@@ -851,18 +852,45 @@ def test_inflation_gaps_come_from_the_imf(open_app):
     assert "5.00%" in page.locator(WINDOWS, has_text="Italy").first.inner_text()
 
 
-def make_video(page, kind, *choices):
-    """Opens the video window of a chart, picks the choices and returns the finished file."""
-    page.wait_for_selector(f".tool-{kind} .popup-chart-box svg")
-    page.locator(f".tool-{kind} .popup-dl").click()
-    page.click(".dl-menu [data-f='video']")
-    page.wait_for_selector(".video-stage canvas")
+def choose(page, *choices):
     for choice in choices:
-        page.click(f".video-options button:text-is('{choice}')")
-    page.click(".video-btn.main")
-    page.wait_for_selector(".video-stage video, .video-stage img", timeout=120000)
+        page.click(f".save-options button:text-is('{choice}')")
+
+
+def open_save_window(page, window, *choices):
+    """The save window of a chart, or of the map, with these choices made and the preview ready."""
+    if window == "map":
+        page.click("#btn-view")
+        page.click("[data-action='saveMap']")
+    else:
+        page.locator(f"{window} .popup-dl").first.click()
+        page.click(".dl-menu [data-f='picture']")
+    page.wait_for_selector(".save-stage canvas")
+    choose(page, *choices)
+
+
+def save_picture(page, window, *choices, close=True):
+    """Name and content of the file with these choices; the first one is the format."""
+    open_save_window(page, window, *choices)
+    shapes = {"As shown": "shown", "16:9": "wide", "4:3": "classic", "1:1": "square", "9:16": "tall"}
+    expected = [shapes[c] for c in choices if c in shapes] + [c.lower() for c in choices if c in ("Light", "Dark")]
+    page.wait_for_function("words => words.every(word => (document.querySelector('.save-stage').dataset.shows || '').split(' ').includes(word))",
+                           arg=[choices[0].lower(), *expected])
     with page.expect_download() as download:
-        page.click(".video-btn:text-is('Save')")
+        page.click(f".save-btn:text-is('Save {choices[0]}')")
+    if close:
+        page.keyboard.press("Escape")
+    return download.value.suggested_filename, Path(download.value.path()).read_bytes()
+
+
+def make_video(page, kind, *choices):
+    """Opens the save window of a chart, picks the choices and returns the finished video."""
+    page.wait_for_selector(f".tool-{kind} .popup-chart-box svg")
+    open_save_window(page, f".tool-{kind}", *choices)
+    page.click(".save-btn.main")
+    page.wait_for_selector(".save-stage video, .save-stage img", timeout=120000)
+    with page.expect_download() as download:
+        page.click(".save-btn:text-is('Save')")
     return download.value.suggested_filename, Path(download.value.path()).read_bytes()
 
 
@@ -958,14 +986,13 @@ def test_visitors_get_corrected_files(open_app):
 def test_rankings_as_gif(open_app):
     page = open_app("#m=gdppc&w=ITA&k=top")
     page.wait_for_selector(".tool-rank .popup-chart-box svg")
-    page.locator(".tool-rank .popup-dl").click()
-    page.click(".dl-menu [data-f='video']")
+    open_save_window(page, ".tool-rank", "GIF")
     page.select_option("[aria-label='First year']", "2023")
     page.select_option("[aria-label='Last year']", "2010")  # before the first one, which must move
     assert page.input_value("[aria-label='First year']") == "2009"
     page.keyboard.press("Escape")
-    assert page.locator(".video-overlay").is_hidden()
-    name, data = make_video(page, "rank", "GIF", "Square", "10 s")
+    assert page.locator(".save-overlay").is_hidden()
+    name, data = make_video(page, "rank", "GIF", "1:1", "10 s")
     assert name.startswith("highest-gdp-per-capita-19") and name.endswith(".gif")
     assert data[:6] == b"GIF89a" and [int.from_bytes(data[i:i + 2], "little") for i in (6, 8)] == [540, 540]
     assert len(re.findall(rb"\x21\xf9\x04.\x08\x00", data, re.S)) == 125  # 10 seconds of frames of 0.08
@@ -977,7 +1004,7 @@ def test_bubble_chart_as_mp4(open_app):
         { codec: "avc1.42e028", width: 1920, height: 1080, avc: { format: "avc" } })).supported""")
     if not can_encode:
         pytest.skip("no H.264 encoder in this browser")
-    name, data = make_video(page, "bubble", "Wide", "10 s")
+    name, data = make_video(page, "bubble", "MP4", "16:9", "10 s")
     assert name.startswith("life-expectancy-vs-gdp-per-capita-") and name.endswith(".mp4")
     assert data[4:8] == b"ftyp" and b"avc1" in data and b"avcC" in data
 
@@ -986,20 +1013,22 @@ SVG = "{http://www.w3.org/2000/svg}"
 
 
 def download_svg(page, window):
-    page.locator(f"{window} .popup-dl").first.click()
-    with page.expect_download() as download:
-        page.click(".dl-menu [data-f='svg']")
-    return download.value.suggested_filename, Path(download.value.path()).read_text(encoding="utf-8")
+    name, content = save_picture(page, window, "SVG", "As shown", "Light")
+    return name, content.decode()
+
+
+def svg_names(content):
+    return ["".join(node.itertext()) for node in ElementTree.fromstring(content).iter(f"{SVG}text")]
 
 
 def svg_texts(page, window):
     name, content = download_svg(page, window)
-    return name, ["".join(node.itertext()) for node in ElementTree.fromstring(content.encode()).iter(f"{SVG}text")]
+    return name, svg_names(content.encode())
 
 
 @pytest.mark.parametrize("view, window, texts", [
     ("#m=gdppc&w=ITA,KOR", WINDOWS, ["Italy · South Korea — GDP per capita", "South Korea", "Orbis Terrarum"]),
-    ("#m=gdppc&w=ITA,IND&b=lifeexp,gdppc,1,0,1", ".tool-bubble", ["Life exp. vs GDP/capita", "India", "Orbis Terrarum"]),
+    ("#m=gdppc&w=ITA,IND&b=lifeexp,gdppc,1,0,1", ".tool-bubble", ["Life expectancy vs GDP per capita", "India", "Orbis Terrarum"]),
     ("#m=lifeexp&k=top", ".tool-rank", ["Highest Life expectancy", "#1", "Orbis Terrarum"]),
 ])
 def test_charts_as_svg(open_app, view, window, texts):
@@ -1034,30 +1063,89 @@ def test_names_beside_bubbles_never_overlap(open_app):
             assert wide <= 1 or high <= 1, (year, one, other)
 
 
-def test_phones_download_svg(open_app):
+def test_phones_save_a_picture(open_app):
     page = open_app("#m=gdppc&w=ITA", **PHONE)
     page.locator(f"{WINDOWS} .popup-opts").tap()
+    page.tap("#ph-panel button:text-is('Image')")
+    page.wait_for_selector(".save-stage canvas")
+    choose(page, "SVG")
     with page.expect_download() as download:
-        page.tap("#ph-panel button:text-is('SVG')")
+        page.tap(".save-btn:text-is('Save SVG')")
     assert download.value.suggested_filename == "italy-gdp-per-capita.svg"
 
 
-def test_country_charts_have_no_video(open_app):
+def picture_of(page, data, kind):
+    """Size, colour of the paper beside the corner and transparency there, as a browser reads the file."""
+    return page.evaluate("""async ([data, type]) => {
+        const image = await createImageBitmap(new Blob([Uint8Array.from(atob(data), c => c.charCodeAt(0))], { type }));
+        const canvas = Object.assign(document.createElement("canvas"), { width: image.width, height: image.height });
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(image, 0, 0);
+        return [image.width, image.height, ...ctx.getImageData(20, 20, 1, 1).data];
+    }""", [base64.b64encode(data).decode(), kind])
+
+
+@pytest.mark.parametrize("view, window", [
+    ("#m=gdppc&w=ITA,KOR&y=2010", WINDOWS),
+    ("#m=gdppc&w=ITA&b=lifeexp,gdppc,1,0,1", ".tool-bubble"),
+    ("#m=gdppc&w=ITA&k=top", ".tool-rank"),
+    ("#m=gdppc&w=ITA&dist=1", ".tool-dist"),
+    ("#m=gdppc&w=ITA", "map"),
+    ("#m=gdppc&w=ITA&proj=flat", "map"),
+], ids=["lines", "bubbles", "rankings", "distribution", "globe", "flat map"])
+def test_pictures_have_the_chosen_shape_and_colours(open_app, view, window):
+    page = open_app(view)
+    page.wait_for_timeout(1000)
+    before = page.evaluate("document.querySelector('#globe').toDataURL()")
+    name, png = save_picture(page, window, "PNG", "16:9", "Dark")
+    assert name.endswith(".png") and png[:4] == b"\x89PNG"
+    assert picture_of(page, png, "image/png") == [1920, 1080, 27, 33, 42, 255]
+    # The choices are remembered; a square one, larger, with the paper of the light theme
+    open_save_window(page, window)
+    assert page.locator(".save-options button.active").all_inner_texts()[:3] == ["PNG", "16:9", "Dark"]
+    page.keyboard.press("Escape")
+    open_save_window(page, window, "JPG", "1:1", "Light")
+    page.select_option(".save-size select", label="1440 × 1440 px")
+    with page.expect_download() as download:
+        page.click(".save-btn:text-is('Save JPG')")
+    width, height, *paper = picture_of(page, Path(download.value.path()).read_bytes(), "image/jpeg")
+    assert [width, height] == [1440, 1440] and all(abs(a - b) < 4 for a, b in zip(paper, [250, 250, 246, 255]))
+    page.keyboard.press("Escape")
+    _, png = save_picture(page, window, "PNG", "As shown", "Transparent")
+    assert picture_of(page, png, "image/png")[5] == 0
+    page.wait_for_timeout(500)
+    assert page.evaluate("document.querySelector('#globe').toDataURL()") == before  # the page is as it was
+
+
+def test_tall_rankings_show_more_places(open_app):
+    page = open_app("#m=lifeexp&k=top", charts=False)
+    page.wait_for_selector(".tool-rank g.rk")
+    places = lambda *choices: len([text for text in svg_names(save_picture(page, ".tool-rank", "SVG", *choices)[1]) if text.startswith("#")])
+    assert places("9:16") > places("1:1") >= places("16:9") >= 12
+
+
+def test_only_charts_through_the_years_have_videos(open_app):
     page = open_app("#m=gdppc&w=ITA")
-    page.locator(f"{WINDOWS} .popup-dl").click()
-    assert page.locator(".dl-menu [data-f='png']").is_visible() and page.locator(".dl-menu [data-f='video']").is_hidden()
+    formats = lambda: page.locator(".save-options .ph-line").first.locator("button").all_inner_texts()
+    open_save_window(page, WINDOWS)
+    assert formats() == ["PNG", "JPG", "SVG"]
+    page.keyboard.press("Escape")
+    open_save_window(page, "map")
+    assert formats() == ["PNG", "JPG"]
 
 
 def test_phones_can_share_a_video(open_app):
     page = open_app("#m=gdppc&k=top", charts=False, **PHONE)
     page.evaluate("() => { navigator.canShare = () => true; navigator.share = async data => { window.shared = data.files[0].name; }; }")
     page.locator(".tool-rank .popup-opts").tap()
-    page.tap("#ph-panel button:text-is('Video or GIF')")
-    page.tap(".video-options button:text-is('GIF')")
-    page.tap(".video-options button:text-is('10 s')")
-    page.tap(".video-btn.main")
-    page.wait_for_selector(".video-stage img", timeout=120000)
-    page.tap(".video-btn:text-is('Share…')")
+    page.tap("#ph-panel button:text-is('Image or video')")
+    page.wait_for_selector(".save-stage canvas")
+    page.tap(".save-btn:text-is('Share…')")
+    page.wait_for_function("window.shared && window.shared.endsWith('.png')")
+    choose(page, "GIF", "10 s")
+    page.tap(".save-btn.main")
+    page.wait_for_selector(".save-stage img", timeout=120000)
+    page.tap(".save-btn:text-is('Share…')")
     page.wait_for_function("window.shared && window.shared.endsWith('.gif')")
 
 

@@ -10,7 +10,6 @@ const THEME_STORE = "orbis.theme";
 
 function setDarkTheme(on) {
   document.documentElement.dataset.theme = on ? "dark" : "light"; // also set by the page before its first paint
-  themeColors.clear();
   document.querySelector('meta[name="theme-color"]').content = themeColor("--bg");
   if (darkThemeBox) darkThemeBox.checked = !!on;
   try {
@@ -71,7 +70,7 @@ const ACTIONS = {
   bubble: () => openBubbleChart(),
   rank: () => openRankings(),
   dist: () => openDistribution(),
-  mapPng: () => exportMapPng(),
+  saveMap: () => openSaveWindow(null),
   embed: () => copyEmbedCode(),
   link: () => copyViewLink(),
   help: () => openHelp(),

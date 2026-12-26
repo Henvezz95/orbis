@@ -2,11 +2,12 @@
 // VIDEO SCENES — the bubble chart, the rankings and the distribution, drawn on a canvas at any moment between
 //     two years. The chart on the page moves with d3 transitions, which cannot be stopped at an
 //     exact moment; here each year has a layout, and the time in between is a mix of two.
-//     A scene is { years, title, subtitle(year), credit, legend, prepare(w, h, scale), draw(ctx, position) }:
+//     A scene is { years, colors, title, subtitle(year), credit, legend, prepare(w, h, scale), draw(ctx, position) }:
 //     position 0 is the first year, 1 the second one, 1.5 halfway to the third.
 // =========================================================================
 const mix = (a, b, f) => a + (b - a) * f;
-const SCENE_COLORS = { ink: "#1f242b", muted: "#5b636e", paper: "#fafaf6", grid: "#c9cec4" };
+const SCENE_COLORS = { ink: "--ink", muted: "--muted", soft: "--soft-text", paper: "--win-bg", plot: "--plot-bg", grid: "--plot-stroke", world: "--ref-line", accent: "--accent" };
+const sceneColors = theme => Object.fromEntries(Object.entries(SCENE_COLORS).map(([key, name]) => [key, colorIn(theme, name)]));
 const NAMED_BUBBLES = 7; // the places with an open chart, then the largest ones
 const MIN_NAME_YEARS = 4; // a name that fits for less time than this is not shown
 
@@ -14,11 +15,11 @@ function setFont(ctx, size, weight = 400) {
   ctx.font = `${weight} ${size}px ${EXPORT_FONT}`;
 }
 
-// Text with a white edge, readable on top of bubbles
-function haloText(ctx, text, x, y, color) {
+// Text with an edge in the colour of the plot, readable on top of bubbles
+function haloText(ctx, text, x, y, color, edge) {
   ctx.lineWidth = 3;
   ctx.lineJoin = "round";
-  ctx.strokeStyle = "#ffffff";
+  ctx.strokeStyle = edge;
   ctx.strokeText(text, x, y);
   ctx.fillStyle = color;
   ctx.fillText(text, x, y);
@@ -46,12 +47,13 @@ function layoutsOf(years, make) {
   };
 }
 
-function bubbleScene(st) {
+function bubbleScene(st, theme) {
+  const colors = sceneColors(theme);
   const settings = { xKey: st.xKey, yKey: st.yKey, xLog: st.xLog, yLog: st.yLog };
   const { trend, regionFocus, weighted } = st;
   const [mX, mY] = [st.xKey, st.yKey].map(key => METRIC_BY_KEY.get(key));
   const [rangeX, rangeY] = [mX, mY].map(m => yearRange.get(m.dataKey));
-  const opened = windowCountryColors(true);
+  const opened = inTheme(theme, windowCountryColors);
   let view, axes, layoutAt, width, height;
 
   const years = yearsWithData(Math.max(rangeX[0], rangeY[0]), Math.min(rangeX[1], rangeY[1]),
@@ -59,7 +61,7 @@ function bubbleScene(st) {
   const lastRows = bubbleRows(st.view, years[years.length - 1]);
   const names = new Map(opened);
   lastRows.filter(d => !opened.has(d.iso3) && (regionFocus === null || d.region === regionFocus))
-    .slice(0, Math.max(0, NAMED_BUBBLES - opened.size)).forEach(d => names.set(d.iso3, SCENE_COLORS.ink));
+    .slice(0, Math.max(0, NAMED_BUBBLES - opened.size)).forEach(d => names.set(d.iso3, colors.ink));
   const trails = new Map();
 
   const layout = (year, before) => {
@@ -90,7 +92,7 @@ function bubbleScene(st) {
   };
 
   return {
-    years,
+    years, colors,
     title: `${mY.label} vs ${mX.label}`,
     credit: creditText(bubbleMetrics(st)),
     names: sourceNames(bubbleMetrics(st)),
@@ -105,7 +107,7 @@ function bubbleScene(st) {
       const layouts = makeLayouts();
       layoutAt = layoutsOf(years, year => layouts.get(year));
       names.forEach((_, iso3) => trails.set(iso3, opened.has(iso3) ? trailPoints(view, iso3) : []));
-      const image = await imageOfSvg(view.svg);
+      const image = await imageOfSvg(view.svg, theme, scale);
       axes = document.createElement("canvas");
       axes.width = Math.round(w * scale);
       axes.height = Math.round(h * scale);
@@ -124,7 +126,7 @@ function bubbleScene(st) {
       const lines = [from.line || to.line, to.line || from.line];
       if (lines[0]) {
         ctx.globalAlpha = 0.7;
-        ctx.strokeStyle = SCENE_COLORS.ink;
+        ctx.strokeStyle = colors.ink;
         ctx.lineWidth = 1.6;
         ctx.setLineDash([6, 4]);
         ctx.beginPath();
@@ -160,8 +162,8 @@ function bubbleScene(st) {
         });
       });
 
-      ctx.strokeStyle = SCENE_COLORS.ink;
       bubbles.forEach(d => {
+        ctx.strokeStyle = opened.has(d.iso3) ? colors.ink : DOT_BORDER.color;
         ctx.globalAlpha = regionFocus === null || d.region === regionFocus ? 0.86 : 0.1;
         ctx.fillStyle = level.groupColors[d.region];
         ctx.lineWidth = opened.has(d.iso3) ? 2.2 : 0.7;
@@ -188,21 +190,22 @@ function bubbleScene(st) {
           ctx.lineTo(d.x + line[2], d.y + line[3]);
           ctx.stroke();
         }
-        haloText(ctx, shortName(iso3, 16), d.x + mix(start.x, end.x, f), d.y + mix(start.y, end.y, f), color);
+        haloText(ctx, shortName(iso3, 16), d.x + mix(start.x, end.x, f), d.y + mix(start.y, end.y, f), color, colors.plot);
       });
       ctx.restore();
     }
   };
 }
 
-function rankScene(st) {
+function rankScene(st, theme) {
+  const colors = sceneColors(theme);
   const m = activeMetric;
   const { mode, regionFilter, minPop } = st;
   const filter = { regionFilter, minPop };
   const [first, last] = yearRange.get(m.dataKey);
   const years = yearsWithData(first, last, year => rankRows(m, mode, year, filter).length);
   const most = d3.max(years, year => rankRows(m, mode, year, filter).length);
-  const opened = windowCountryColors(true);
+  const opened = inTheme(theme, windowCountryColors);
   const margin = { left: 138, right: 62 };
   let layoutAt, width, height, count, rowH, barsW;
 
@@ -218,7 +221,7 @@ function rankScene(st) {
   };
 
   return {
-    years,
+    years, colors,
     title: rankTitle(st),
     credit: creditText([m]),
     names: sourceNames([m]),
@@ -248,39 +251,39 @@ function rankScene(st) {
 
       ctx.save();
       ctx.beginPath();
-      ctx.rect(0, 0, width + FRAME_PAD, count * rowH);
+      ctx.rect(0, 0, width + PICTURE_PAD, count * rowH);
       ctx.clip();
       rows.forEach(d => {
         const y = d.place * rowH;
         const isOpen = opened.has(d.iso3);
         const [x0, x1] = [x(Math.min(0, d.value)), x(Math.max(0, d.value))];
         ctx.globalAlpha = Math.min(1, count - d.place); // fades where it leaves the list
-        ctx.fillStyle = SCENE_COLORS.paper; // hides the row that it passes
+        ctx.fillStyle = colors.paper; // hides the row that it passes
         ctx.fillRect(0, y + 1, width, rowH - 2);
         ctx.fillStyle = regionColor(d.iso3);
         ctx.fillRect(x0, y + 2, Math.max(1, x1 - x0), rowH - 4);
         if (isOpen) {
-          ctx.strokeStyle = SCENE_COLORS.ink;
+          ctx.strokeStyle = colors.ink;
           ctx.lineWidth = 1.6;
           ctx.strokeRect(x0, y + 2, Math.max(1, x1 - x0), rowH - 4);
         }
         ctx.textAlign = "left";
         setFont(ctx, 9.5);
-        ctx.fillStyle = "#7b838d";
+        ctx.fillStyle = colors.soft;
         ctx.fillText(`#${d.label.rank}`, margin.left - 132, y + textY);
         setFont(ctx, 10, 700);
-        ctx.fillStyle = SCENE_COLORS.ink;
+        ctx.fillStyle = colors.ink;
         ctx.fillText(`${m.fmtShort(d.label.value)}${d.label.year !== shown.year ? "*" : ""}`, x1 + 4, y + textY);
         ctx.textAlign = "right";
         setFont(ctx, 10.5, isOpen ? 800 : 400);
-        ctx.fillStyle = opened.get(d.iso3) || SCENE_COLORS.ink;
+        ctx.fillStyle = opened.get(d.iso3) || colors.ink;
         ctx.fillText(shortName(d.iso3, 16), margin.left - 6, y + textY);
       });
       ctx.restore();
 
       ctx.save();
       setFont(ctx, 8.5);
-      ctx.fillStyle = SCENE_COLORS.muted;
+      ctx.fillStyle = colors.muted;
       if (rows.some(d => d.label.year !== shown.year)) {
         ctx.textAlign = "right";
         ctx.fillText("* earlier year", width, count * rowH + 10);
@@ -288,7 +291,7 @@ function rankScene(st) {
       if (from.world !== null && to.world !== null) {
         const world = mix(from.world, to.world, f);
         if (world >= lo && world <= hi) {
-          ctx.strokeStyle = "#6b7380";
+          ctx.strokeStyle = colors.world;
           ctx.lineWidth = 1;
           ctx.setLineDash([4, 3]);
           ctx.beginPath();
@@ -305,12 +308,13 @@ function rankScene(st) {
   };
 }
 
-function distScene(st) {
+function distScene(st, theme) {
+  const colors = sceneColors(theme);
   const m = activeMetric;
   const { isLog } = st.view;
   const [first, last] = yearRange.get(m.dataKey);
   const years = yearsWithData(first, last, year => distRows(m, isLog, year).length);
-  const opened = windowCountryColors(true);
+  const opened = inTheme(theme, windowCountryColors);
   let view, axes, layoutAt, width, height;
 
   const layout = (year, before) => {
@@ -329,7 +333,7 @@ function distScene(st) {
   };
 
   return {
-    years,
+    years, colors,
     title: `Distribution · ${m.label}`,
     credit: creditText([m]),
     names: sourceNames([m]),
@@ -341,7 +345,7 @@ function distScene(st) {
       const made = [];
       years.forEach((year, i) => made.push(layout(year, i ? made[i - 1].names : undefined)));
       layoutAt = layoutsOf(years, year => made[years.indexOf(year)]);
-      const image = await imageOfSvg(view.svg);
+      const image = await imageOfSvg(view.svg, theme, scale);
       axes = document.createElement("canvas");
       axes.width = Math.round(w * scale);
       axes.height = Math.round(h * scale);
@@ -364,7 +368,7 @@ function distScene(st) {
       ctx.translate(view.margin.left, view.margin.top);
 
       const x = mix(view.xScale(from.median), view.xScale(to.median), f);
-      ctx.strokeStyle = ctx.fillStyle = SCENE_COLORS.ink;
+      ctx.strokeStyle = ctx.fillStyle = colors.ink;
       ctx.globalAlpha = 0.55;
       vertical(x, 0, view.innerH, 1, [4, 3]);
       ctx.globalAlpha = 1;
@@ -384,9 +388,11 @@ function distScene(st) {
         ctx.fillStyle = level.groupColors[d.region];
         ctx.fill();
         ctx.lineWidth = opened.has(d.iso3) ? 2.2 : 0.6;
+        ctx.strokeStyle = opened.has(d.iso3) ? colors.ink : DOT_BORDER.color;
         ctx.stroke();
       });
       ctx.globalAlpha = 1;
+      ctx.strokeStyle = colors.ink;
       shown.medians.forEach((at, region) => {
         const [a, b] = [from.medians.get(region), to.medians.get(region)];
         const y = view.yScale(region);
@@ -399,7 +405,7 @@ function distScene(st) {
         const [a, b] = [from.names.get(d.iso3), to.names.get(d.iso3)];
         const [start, end] = [a || b, b || a];
         ctx.globalAlpha = mix(a ? 1 : 0, b ? 1 : 0, f);
-        haloText(ctx, shortName(d.iso3, 16), d.x + mix(start.x, end.x, f), d.y + mix(start.y, end.y, f), opened.get(d.iso3));
+        haloText(ctx, shortName(d.iso3, 16), d.x + mix(start.x, end.x, f), d.y + mix(start.y, end.y, f), opened.get(d.iso3), colors.plot);
       });
       ctx.restore();
     }
@@ -407,32 +413,17 @@ function distScene(st) {
 }
 
 // ---- The frame around a scene: title, year, legend, timeline and credits ----
-const FRAME_PAD = 18;
 
 // Where everything goes for this size; "scene" is prepared for the room that is left
 async function frameOf(scene, W, H, scale) {
   const ctx = document.createElement("canvas").getContext("2d");
-  const room = W - 2 * FRAME_PAD;
-  const rowsOf = (texts, size, gap, extra) => { // legend items, as many in a row as fit
-    setFont(ctx, size);
-    const rows = [[]];
-    let used = 0;
-    texts.forEach((text, i) => {
-      const w = ctx.measureText(text).width + extra;
-      if (used + w > room && used) {
-        rows.push([]);
-        used = 0;
-      }
-      rows[rows.length - 1].push({ i, x: used });
-      used += w + gap;
-    });
-    return rows;
-  };
+  const room = W - 2 * PICTURE_PAD;
   const letters = Math.floor(room / 5.15); // letters of the credits in a line
   let credit = wrapText(scene.credit, letters);
   if (credit.length > 2) credit = wrapText(scene.names, letters);
   const title = wrapText(scene.title, Math.floor((room - 70) / 9.1)).slice(0, 2);
-  const legend = rowsOf(scene.legend.map(item => item.text), 10, 14, 15);
+  setFont(ctx, 10);
+  const legend = flowRows(ctx, scene.legend.map(item => item.text), room, 14, 15);
   const top = 20 + 18 * title.length + 18;
   const bottom = 14 + 15 * legend.length + 24 + 11 * credit.length + 18;
   await scene.prepare(room, H - top - bottom, scale);
@@ -441,26 +432,26 @@ async function frameOf(scene, W, H, scale) {
 
 function drawFrame(ctx, scene, frame, position) {
   const { W, H, room, top } = frame;
-  const { years } = scene;
+  const { years, colors } = scene;
   const year = years[Math.min(Math.round(position), years.length - 1)];
-  ctx.fillStyle = SCENE_COLORS.paper;
+  ctx.fillStyle = colors.paper;
   ctx.fillRect(0, 0, W, H);
 
   ctx.textAlign = "left";
-  ctx.fillStyle = SCENE_COLORS.ink;
+  ctx.fillStyle = colors.ink;
   setFont(ctx, 15, 700);
-  frame.title.forEach((line, i) => ctx.fillText(fitText(ctx, line, room - 70), FRAME_PAD, 30 + 18 * i));
-  ctx.fillStyle = SCENE_COLORS.muted;
+  frame.title.forEach((line, i) => ctx.fillText(fitText(ctx, line, room - 70), PICTURE_PAD, 30 + 18 * i));
+  ctx.fillStyle = colors.muted;
   setFont(ctx, 10.5);
-  ctx.fillText(fitText(ctx, scene.subtitle(year), room - 70), FRAME_PAD, 30 + 18 * frame.title.length - 1);
+  ctx.fillText(fitText(ctx, scene.subtitle(year), room - 70), PICTURE_PAD, 30 + 18 * frame.title.length - 1);
   ctx.textAlign = "right";
-  ctx.fillStyle = "#b81d18";
+  ctx.fillStyle = colors.accent;
   setFont(ctx, 27, 800);
-  ctx.fillText(year, W - FRAME_PAD, 40);
+  ctx.fillText(year, W - PICTURE_PAD, 40);
   ctx.textAlign = "left";
 
   ctx.save();
-  ctx.translate(FRAME_PAD, top);
+  ctx.translate(PICTURE_PAD, top);
   scene.draw(ctx, position);
   ctx.restore();
 
@@ -469,25 +460,25 @@ function drawFrame(ctx, scene, frame, position) {
   frame.legend.forEach(row => {
     row.forEach(({ i, x }) => {
       ctx.fillStyle = scene.legend[i].color;
-      ctx.fillRect(FRAME_PAD + x, y - 8, 9, 9);
-      ctx.fillStyle = SCENE_COLORS.ink;
-      ctx.fillText(fitText(ctx, scene.legend[i].text, room - 15), FRAME_PAD + x + 14, y);
+      ctx.fillRect(PICTURE_PAD + x, y - 8, 9, 9);
+      ctx.fillStyle = colors.ink;
+      ctx.fillText(fitText(ctx, scene.legend[i].text, room - 15), PICTURE_PAD + x + 14, y);
     });
     y += 15;
   });
 
   // Timeline, with the first and the last year at its ends
-  const [x0, x1] = [FRAME_PAD + 32, W - FRAME_PAD - 32];
+  const [x0, x1] = [PICTURE_PAD + 32, W - PICTURE_PAD - 32];
   const at = mix(x0, x1, years.length > 1 ? position / (years.length - 1) : 1);
   setFont(ctx, 9.5, 700);
-  ctx.fillStyle = SCENE_COLORS.muted;
-  ctx.fillText(years[0], FRAME_PAD, y + 5);
+  ctx.fillStyle = colors.muted;
+  ctx.fillText(years[0], PICTURE_PAD, y + 5);
   ctx.textAlign = "right";
-  ctx.fillText(years[years.length - 1], W - FRAME_PAD, y + 5);
+  ctx.fillText(years[years.length - 1], W - PICTURE_PAD, y + 5);
   ctx.textAlign = "left";
-  ctx.fillStyle = SCENE_COLORS.grid;
+  ctx.fillStyle = colors.grid;
   ctx.fillRect(x0, y, x1 - x0, 3);
-  ctx.fillStyle = "#b81d18";
+  ctx.fillStyle = colors.accent;
   ctx.fillRect(x0, y, at - x0, 3);
   ctx.beginPath();
   ctx.arc(at, y + 1.5, 4.5, 0, 7);
@@ -495,17 +486,17 @@ function drawFrame(ctx, scene, frame, position) {
   y += 22;
 
   setFont(ctx, 8.5);
-  ctx.fillStyle = SCENE_COLORS.muted;
+  ctx.fillStyle = colors.muted;
   frame.credit.forEach(line => {
-    ctx.fillText(line, FRAME_PAD, y);
+    ctx.fillText(line, PICTURE_PAD, y);
     y += 11;
   });
   setFont(ctx, 9, 700);
-  ctx.fillStyle = SCENE_COLORS.ink;
+  ctx.fillStyle = colors.ink;
   const brand = "Orbis Terrarum";
-  ctx.fillText(brand, FRAME_PAD, y + 1);
+  ctx.fillText(brand, PICTURE_PAD, y + 1);
   const brandW = ctx.measureText(brand).width;
-  ctx.fillStyle = SCENE_COLORS.muted;
+  ctx.fillStyle = colors.muted;
   setFont(ctx, 9);
-  ctx.fillText("henvezz95.github.io/orbis", FRAME_PAD + brandW + 10, y + 1);
+  ctx.fillText("henvezz95.github.io/orbis", PICTURE_PAD + brandW + 10, y + 1);
 }

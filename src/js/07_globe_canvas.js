@@ -11,7 +11,7 @@
 //     the same points: with fewer of them here, borders would jump whenever the globe stops.
 //     Skipped: shapes behind the globe or outside the screen.
 // =========================================================================
-const globeCtx = globeCanvas.getContext("2d");
+let globeCtx = globeCanvas.getContext("2d"); // another canvas while a picture is made (paintMapOn)
 let worldMap = null; // the countries, once loaded (29_main.js)
 const currentMap = () => (level.isRegions ? level.map : worldMap);
 
@@ -75,11 +75,14 @@ function withoutEdges(line) {
 // ---- What the projection currently shows ----
 function currentView() {
   const [cx, cy] = projection.translate();
-  const { clientWidth: w, clientHeight: h } = globeCanvas;
+  return viewOf({ w: globeCanvas.clientWidth, h: globeCanvas.clientHeight, cx, cy, k: projection.scale() });
+}
+
+// The same side of the globe in another place or size
+function viewOf({ w, h, cx, cy, k }) {
   const corner = Math.max(...[0, w].flatMap(x => [0, h].map(y => Math.hypot(x - cx, y - cy))));
   const [lon, lat] = projection.rotate().map(angle => -angle * DEG);
   const [sinLon, cosLon, sinLat, cosLat] = [Math.sin(lon), Math.cos(lon), Math.sin(lat), Math.cos(lat)];
-  const k = projection.scale();
   return {
     w, h, cx, cy, k,
     reach: Math.asin(Math.min(1, corner / k)), // how far from the middle the screen shows
@@ -266,8 +269,12 @@ function paintFlatMap(view, resolution) {
   }
   globeCtx.setTransform(resolution, 0, 0, resolution, 0, 0);
   globeCtx.clearRect(0, 0, view.w, view.h);
-  globeCtx.lineJoin = "round";
+  drawFlatMap(view);
+  Object.assign(globeCanvas.dataset, { map: level.id, mode: "flat", x: Math.round(view.cx), y: Math.round(view.cy), radius: Math.round(flatProjection.scale()) });
+}
 
+function drawFlatMap(view) {
+  globeCtx.lineJoin = "round";
   const path = d3.geoPath(flatProjection, globeCtx);
   const sphere = { type: "Sphere" };
   globeCtx.beginPath();
@@ -359,7 +366,6 @@ function paintFlatMap(view, resolution) {
   globeCtx.strokeStyle = themeColor("--border");
   globeCtx.lineWidth = 1.8;
   globeCtx.stroke();
-  Object.assign(globeCanvas.dataset, { map: level.id, mode: "flat", x: Math.round(view.cx), y: Math.round(view.cy), radius: Math.round(flatProjection.scale()) });
 }
 
 // While the globe turns, the graphics chip draws it at the same resolution as at rest. The
@@ -405,6 +411,10 @@ function paintGlobe(isMoving) {
   }
   globeCtx.setTransform(resolution, 0, 0, resolution, 0, 0);
   globeCtx.clearRect(0, 0, view.w, view.h);
+  drawGlobe(view, isMoving);
+}
+
+function drawGlobe(view, isMoving) {
   globeCtx.lineJoin = "round";
   drawOcean(view);
 
@@ -436,6 +446,30 @@ function paintGlobe(isMoving) {
   globeCtx.strokeStyle = themeColor("--border");
   globeCtx.lineWidth = 2;
   globeCtx.stroke();
+}
+
+// The map as the page shows it, on another canvas and in another theme: for pictures. "place" is where the
+// middle of the globe or flat map goes and how large it is: { w, h, cx, cy, k }
+function paintMapOn(ctx, theme, place) {
+  const [screenCtx, wasHovered] = [globeCtx, hovered];
+  globeCtx = ctx;
+  hovered = null;
+  try {
+    inTheme(theme, () => {
+      colorPlaces();
+      if (mapMode === "flat") {
+        flatProjection.scale(place.k).translate([place.cx, place.cy]);
+        drawFlatMap(place);
+      } else {
+        drawGlobe(viewOf(place), false);
+      }
+    });
+  } finally {
+    globeCtx = screenCtx;
+    hovered = wasHovered;
+    colorPlaces();
+    syncFlatProjection();
+  }
 }
 
 function motionResolution() {

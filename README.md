@@ -44,7 +44,7 @@ An interactive 3D globe and atlas of over 2,000 world and subnational indicators
 - **Historical context:** wars, famines, disasters and global shocks are marked on the charts alongside detected single-year anomalies
 
 ### Export & sharing
-- **Images, data & video:** export any chart as PNG, SVG or CSV (with full source citations and data notes), and render MP4 or GIF animations of bubble charts, bar chart races and distributions directly in the browser — nothing is uploaded; the map itself can be saved as PNG or embedded in another site
+- **Images, data & video:** save any chart as PNG, JPG or SVG, or its data as CSV, always with its sources, and render MP4 or GIF animations of bubble charts, bar chart races and distributions directly in the browser — nothing is uploaded. Shape (16:9, 4:3, 1:1, 9:16), size up to 4K, light or dark theme and a transparent background are up to you, and the chart is redrawn for them. The map can be saved the same way, or embedded in another site
 - **Exact shareable links:** every view (indicator, GDP measure, year, open/docked charts, globe rotation and zoom) is encoded in the URL hash
 
 The name comes from *Theatrum Orbis Terrarum* ("Theatre of the World", 1570), Abraham Ortelius's atlas, considered the first modern atlas.
@@ -99,7 +99,7 @@ The page asks for each file by the fingerprint of its content (`?v=...`), and `s
 the next visit: a corrected figure reaches everyone at once, and an unchanged file is not downloaded again.
 
 Colours have names in `src/css/01_base.css`; `19_dark.css` gives the same names other values. Use
-`var(--name)` in styles and charts, never a fixed colour. Exported pictures are always light.
+`var(--name)` in styles and charts, never a fixed colour. Pictures and videos are drawn again in the theme chosen for them (`20_pictures.js`).
 
 ### Borders
 

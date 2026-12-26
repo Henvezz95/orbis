@@ -67,15 +67,29 @@ function setHtml(el, html) {
   el.innerHTML = html;
 }
 
-// ---- Colours of the theme, by their name in src/css/01_base.css ----
-//      Pages and charts use var(--name); a canvas needs the colour itself.
-const isDark = () => document.documentElement.dataset.theme === "dark";
-const themeColors = new Map(); // emptied when the theme changes
-function themeColor(name) {
-  if (!themeColors.has(name)) themeColors.set(name, getComputedStyle(document.documentElement).getPropertyValue(name).trim());
-  return themeColors.get(name);
+// ---- Colours of the theme, by their name in src/css/01_base.css and 19_dark.css ----
+//      Pages and charts use var(--name); a canvas needs the colour itself. Pictures and videos can have
+//      another theme than the page.
+const themeRules = selector => Array.from(document.styleSheets).filter(sheet => !sheet.href)
+  .flatMap(sheet => Array.from(sheet.cssRules)).filter(rule => rule.selectorText === selector);
+const COLOR_RULES = { light: themeRules(":root"), dark: [...themeRules(":root[data-theme=\"dark\"]"), ...themeRules(":root")] };
+const themeColors = new Map(); // "dark --ink" -> colour
+function colorIn(theme, name) {
+  const key = `${theme} ${name}`;
+  if (!themeColors.has(key)) themeColors.set(key, COLOR_RULES[theme].map(rule => rule.style.getPropertyValue(name).trim()).find(Boolean));
+  return themeColors.get(key);
 }
-// The same one in the light theme, for pictures
-const lightRule = Array.from(document.styleSheets).filter(sheet => !sheet.href)
-  .flatMap(sheet => Array.from(sheet.cssRules)).find(rule => rule.selectorText === ":root");
-const lightColor = name => lightRule.style.getPropertyValue(name).trim();
+let drawnTheme = null; // see inTheme()
+const isDark = () => (drawnTheme || document.documentElement.dataset.theme) === "dark";
+const themeColor = name => colorIn(isDark() ? "dark" : "light", name);
+
+// Runs a function as if the page had this theme. It must finish at once: nothing may wait inside it
+function inTheme(theme, run) {
+  const before = drawnTheme;
+  drawnTheme = theme;
+  try {
+    return run();
+  } finally {
+    drawnTheme = before;
+  }
+}

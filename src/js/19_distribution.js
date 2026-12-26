@@ -15,6 +15,7 @@ function openDistribution(opts = {}) {
   });
   Object.assign(st, {
     useLog: opts.useLog !== undefined ? opts.useLog : null,
+    draw: renderDist,
     render: () => renderDist(st),
     onYear: () => updateDist(st, playTimer ? 300 : 400),
     onMetric: () => { st.useLog = null; renderDist(st); },
@@ -51,11 +52,10 @@ function renderDist(st) {
   logBtn.classList.toggle("active", isLog);
   logBtn.disabled = ex.loPos === null;
 
-  const boxW = (box.clientWidth || 500) / chartUnit();
-  const boxH = (box.clientHeight || 300) / chartUnit();
-  const plot = drawDistPlot(m, isLog, boxW, boxH);
+  const plot = drawDistPlot(m, isLog, ...chartRoom(st, 500, 300));
   box.append(plot.svg);
   st.view = plot;
+  st.namePlaces = new Map();
   updateDist(st, 0);
 }
 
@@ -185,15 +185,29 @@ function updateDist(st, duration) {
     .attr("cy", d => v.yScale(d.region) + distJitter(d.iso3))
     .attr("r", d => (selected.has(d.iso3) ? Math.max(4.5, v.rScale(d.pop)) : v.rScale(d.pop)));
 
-  const labs = v.labelsG.selectAll("text").data(rows.filter(d => selected.has(d.iso3)), d => d.iso3);
+  // Names of the places open in windows, beside their dot where they cover no other name
+  const named = rows.filter(d => selected.has(d.iso3)).map(d => ({
+    id: d.iso3, text: shortName(d.iso3, 16), must: true, x: v.xScale(d.value), y: v.yScale(d.region) + distJitter(d.iso3), r: Math.max(4.5, v.rScale(d.pop))
+  }));
+  const places = st.namePlaces = placeNames(named, v, st.namePlaces);
+  const lines = v.labelsG.selectAll("path").data(named.filter(d => places.get(d.id).line), d => d.id);
+  const lineOf = d => {
+    const [x0, y0, x1, y1] = places.get(d.id).line;
+    return `M${d.x + x0},${d.y + y0}L${d.x + x1},${d.y + y1}`;
+  };
+  lines.exit().remove();
+  lines.enter().append("path").attr("d", lineOf).merge(lines).attr("stroke", d => selected.get(d.id))
+    .transition().duration(duration).ease(ease).attr("d", lineOf);
+  const labs = v.labelsG.selectAll("text").data(named, d => d.id);
+  const [nameX, nameY] = ["x", "y"].map(axis => d => d[axis] + places.get(d.id)[axis]);
   labs.exit().remove();
-  labs.enter().append("text").attr("font-size", "9px").attr("font-weight", "800")
-    .attr("stroke", "var(--plot-bg)").attr("stroke-width", 2.5).attr("paint-order", "stroke")
-    .attr("x", d => v.xScale(d.value)).attr("y", d => v.yScale(d.region) + distJitter(d.iso3) - 9)
-    .merge(labs).attr("fill", d => selected.get(d.iso3)).attr("text-anchor", "middle")
-    .text(d => placeCode(d.iso3))
+  labs.enter().append("text").attr("font-size", "10px").attr("font-weight", "800")
+    .attr("stroke", "var(--plot-bg)").attr("stroke-width", 3).attr("paint-order", "stroke")
+    .attr("x", nameX).attr("y", nameY)
+    .merge(labs).attr("fill", d => selected.get(d.id))
+    .text(d => d.text)
     .transition().duration(duration).ease(ease)
-    .attr("x", d => v.xScale(d.value)).attr("y", d => v.yScale(d.region) + distJitter(d.iso3) - 9);
+    .attr("x", nameX).attr("y", nameY);
 }
 
 function distCsv(st) {

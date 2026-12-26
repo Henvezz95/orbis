@@ -1,0 +1,66 @@
+/* Saving a chart or the map as a picture or video */
+.save-overlay { padding: 24px 0; align-items: center; }
+.save-win { width: min(660px, 94vw); }
+.save-body { padding: 12px; }
+.save-stage { display: flex; justify-content: center; min-height: 160px; }
+.save-stage > * { display: block; max-width: 100%; height: auto; border: 1px solid var(--line-2); }
+.save-options { display: grid; grid-template-columns: 1fr 1fr; column-gap: 18px; margin-top: 10px; }
+.save-stage .transparent { /* what a transparent picture lets through */
+  background: repeating-conic-gradient(#e2e4de 0 25%, #ffffff 0 50%) 0 0 / 16px 16px;
+}
+.save-stage .on-dark { background: repeating-conic-gradient(#2b323c 0 25%, #232a33 0 50%) 0 0 / 16px 16px; }
+.save-shapes i { margin: auto; border: 1.5px solid currentColor; }
+.save-shapes .as-shown { border-style: dashed; }
+.save-win .ph-toggle {
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 0;
+  background: transparent;
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+}
+.save-win .ph-toggle.active { background: var(--inv-bg); color: var(--inv-text); }
+.save-options[inert] { opacity: 0.4; }
+.save-options .ph-line { padding: 2px 0; min-height: 36px; font-size: 12px; }
+.save-win .ph-segments { display: inline-flex; padding: 0; border: 1px solid var(--border); border-radius: 0; background: transparent; }
+.save-win .ph-segments button {
+  padding: 6px 10px;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.save-win .save-shapes button { display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 3px; height: 38px; padding: 5px 7px; white-space: nowrap; }
+.save-win .ph-segments button.active { background: var(--inv-bg); color: var(--inv-text); }
+.save-actions { display: flex; align-items: center; gap: 10px; margin-top: 10px; min-height: 38px; }
+.save-note { flex: 1; font-size: 11px; color: var(--muted); }
+.save-progress { flex: 3; height: 8px; background: var(--tint-3); overflow: hidden; }
+.save-progress i { display: block; width: 0; height: 100%; background: var(--accent); }
+.save-btn {
+  padding: 9px 14px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.save-btn.main { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+.phone .save-options { grid-template-columns: 1fr; }
+.phone .save-options .ph-line { min-height: 42px; }
+.phone .save-win .ph-segments { padding: 2px; border: none; border-radius: 11px; background: var(--tint-3); }
+.phone .save-win .ph-toggle { padding: 9px 12px; border: none; border-radius: 11px; background: var(--tint-3); }
+.phone .save-win .ph-toggle.active { background: var(--inv-bg); }
+.phone .save-win .tc-select { height: 34px; border: 1px solid var(--line-2); border-radius: 10px; background: var(--card); font-size: 13px; }
+.phone .save-win .ph-segments button { padding: 8px 11px; border-radius: 9px; }
+.phone .save-win .save-shapes button { height: 40px; padding: 5px 8px; }
+.phone .save-progress, .phone .save-btn { border-radius: 14px; }
+.phone .save-stage > * { border-radius: 8px; }
