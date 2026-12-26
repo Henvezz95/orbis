@@ -1,0 +1,124 @@
+/* Guide: the lessons (src/js/37_guide.js), their list in Help and the hint for new visitors */
+.guide { display: none; position: fixed; inset: 0; z-index: 5000; overflow: hidden; touch-action: none; }
+.guide.open { display: block; }
+.guide-hand {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 40px;
+  height: 48px;
+  overflow: visible;
+  opacity: 0;
+  transition: opacity 0.25s;
+  pointer-events: none;
+  filter: drop-shadow(2px 3px 0 rgba(31, 36, 43, 0.35));
+}
+.guide-hand.show { opacity: 1; }
+.guide-hand path {
+  fill: #ffffff;
+  stroke: #1f242b;
+  stroke-width: 2.2;
+  stroke-linejoin: round;
+  transform-origin: 15px 3px;
+  transition: transform 0.12s, fill 0.12s;
+}
+.guide-hand.pressing path { transform: scale(0.86); fill: #ffd9d6; }
+.guide-ring {
+  position: absolute;
+  border: 2px solid var(--accent);
+  opacity: 0;
+  transition: opacity 0.2s;
+  pointer-events: none;
+}
+.guide-ring.show { opacity: 1; }
+
+.guide-card {
+  position: absolute;
+  left: 50%;
+  bottom: 26px;
+  width: min(496px, calc(100vw - 24px));
+  transform: translateX(-50%);
+  background: var(--win-bg);
+  border: 2px solid var(--border);
+  box-shadow: 6px 6px 0 rgba(31, 36, 43, 0.4);
+  color: var(--text);
+}
+.guide-card.at-top { bottom: auto; top: 60px; }
+.guide-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 28px;
+  padding: 0 5px 0 10px;
+  background: var(--win-bar);
+  color: var(--win-bar-text);
+  font-size: 11px;
+  font-weight: 700;
+}
+.guide-title { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.guide-dots { display: flex; gap: 5px; }
+.guide-dots i { width: 7px; height: 7px; border: 1px solid var(--win-bar-text); }
+.guide-dots i.on { background: var(--accent); border-color: var(--accent); }
+.guide-text { min-height: 44px; padding: 12px 14px; font-size: 14px; font-weight: 700; line-height: 1.4; }
+.guide-buttons { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; padding: 0 12px 12px; }
+.guide-buttons:empty { display: none; }
+
+.guide-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px; margin: 4px 6px 14px; }
+.guide-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 10px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--text);
+  font-family: var(--font-mono);
+  text-align: left;
+  cursor: pointer;
+}
+.guide-row:hover { background: var(--tint-2); }
+.guide-row b { display: block; font-size: 11.5px; line-height: 1.3; }
+.guide-row small { display: block; margin-top: 2px; font-size: 10.5px; color: var(--muted); }
+.guide-play { font-style: normal; font-size: 13px; color: var(--accent); }
+
+.guide-hint {
+  position: absolute;
+  left: 50%;
+  bottom: 20px;
+  z-index: 590; /* below the charts */
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: calc(100% - 24px);
+  padding: 7px 8px 7px 14px;
+  transform: translate(-50%, 12px);
+  background: var(--win-bg);
+  border: 2px solid var(--border);
+  box-shadow: 4px 4px 0 rgba(31, 36, 43, 0.35);
+  font-size: 11.5px;
+  font-weight: 700;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.3s, transform 0.3s;
+}
+.guide-hint.show { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+.guide-hint .save-btn { padding: 6px 10px; font-size: 11.5px; white-space: nowrap; }
+
+.phone .guide-card { border: none; border-radius: 16px; box-shadow: 0 4px 24px rgba(31, 36, 43, 0.4); overflow: hidden; bottom: calc(12px + var(--safe-bottom)); }
+.phone .guide-card.at-top { bottom: auto; top: calc(58px + var(--safe-top)); }
+.phone .guide-head { height: 34px; padding: 0 6px 0 14px; }
+.phone .guide-head .popup-close { width: 24px; height: 24px; border-radius: 50%; }
+.phone .guide-text { padding: 11px 14px; font-size: 13.5px; }
+.phone .guide-buttons .save-btn { flex: 1 1 40%; padding: 11px 8px; }
+.phone .guide-ring { border-radius: 12px; }
+.phone .guide-dots i { border-radius: 50%; }
+.phone .guide-row { border: none; border-radius: 12px; background: var(--tint-2); padding: 11px 12px; }
+.phone .guide-hint .popup-close { width: 26px; height: 26px; border: none; border-radius: 50%; background: var(--tint-3); color: var(--text); }
+.phone .guide-hint {
+  bottom: calc(88px + var(--safe-bottom));
+  width: max-content;
+  border: none;
+  border-radius: 16px;
+  box-shadow: var(--ph-shadow);
+}
+.phone .ph-strip:not(.no-charts) ~ .guide-hint { display: none; } /* a chart is open: the sheet needs the room */

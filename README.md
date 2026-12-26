@@ -43,6 +43,9 @@ An interactive 3D globe and atlas of over 2,000 world and subnational indicators
 - **Recorded years only:** silent UN population projections and IMF forecasts are stripped out rather than plotted as history
 - **Historical context:** wars, famines, disasters and global shocks are marked on the charts alongside detected single-year anomalies
 
+### Guide
+- **Lessons in the app itself:** at the top of Help, a drawn hand shows how to combine charts, add groups such as the EU or ASEAN, and open the other charts. It uses the real buttons, so it always matches the app; afterwards, keep the result or go back to your own charts
+
 ### Export & sharing
 - **Images, data & video:** save any chart as PNG, JPG or SVG, or its data as CSV, always with its sources, and render MP4 or GIF animations of bubble charts, bar chart races and distributions directly in the browser — nothing is uploaded. Shape (16:9, 4:3, 1:1, 9:16), size up to 4K, light or dark theme and a transparent background are up to you, and the chart is redrawn for them. The map can be saved the same way, or embedded in another site
 - **Exact shareable links:** every view (indicator, GDP measure, year, open/docked charts, globe rotation and zoom) is encoded in the URL hash
@@ -92,6 +95,10 @@ source in `scripts/fetch_data.py` and `scripts/prepare_data.py`, then an entry w
 The globe is a canvas (`src/js/07_globe_canvas.js`). While it moves, the graphics chip draws it with
 WebGL (`07_globe_webgl.js`); without WebGL, the canvas does both. On phones, charts more than a screen
 away are redrawn later (`16_window_refresh.js`): redraw charts through `whenNear()`.
+
+The guide (`src/js/37_guide.js`) is a list of lessons, each with captions and what the hand does meanwhile,
+such as `hand.press(...)`. To add one, write its steps for both layouts and its result in `LESSONS` in
+`tests/test_app.py`: the tests play every lesson to its end, on a computer and on a phone.
 
 GitHub Pages allows about 100 GB of downloads a month, so weight matters. The page is about 0.41 MB
 gzipped (~1.3 MB raw); larger data belongs in a file of its own, downloaded when someone opens it.

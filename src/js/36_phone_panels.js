@@ -139,7 +139,7 @@ byId("ph-menu").addEventListener("click", () => openPhonePanel("menu", "top righ
     panelRow("Reset the globe", "", resetCamera)
   );
   if (sheetCards().length) panel.append(panelRow("Close all charts", "", closeAllWindows));
-  panel.append(panelRow("Help and sources", "", openHelp));
+  panel.append(panelRow("Help and sources", "Short demos, all gestures, where the data comes from", openHelp));
 }));
 
 // ---- Add a chart ----

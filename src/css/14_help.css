@@ -40,6 +40,7 @@
 .help-body td:first-child { white-space: nowrap; font-weight: 700; color: var(--muted); width: 1%; }
 .help-body tr.sep td { border-top: 1px dashed var(--line-2); padding-top: 8px; }
 .help-title { margin: 14px 6px 4px; padding-top: 10px; border-top: 1px dashed var(--line-2); font-size: 12px; scroll-margin-top: 26px; } /* below the bar */
+.help-title.first { margin-top: 0; padding-top: 4px; border-top: none; }
 .help-sources td { line-height: 1.4; }
 .help-intro { margin: 2px 6px 8px; font-size: 11px; line-height: 1.5; }
 .stripes { /* like the disputed areas on the globe */

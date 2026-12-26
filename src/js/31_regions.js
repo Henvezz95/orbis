@@ -124,17 +124,29 @@ function buildRegionLevel(list, file) {
 const levelViews = new Map(); // level id -> what was on screen when it was left
 let levelBusy = false;
 
+// Takes all windows off the screen, to come back later as they were
+function hideWindows() {
+  const hidden = { windows: Array.from(openWindows.values()), tools: Array.from(toolWindows.values()) };
+  allWindows().forEach(st => { st.el.style.display = "none"; });
+  openWindows.clear();
+  toolWindows.clear();
+  return hidden;
+}
+
+function showWindows({ windows, tools }) {
+  [[windows, openWindows], [tools, toolWindows]].forEach(([list, registry]) => list.forEach(st => {
+    st.el.style.display = "";
+    registry.set(st.id, st);
+  }));
+}
+
 function leaveLevel() {
   levelViews.set(level.id, {
     metric: activeMetric,
     year: viewYear,
     ...(flight || { rotate: projection.rotate(), zoom: projection.scale() / baseScale }),
-    windows: Array.from(openWindows.values()),
-    tools: Array.from(toolWindows.values())
+    ...hideWindows()
   });
-  [...openWindows.values(), ...toolWindows.values()].forEach(st => { st.el.style.display = "none"; });
-  openWindows.clear();
-  toolWindows.clear();
   hideTooltip();
   closeSearch();
 }
@@ -155,12 +167,7 @@ function enterLevel(id, { restoring, arriving, carried }) {
   stageEl.classList.toggle("regions", level.isRegions);
 
   const view = levelViews.get(id);
-  if (view) {
-    [[view.windows, openWindows], [view.tools, toolWindows]].forEach(([list, registry]) => list.forEach(st => {
-      st.el.style.display = "";
-      registry.set(st.id, st);
-    }));
-  }
+  if (view) showWindows(view);
   lastSelectionSignature = null;
   viewYear = carried ? carried.year : null;
   setMetric((carried && METRIC_BY_KEY.get(carried.key)) || (view ? view.metric : level.metrics[0]));

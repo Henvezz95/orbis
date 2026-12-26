@@ -146,6 +146,7 @@ function windowsChanged() {
 
 // Once per device, with the second chart
 function showHoldTip() {
+  if (lesson) return; // the guide shows it
   try {
     if (localStorage.getItem(HOLD_TIP_KEY)) return;
     localStorage.setItem(HOLD_TIP_KEY, "1");

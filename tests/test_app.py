@@ -1545,3 +1545,80 @@ def test_running_totals_stay_in_years_without_a_new_value(open_app):
     for year, value in ((2005, "1"), (2019, "0"), (2021, "2")):
         set_year(page, year)
         assert page.inner_text(".stat-big") == value
+
+
+LESSONS = {  # what each lesson leaves on screen
+    "compare": "w=KOR,ITA",
+    "groups": "w=ITA,EUU,ASEAN",
+    "charts": "w=ITA&b=fertility,gdppc,1,0,1&k=top&dist=1",
+}
+SHOWN = """() => [...document.querySelectorAll('.popup-win')].filter(win => win.style.display !== 'none')
+    .map(win => [win.className.replace(/ ?(drop-target|merging)/g, ''), win.style.left, win.style.top, win.style.width, win.querySelector('.popup-name').textContent].join())"""
+
+
+def start_lesson(page, lesson):
+    page.evaluate("document.querySelector('#help').classList.add('open')")
+    page.click(f"#guide-list [data-lesson={lesson}]")
+
+
+def lesson_is(page, state):
+    page.wait_for_selector(f".guide[data-state='{state}']", state="attached", timeout=60000)
+
+
+@pytest.mark.parametrize("options", [{}, PHONE], ids=["desktop", "phone"])
+@pytest.mark.parametrize("lesson", LESSONS)
+def test_lessons_reach_their_end(open_app, lesson, options):
+    """A lesson presses the real buttons: if one of them moves or changes, this fails."""
+    page = open_app("#m=lifeexp&w=FRA;USA,CHN&y=2000&k=top", **options)
+    page.wait_for_selector(".tool-rank g.rk", state="attached")
+    before = page.evaluate(SHOWN)
+    start_lesson(page, lesson)
+    lesson_is(page, "done")
+    page.wait_for_function("view => decodeURIComponent(location.hash).includes(view)", arg=LESSONS[lesson])
+    # The charts of before come back where they were, with their indicator and year
+    page.click(".guide-buttons button:text-is('Back to my charts')")
+    page.wait_for_function("location.hash.startsWith('#m=lifeexp&y=2000&w=FRA;USA,CHN&k=top')")
+    assert page.evaluate(SHOWN) == before
+
+
+def test_there_is_a_lesson_for_every_entry(open_app):
+    page = open_app()
+    assert page.locator("#guide-list [data-lesson]").evaluate_all("rows => rows.map(row => row.dataset.lesson)") == list(LESSONS)
+
+
+@pytest.mark.parametrize("options, moment", [({}, 2600), (PHONE, 2900)], ids=["desktop", "phone"])
+def test_a_lesson_can_be_stopped_while_a_chart_is_held(open_app, options, moment):
+    page = open_app("#m=gdp&w=FRA;USA", **options)
+    before = page.evaluate(SHOWN)
+    start_lesson(page, "compare")
+    page.wait_for_timeout(moment)
+    page.keyboard.press("Escape")
+    lesson_is(page, "")
+    page.wait_for_function("location.hash.startsWith('#m=gdp&w=FRA;USA&')")
+    assert page.evaluate(SHOWN) == before
+    assert page.locator(".lifting, .lifted, .merging, .drop-target").count() == 0
+
+
+def test_a_lesson_can_be_kept_and_taken_back(open_app):
+    """Also from a map of regions, which has no groups of countries."""
+    page = open_app("#m=oe_gdppc&w=US06;US48,US36", charts=False)
+    page.wait_for_selector(".popup-name:text('California')")
+    before = page.evaluate(SHOWN)
+    start_lesson(page, "groups")
+    lesson_is(page, "done")
+    page.click(".guide-buttons button:text-is('Keep this view')")
+    page.wait_for_selector(".guide", state="hidden")
+    [shown] = page.evaluate(SHOWN)
+    assert shown.endswith("Italy · European Union · ASEAN")
+    page.click(".toast button:text-is('Bring them back')")
+    page.wait_for_function("location.hash.startsWith('#m=oe_gdppc&w=US06;US48,US36')")
+    assert page.evaluate(SHOWN) == before
+
+
+def test_new_visitors_are_offered_the_guide_until_they_close_it(open_app):
+    page = open_app(before=lambda page: page.add_init_script("Object.defineProperty(navigator, 'webdriver', { get: () => false })"))
+    page.click(".guide-hint.show [aria-label='Close']")
+    page.reload()
+    page.wait_for_selector(".series-line")
+    page.wait_for_timeout(3000)
+    assert page.locator(".guide-hint.show").count() == 0
