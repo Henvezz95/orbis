@@ -1,5 +1,6 @@
 function setPopupMetric(state, m, animate) {
   state.metric = m;
+  state.xZoom = null;
   whenNear(state, () => renderPopup(state, animate));
 }
 

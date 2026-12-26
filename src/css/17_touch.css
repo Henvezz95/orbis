@@ -37,8 +37,8 @@
 /* Legend and timeline */
 .touch .tl-btn { height: 34px; min-width: 38px; font-size: 11px; }
 .touch #tl-range { height: 34px; border: none; background: transparent; }
-.touch #tl-range::-webkit-slider-runnable-track { height: 9px; background: #fff; border: 1.5px solid var(--border); }
-.touch #tl-range::-moz-range-track { height: 6px; background: #fff; border: 1.5px solid var(--border); }
+.touch #tl-range::-webkit-slider-runnable-track { height: 9px; background: var(--card); border: 1.5px solid var(--border); }
+.touch #tl-range::-moz-range-track { height: 6px; background: var(--card); border: 1.5px solid var(--border); }
 .touch #tl-range::-webkit-slider-thumb { width: 20px; height: 28px; margin-top: -11px; }
 .touch #tl-range::-moz-range-thumb { width: 18px; height: 26px; }
 .touch .measure-btn { padding: 8px 11px; font-size: 11px; }

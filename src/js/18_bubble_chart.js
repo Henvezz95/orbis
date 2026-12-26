@@ -10,9 +10,11 @@ function openBubbleChart(opts = {}) {
     controlsHTML: `
       <label class="tc-label">Y <select class="tc-select bx-y"></select></label>
       <button class="tool-toggle bx-ylog" title="Logarithmic Y axis">log</button>
+      <button class="tool-toggle bx-swap" title="Swap X and Y axes">&#8644;</button>
       <label class="tc-label">X <select class="tc-select bx-x"></select></label>
       <button class="tool-toggle bx-xlog" title="Logarithmic X axis">log</button>
       <button class="tool-toggle bx-trend" title="Trend line and correlation across the ${level.many} shown. Correlation is not causation.">trend</button>
+      <button class="tool-toggle bx-weighted" title="Weight each ${level.one} by population in the trend line">wtd</button>
       <span class="bx-measure"><span class="measure-label">GDP</span><span class="measure-group"></span></span>
       <button class="tool-play" title="Play the timeline">&#9654; Play</button>`,
     legendHTML: `<div class="bx-stats"></div><div class="region-key"></div>`,
@@ -24,6 +26,7 @@ function openBubbleChart(opts = {}) {
     xLog: opts.xLog !== undefined ? opts.xLog : level.bubble.xLog,
     yLog: opts.yLog !== undefined ? opts.yLog : level.bubble.yLog,
     trend: opts.trend !== undefined ? opts.trend : true,
+    weighted: !!opts.weighted,
     regionFocus: null,
     render: () => renderBubble(st),
     onYear: () => updateBubbles(st, playTimer ? 300 : 450),
@@ -31,7 +34,7 @@ function openBubbleChart(opts = {}) {
     onSelection: () => updateBubbles(st, 0),
     csv: () => bubbleCsv(st),
     pngTitle: () => st.nameEl.textContent,
-    pngSubtitle: () => `${bubbleYear(st)} · bubble size = population · colors = ${level.groupNote}${st.trend && st.fit ? ` · R² ${st.fit.r2.toFixed(2)}, n = ${st.fit.n}` : ""}`,
+    pngSubtitle: () => `${bubbleYear(st)} · bubble size = population · colors = ${level.groupNote}${st.trend && st.fit ? ` · R² ${st.fit.r2.toFixed(2)}, n = ${st.fit.n}${st.weighted ? ", weighted by population" : ""}` : ""}`,
     pngSource: () => creditText(bubbleMetrics(st)),
     pngLegend: () => level.groups.map((r, i) => ({ color: level.groupColors[i], text: r }))
   });
@@ -58,9 +61,15 @@ function openBubbleChart(opts = {}) {
       }
     });
   }));
+  st.el.querySelector(".bx-swap").addEventListener("click", () => {
+    [st.xKey, st.yKey] = [st.yKey, st.xKey];
+    [st.xLog, st.yLog] = [st.yLog, st.xLog];
+    renderBubble(st);
+  });
   st.el.querySelector(".bx-xlog").addEventListener("click", () => { st.xLog = !st.xLog; renderBubble(st); });
   st.el.querySelector(".bx-ylog").addEventListener("click", () => { st.yLog = !st.yLog; renderBubble(st); });
   st.el.querySelector(".bx-trend").addEventListener("click", () => { st.trend = !st.trend; updateBubbles(st, 0); });
+  st.el.querySelector(".bx-weighted").addEventListener("click", () => { st.weighted = !st.weighted; updateBubbles(st, 0); });
   st.el.querySelector(".tool-play").addEventListener("click", togglePlay);
 
   const key = st.el.querySelector(".region-key");
@@ -154,55 +163,55 @@ function drawBubblePlot(st, boxW, boxH) {
     .append("rect").attr("x", -2).attr("y", -2).attr("width", innerW + 4).attr("height", innerH + 4);
   const g = svgSel.append("g").attr("transform", `translate(${margin.left},${margin.top})`);
   g.append("rect").attr("width", innerW).attr("height", innerH)
-    .attr("fill", "#ffffff").attr("stroke", "#c9cec4");
+    .attr("fill", "var(--plot-bg)").attr("stroke", "var(--plot-stroke)");
 
   const watermark = g.append("text")
     .attr("x", innerW / 2).attr("y", innerH / 2)
     .attr("text-anchor", "middle").attr("dominant-baseline", "central")
     .attr("font-size", `${Math.round(Math.min(innerH * 0.42, innerW * 0.26))}px`)
     .attr("font-weight", "800")
-    .attr("fill", "#1f242b").attr("opacity", 0.07)
+    .attr("fill", "var(--ink)").attr("opacity", 0.07)
     .attr("pointer-events", "none");
 
   const xTicks = yTicksFor(xScale, xLog);
   const yTicks = yTicksFor(yScale, yLog);
   g.selectAll(null).data(xTicks).enter().append("line")
     .attr("x1", d => xScale(d)).attr("x2", d => xScale(d)).attr("y1", 0).attr("y2", innerH)
-    .attr("stroke", "#e4e7e0").attr("stroke-dasharray", "3,2");
+    .attr("stroke", "var(--grid)").attr("stroke-dasharray", "3,2");
   g.selectAll(null).data(yTicks).enter().append("line")
     .attr("x1", 0).attr("x2", innerW).attr("y1", d => yScale(d)).attr("y2", d => yScale(d))
-    .attr("stroke", "#e4e7e0").attr("stroke-dasharray", "3,2");
+    .attr("stroke", "var(--grid)").attr("stroke-dasharray", "3,2");
   g.selectAll(null).data(xTicks).enter().append("text")
     .attr("x", d => xScale(d)).attr("y", innerH + 13).attr("text-anchor", "middle")
-    .attr("font-size", "9.5px").attr("fill", "#5b636e").text(d => mX.fmtAxis(d));
+    .attr("font-size", "9.5px").attr("fill", "var(--muted)").text(d => mX.fmtAxis(d));
   g.selectAll(null).data(yTicks).enter().append("text")
     .attr("x", -6).attr("y", d => yScale(d) + 3).attr("text-anchor", "end")
-    .attr("font-size", "9.5px").attr("fill", "#5b636e").text(d => mY.fmtAxis(d));
+    .attr("font-size", "9.5px").attr("fill", "var(--muted)").text(d => mY.fmtAxis(d));
   g.append("text")
     .attr("x", innerW).attr("y", innerH + 29).attr("text-anchor", "end")
-    .attr("font-size", "10px").attr("font-weight", "700").attr("fill", "#1f242b")
+    .attr("font-size", "10px").attr("font-weight", "700").attr("fill", "var(--ink)")
     .text(axisTitle(mX, xLog, innerW, "", " →"));
   g.append("text")
     .attr("transform", `translate(${-40},0) rotate(-90)`)
     .attr("text-anchor", "end")
-    .attr("font-size", "10px").attr("font-weight", "700").attr("fill", "#1f242b")
+    .attr("font-size", "10px").attr("font-weight", "700").attr("fill", "var(--ink)")
     .text(axisTitle(mY, yLog, innerH, "↑ ", ""));
   (mY.refLines || []).forEach(ref => {
     const d = yScale.domain();
     if (ref.value < Math.min(...d) || ref.value > Math.max(...d)) return;
     g.append("line").attr("x1", 0).attr("x2", innerW).attr("y1", yScale(ref.value)).attr("y2", yScale(ref.value))
-      .attr("stroke", "#1f242b").attr("stroke-dasharray", "4,3").attr("opacity", 0.55);
+      .attr("stroke", "var(--ink)").attr("stroke-dasharray", "4,3").attr("opacity", 0.55);
     g.append("text").attr("x", 4).attr("y", yScale(ref.value) - 3)
-      .attr("font-size", "9px").attr("font-weight", "700").attr("fill", "#1f242b").attr("opacity", 0.7).text(ref.label);
+      .attr("font-size", "9px").attr("font-weight", "700").attr("fill", "var(--ink)").attr("opacity", 0.7).text(ref.label);
   });
-  g.append("line").attr("x1", 0).attr("x2", 0).attr("y1", 0).attr("y2", innerH).attr("stroke", "#1f242b").attr("stroke-width", 1.3);
-  g.append("line").attr("x1", 0).attr("x2", innerW).attr("y1", innerH).attr("y2", innerH).attr("stroke", "#1f242b").attr("stroke-width", 1.3);
+  g.append("line").attr("x1", 0).attr("x2", 0).attr("y1", 0).attr("y2", innerH).attr("stroke", "var(--ink)").attr("stroke-width", 1.3);
+  g.append("line").attr("x1", 0).attr("x2", innerW).attr("y1", innerH).attr("y2", innerH).attr("stroke", "var(--ink)").attr("stroke-width", 1.3);
 
   const plot = g.append("g").attr("clip-path", `url(#${uid}-plot)`);
   return {
     svg: svgSel.node(), mX, mY, xLog, yLog, xScale, yScale, rScale, innerW, innerH, margin, watermark,
     trendLine: plot.append("path").attr("class", "trend-line").attr("fill", "none")
-      .attr("stroke", "#1f242b").attr("stroke-width", 1.6).attr("stroke-dasharray", "6,4").attr("opacity", 0.7),
+      .attr("stroke", "var(--ink)").attr("stroke-width", 1.6).attr("stroke-dasharray", "6,4").attr("opacity", 0.7),
     trailsG: plot.append("g"),
     bubblesG: plot.append("g"),
     labelsG: plot.append("g").attr("pointer-events", "none")
@@ -250,11 +259,22 @@ function updateBubbles(st, duration) {
       d3.select(this).attr("stroke-width", 2.2);
       const [px, py] = d3.pointer(event, st.chartBox);
       const cur = st.lastRows.find(r => r.iso3 === d.iso3) || d;
+      if (!windowCountryColors().has(d.iso3)) {
+        const pts = trailPoints(v, d.iso3).filter(p => p[2] <= bubbleYear(st));
+        v.trailsG.selectAll("path.hover-trail").remove();
+        if (pts.length > 1) {
+          v.trailsG.append("path").attr("class", "hover-trail")
+            .attr("fill", "none").attr("stroke", level.groupColors[d.region])
+            .attr("stroke-width", 1.5).attr("stroke-dasharray", "3,2").attr("opacity", 0.75)
+            .attr("d", `M${pts.map(p => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join("L")}`);
+        }
+      }
       showBubbleInfo(st, cur, px, py, "click: chart · shift: compare");
     })
     .on("pointerleave", function (event, d) {
       if (phone.on) return;
       d3.select(this).attr("stroke-width", windowCountryColors().has(d.iso3) ? 2.2 : 0.7);
+      v.trailsG.selectAll("path.hover-trail").remove();
       toolHover(st, null);
     })
     .on("click", (event, d) => {
@@ -264,7 +284,7 @@ function updateBubbles(st, duration) {
       else openCountryWindow(d.iso3);
     });
   const all = enter.merge(sel).order();
-  all.attr("stroke", d => (selected.has(d.iso3) ? "#1f242b" : "#2a2f36"))
+  all.attr("stroke", d => (selected.has(d.iso3) ? "var(--ink)" : "#2a2f36"))
     .attr("stroke-width", d => (selected.has(d.iso3) ? 2.2 : 0.7))
     .attr("opacity", focusOpacity);
   all.transition().duration(duration).ease(playTimer ? d3.easeLinear : d3.easeCubicOut)
@@ -289,7 +309,7 @@ function updateBubbles(st, duration) {
   lab.exit().remove();
   lab.enter().append("text")
     .attr("font-size", "10px").attr("font-weight", "800")
-    .attr("stroke", "#ffffff").attr("stroke-width", 3).attr("paint-order", "stroke")
+    .attr("stroke", "var(--plot-bg)").attr("stroke-width", 3).attr("paint-order", "stroke")
     .attr("x", nameX).attr("y", nameY)
     .merge(lab)
     .attr("fill", d => selected.get(d.iso3))
@@ -385,15 +405,19 @@ function showBubbleInfo(st, d, x, y, hint) {
     `<div class="ht-event glob">${level.groups[d.region]} · ${hint}</div>`, x, y);
 }
 
-// Least-squares fit of y on x. Each country counts once, whatever its population.
-function linearFit(points) {
+// Least-squares fit of y on x, unweighted by default or population-weighted when requested.
+function linearFit(points, weights = null) {
   const n = points.length;
-  const mx = d3.mean(points, p => p[0]);
-  const my = d3.mean(points, p => p[1]);
-  const sxx = d3.sum(points, p => (p[0] - mx) ** 2);
-  const syy = d3.sum(points, p => (p[1] - my) ** 2);
-  const sxy = d3.sum(points, p => (p[0] - mx) * (p[1] - my));
-  if (n < MIN_TREND_COUNTRIES || !(sxx > 0) || !(syy > 0)) return null;
+  if (n < MIN_TREND_COUNTRIES) return null;
+  const w = weights || points.map(() => 1);
+  const wSum = d3.sum(w);
+  if (!(wSum > 0)) return null;
+  const mx = d3.sum(points, (p, i) => w[i] * p[0]) / wSum;
+  const my = d3.sum(points, (p, i) => w[i] * p[1]) / wSum;
+  const sxx = d3.sum(points, (p, i) => w[i] * (p[0] - mx) ** 2);
+  const syy = d3.sum(points, (p, i) => w[i] * (p[1] - my) ** 2);
+  const sxy = d3.sum(points, (p, i) => w[i] * (p[0] - mx) * (p[1] - my));
+  if (!(sxx > 0) || !(syy > 0)) return null;
   const slope = sxy / sxx;
   const r = sxy / Math.sqrt(sxx * syy);
   return { n, slope, intercept: my - slope * mx, r, r2: r * r };
@@ -402,11 +426,12 @@ const MIN_TREND_COUNTRIES = 8;
 
 // Fitted on what is on screen: log axes use log values, and a highlighted region only its countries.
 // "line" has the two ends in plot space: straight, because the fit uses the same values as the axes
-function bubbleTrend(v, allRows, regionFocus) {
+function bubbleTrend(v, allRows, regionFocus, weighted = false) {
   const rows = allRows.filter(r => regionFocus === null || r.region === regionFocus);
   const tx = v.xLog ? Math.log10 : Number;
   const ty = v.yLog ? Math.log10 : Number;
-  const fit = linearFit(rows.map(r => [tx(r.x), ty(r.y)]));
+  const weights = weighted ? rows.map(r => Math.max(0, r.pop || 0)) : null;
+  const fit = linearFit(rows.map(r => [tx(r.x), ty(r.y)]), weights);
   if (!fit) return { rows, fit };
   const unclampedY = v.yScale.copy().clamp(false);
   const end = x => {
@@ -420,7 +445,12 @@ function updateTrend(st, duration) {
   const v = st.view;
   const statsEl = st.el.querySelector(".bx-stats");
   st.el.querySelector(".bx-trend").classList.toggle("active", st.trend);
-  const { rows, fit, line } = st.trend ? bubbleTrend(v, st.lastRows, st.regionFocus) : { fit: null };
+  const wtdBtn = st.el.querySelector(".bx-weighted");
+  if (wtdBtn) {
+    wtdBtn.style.display = st.trend ? "" : "none";
+    wtdBtn.classList.toggle("active", !!st.weighted);
+  }
+  const { rows, fit, line } = st.trend ? bubbleTrend(v, st.lastRows, st.regionFocus, st.weighted) : { fit: null };
   st.fit = fit;
   v.trendLine.style("display", fit ? null : "none");
   statsEl.style.display = st.trend ? "" : "none";
@@ -433,7 +463,7 @@ function updateTrend(st, duration) {
   const strength = Math.abs(fit.r) >= 0.7 ? "strong" : Math.abs(fit.r) >= 0.4 ? "moderate" : Math.abs(fit.r) >= 0.2 ? "weak" : "little or no";
   const scales = [v.xLog && "X", v.yLog && "Y"].filter(Boolean).join(" and ");
   statsEl.innerHTML = `<b>R² ${fit.r2.toFixed(2)}</b> · r ${fit.r < 0 ? "−" : ""}${Math.abs(fit.r).toFixed(2)} · ${strength} ` +
-    `correlation · ${fit.n} ${level.many}${scales ? ` · log ${scales}` : ""}${where} · <i>not proof of cause</i>`;
+    `correlation · ${fit.n} ${level.many}${st.weighted ? " · pop-weighted" : ""}${scales ? ` · log ${scales}` : ""}${where} · <i>not proof of cause</i>`;
   v.trendLine.transition().duration(duration).attr("d", `M${line[0]}L${line[1]}`);
 }
 

@@ -31,11 +31,36 @@ const projection = d3.geoOrthographic()
   .rotate([-14, -36, 0]) // Centered nicely on Europe/Mediterranean at load
   .clipAngle(90);
 
+// Flat Equal Earth projection (toggled from View menu or key M)
+let mapMode = "globe";
+let flatPan = [0, 0];
+let flatZoom = 1;
+const flatProjection = d3.geoEqualEarth();
+function syncFlatProjection() {
+  const { cx, cy, scale } = globeFrame();
+  const baseFlat = Math.min(scale * 0.56, (stageEl.clientWidth - 16) / 5.42); // the whole world: 5.42 times the scale wide
+  flatProjection.scale(baseFlat * flatZoom).translate([cx + flatPan[0], cy + flatPan[1]]);
+}
+function setMapMode(mode) {
+  const next = mode === "flat" ? "flat" : "globe";
+  if (next === mapMode) return;
+  mapMode = next;
+  const box = document.getElementById("flat-map");
+  if (box) box.checked = mapMode === "flat";
+  if (mapMode === "flat") {
+    if (typeof glCanvas !== "undefined") glCanvas.style.visibility = "";
+    syncFlatProjection();
+  }
+  hideTooltip();
+  redrawGlobe();
+}
+
 // Move the globe, keeping the zoom level
 function placeGlobe({ cx, cy, scale }) {
   const zoom = projection.scale() / baseScale;
   baseScale = scale;
   projection.translate([cx, cy]).scale(scale * zoom);
+  syncFlatProjection();
   placeBanner({ cx, cy });
 }
 const fitGlobe = () => placeGlobe(globeFrame());
@@ -52,6 +77,7 @@ function updateCountryFills() {
   shown.forEach(([id, color]) => outline.set(id, color));
   const map = currentMap();
   if (map) {
+    [...map.others, ...map.striped].forEach(shape => { shape.fill = shape.themed && themeColor(shape.themed); });
     [...map.places, ...map.dots].forEach(shape => {
       shape.fill = getCountryFill(shape.id);
       shape.outline = outline.get(shape.id) || null;
@@ -75,6 +101,13 @@ let pinchStart = null;            // { dist, scale } while two pointers are down
 let wasDragged = false;
 
 function setZoom(scale) {
+  if (mapMode === "flat") {
+    const ratio = scale / Math.max(1, projection.scale());
+    flatZoom = Math.max(0.8, Math.min(level.maxZoom, flatZoom * ratio));
+    syncFlatProjection();
+    scheduleRedraw();
+    return;
+  }
   projection.scale(Math.max(baseScale * MIN_ZOOM, Math.min(baseScale * level.maxZoom, scale)));
   scheduleRedraw();
 }
@@ -89,9 +122,9 @@ function beginGesture() {
   rotateStart = null;
   pinchStart = null;
   if (activePointers.size >= 2) {
-    pinchStart = { dist: Math.max(1, pointerDistance()), scale: projection.scale() };
+    pinchStart = { dist: Math.max(1, pointerDistance()), scale: projection.scale(), flatZoom };
   } else if (activePointers.size === 1) {
-    rotateStart = { rot: projection.rotate(), pos: Array.from(activePointers.values())[0] };
+    rotateStart = { rot: projection.rotate(), pos: Array.from(activePointers.values())[0], pan: flatPan.slice() };
   }
 }
 
@@ -100,11 +133,24 @@ function onGlobePointerMove(e) {
   activePointers.set(e.pointerId, [e.clientX, e.clientY]);
   if (pinchStart && activePointers.size >= 2) {
     wasDragged = true;
-    setZoom(pinchStart.scale * (pointerDistance() / pinchStart.dist));
+    const ratio = pointerDistance() / pinchStart.dist;
+    if (mapMode === "flat") {
+      flatZoom = Math.max(0.8, Math.min(level.maxZoom, pinchStart.flatZoom * ratio));
+      syncFlatProjection();
+      scheduleRedraw();
+    } else {
+      setZoom(pinchStart.scale * ratio);
+    }
   } else if (rotateStart) {
     const dx = e.clientX - rotateStart.pos[0];
     const dy = e.clientY - rotateStart.pos[1];
     if (Math.hypot(dx, dy) > 3) wasDragged = true;
+    if (mapMode === "flat") {
+      flatPan = [rotateStart.pan[0] + dx, rotateStart.pan[1] + dy];
+      syncFlatProjection();
+      scheduleRedraw();
+      return;
+    }
     const k = 72 / projection.scale();
     projection.rotate([
       rotateStart.rot[0] + dx * k,
@@ -168,6 +214,19 @@ function focusCountry(iso3) {
   if (phone.on && !phoneReadyToFocus(iso3)) return;
   const centroid = GROUPS.has(iso3) ? groupCentre(iso3) : countryAnchor.get(iso3);
   if (!centroid || isNaN(centroid[0])) return;
+  if (mapMode === "flat") {
+    const pt = flatProjection(centroid);
+    if (!pt) return;
+    const { cx, cy } = globeFrame();
+    const targetPan = [flatPan[0] + (cx - pt[0]), flatPan[1] + (cy - pt[1])];
+    const interp = d3.interpolate(flatPan, targetPan);
+    d3.transition().duration(500).ease(d3.easeCubicInOut).tween("pan", () => t => {
+      flatPan = interp(t);
+      syncFlatProjection();
+      redrawGlobe();
+    });
+    return;
+  }
   const target = [-centroid[0], -Math.max(-70, Math.min(70, centroid[1])), 0];
   const interp = d3.interpolate(projection.rotate(), target);
   d3.transition()
@@ -256,7 +315,8 @@ function fillTooltip(shape, area) {
   const pt = pointAt(m, iso3, viewYear);
   if (pt) {
     ttVal.textContent = m.fmt(pt.value);
-    ttYear.textContent = `${m.unitShort} · ${pt.year}`;
+    const carried = viewYear !== null && pt.year !== viewYear ? " (carried)" : "";
+    ttYear.textContent = `${m.unitShort} · ${pt.year}${carried}`;
     const rank = rankInfo.ranks.get(iso3);
     const lines = [];
     if (level.isRegions) lines.push(level.parentName(iso3));

@@ -66,3 +66,16 @@ function setHtml(el, html) {
   writtenHtml.set(el, html);
   el.innerHTML = html;
 }
+
+// ---- Colours of the theme, by their name in src/css/01_base.css ----
+//      Pages and charts use var(--name); a canvas needs the colour itself.
+const isDark = () => document.documentElement.dataset.theme === "dark";
+const themeColors = new Map(); // emptied when the theme changes
+function themeColor(name) {
+  if (!themeColors.has(name)) themeColors.set(name, getComputedStyle(document.documentElement).getPropertyValue(name).trim());
+  return themeColors.get(name);
+}
+// The same one in the light theme, for pictures
+const lightRule = Array.from(document.styleSheets).filter(sheet => !sheet.href)
+  .flatMap(sheet => Array.from(sheet.cssRules)).find(rule => rule.selectorText === ":root");
+const lightColor = name => lightRule.style.getPropertyValue(name).trim();

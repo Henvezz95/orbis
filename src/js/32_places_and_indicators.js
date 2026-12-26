@@ -74,8 +74,8 @@ function listKeys(input, container, close) {
 // ---- Where ----
 // Which list has the regions of a country, and how many: the finer ones where there are two
 const countryRegions = new Map();
-["regions", "oecd"].forEach(id => d3.rollup(BUNDLE.regionLists[id].places, rows => rows.length, ([, , country]) => country)
-  .forEach((count, country) => {
+["regions", "oecd"].forEach(id => Object.entries(BUNDLE.regionLists[id].byCountry || {})
+  .forEach(([country, count]) => {
     if (count > 1 && !countryRegions.has(country)) countryRegions.set(country, { list: id, count });
   }));
 const regionListOf = country => countryRegions.get(country).list;
@@ -149,6 +149,17 @@ function openIndicatorList({ query = "", choose = null, title = "" } = {}) {
 }
 
 function fillIndicatorList(panel, { query, choose, title }) {
+  if (level.id === "countries" && !catalogueLoaded) {
+    panel.append(makeEl("div", "li-note", "Loading indicator catalogue…"));
+    ensureCatalogue().then(() => {
+      if (!panel.isConnected) return;
+      panel.innerHTML = "";
+      fillIndicatorList(panel, { query, choose, title });
+    }).catch(err => {
+      if (panel.isConnected) panel.innerHTML = `<div class="li-note">Couldn’t load indicators: ${escapeHtml(err.message)}</div>`;
+    });
+    return;
+  }
   const own = INDICATORS.filter(d => d.level === level.id && !d.hidden);
   let theme = "starred";
 

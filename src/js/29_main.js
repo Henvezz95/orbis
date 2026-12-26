@@ -22,6 +22,17 @@ function buildWorldMap() {
   };
 }
 
+// Embed mode (?embed=1 or #...&embed=1): minimal chrome with link back to full atlas
+function enableEmbedMode() {
+  document.body.classList.add("embed");
+  const badge = byId("embed-badge");
+  if (badge) badge.href = location.href.replace(/[?&]embed=1(&|$)/, "$1").replace(/([#&])embed=1(&|$)/, "$1").replace(/[?&#]+$/, "");
+}
+if (new URLSearchParams(location.search).get("embed") === "1") enableEmbedMode();
+try {
+  if (localStorage.getItem(THEME_STORE) === "dark") setDarkTheme(true);
+} catch (_) { /* ignore */ }
+
 // Initial UI state (works even before the map is drawn)
 renderBar();
 renderLegend();
@@ -55,6 +66,9 @@ Promise.resolve()
     syncMetricLive(activeMetric);
     setTimeout(loadStarred, 1500);
     setTimeout(startWebGl, 400);
+    if ("serviceWorker" in navigator && !navigator.webdriver && (location.protocol === "https:" || location.hostname === "localhost")) {
+      navigator.serviceWorker.register("sw.js").catch(() => {});
+    }
   })
   .catch(err => {
     initBanner.style.display = "block";

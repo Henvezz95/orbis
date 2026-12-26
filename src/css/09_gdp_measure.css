@@ -2,7 +2,7 @@
 .measure-group {
   display: inline-flex;
   border: 1.5px solid var(--border);
-  background: #fff;
+  background: var(--card);
   flex-shrink: 0;
 }
 
@@ -18,8 +18,8 @@
 }
 
 .measure-btn + .measure-btn { border-left: 1.5px solid var(--border); }
-.measure-btn:hover { background: #e9ece5; }
-.measure-btn.active { background: var(--win-bar); color: var(--win-bar-text); }
+.measure-btn:hover { background: var(--tint-2); }
+.measure-btn.active { background: var(--inv-bg); color: var(--inv-text); }
 
 .legend-measure {
   display: none;
@@ -43,8 +43,8 @@
   justify-content: space-between;
   gap: 8px;
   padding: 4px 10px;
-  background: #f9faf6;
-  border-bottom: 1px solid #e1e4dc;
+  background: var(--tint);
+  border-bottom: 1px solid var(--line);
 }
 
 .popup-win.has-measure .measure-bar { display: flex; }

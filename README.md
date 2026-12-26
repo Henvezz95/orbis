@@ -26,7 +26,9 @@ An interactive 3D globe and atlas of over 2,000 world and subnational indicators
 
 ### Views & charts
 - **Desktop windowing:** floating chart windows with 3D arcs linking each place to its chart, edge/corner docking (half, quarter, full screen), or side-by-side auto-arrangement beside the globe
-- **Gapminder bubble chart & bar chart race:** scatter any two indicators (with population-sized bubbles, trails, trend line and R²) or animate rankings over time
+- **Gapminder bubble chart & bar chart race:** scatter any two indicators (with population-sized bubbles, trails, trend line and R²) or animate rankings over time, for the whole world, one region or the larger countries
+- **Distribution & transforms:** a strip plot of every place by region with medians, comparisons indexed to 100, shares of the world total, and zoom by dragging over the years
+- **Flat map & dark theme:** switch the globe to a flat Equal Earth map, and the whole atlas to dark colours
 - **Unified navigation:** two lists organise places and indicators by theme, with starred shortcuts and one search box that finds countries, regions, groups and indicators together; indicator and year stay in sync when switching between a country and its regions
 - **Mobile & tablet layout:** on phones and tablets under 1,000 px wide, a full-screen globe with a resizable bottom sheet of charts (swipe between cards, hold one to merge or reorder) and home-screen install (PWA)
 
@@ -42,7 +44,7 @@ An interactive 3D globe and atlas of over 2,000 world and subnational indicators
 - **Historical context:** wars, famines, disasters and global shocks are marked on the charts alongside detected single-year anomalies
 
 ### Export & sharing
-- **Images, data & video:** export any chart as PNG, SVG or CSV (with full source citations and data notes), and render MP4 or GIF animations of bubble charts and bar chart races directly in the browser — nothing is uploaded
+- **Images, data & video:** export any chart as PNG, SVG or CSV (with full source citations and data notes), and render MP4 or GIF animations of bubble charts, bar chart races and distributions directly in the browser — nothing is uploaded; the map itself can be saved as PNG or embedded in another site
 - **Exact shareable links:** every view (indicator, GDP measure, year, open/docked charts, globe rotation and zoom) is encoded in the URL hash
 
 The name comes from *Theatrum Orbis Terrarum* ("Theatre of the World", 1570), Abraham Ortelius's atlas, considered the first modern atlas.
@@ -57,7 +59,7 @@ Building needs only Python 3.10+, with no packages to install:
 python scripts/build.py --serve   # http://localhost:8000, rebuilds on change
 ```
 
-The result is `dist/index.html`, a single page with the code, embedded country shapes and core data snapshot inside, plus files that are downloaded only when needed: one for each list of regions (`regions.json`, `world-regions.json`) and one for each further indicator (`world-regions/`, `imf/`, `un/`, `groups.json`). External libraries (`d3`, `topojson-client`, plus `earcut` for WebGL and `mp4-muxer` / `gifenc` for video export) are loaded from jsDelivr. Every push to `main` is tested and deployed to GitHub Pages.
+The result is `dist/index.html`, a single page with the code, embedded country shapes and core data snapshot inside, plus files that are downloaded only when needed: the list of indicators (`catalogue.json`), real and PPP GDP (`metrics/`), one for each list of regions (`regions.json`, `world-regions.json`) and one for each further indicator (`regions/`, `world-regions/`, `imf/`, `un/`, `groups.json`). External libraries (`d3`, `topojson-client`, plus `earcut` for WebGL and `mp4-muxer` / `gifenc` for video export) are loaded from jsDelivr. Every push to `main` is tested and deployed to GitHub Pages.
 
 | Path | Contents |
 | --- | --- |
@@ -80,7 +82,7 @@ The result is `dist/index.html`, a single page with the code, embedded country s
 | `data/imf.json`, `data/un.json` | Public finances, and what the World Bank does not have, such as the figures for Taiwan (generated) |
 | `data/indicators.json`, `data/owid_catalogue.json` | Data snapshot and chart details (generated) |
 | `scripts/` | Build, download, data preparation and media rendering |
-| `site/`, `docs/media/` | PWA icons, Open Graph image (`site/og-image.png`) and README previews (`docs/media/`) |
+| `site/`, `docs/media/` | Service worker, PWA icons, Open Graph image (`site/og-image.png`) and README previews (`docs/media/`) |
 
 The JS files share one scope, so there are no imports. To add a built-in indicator, add its
 source in `scripts/fetch_data.py` and `scripts/prepare_data.py`, then an entry with its theme in
@@ -91,8 +93,13 @@ The globe is a canvas (`src/js/07_globe_canvas.js`). While it moves, the graphic
 WebGL (`07_globe_webgl.js`); without WebGL, the canvas does both. On phones, charts more than a screen
 away are redrawn later (`16_window_refresh.js`): redraw charts through `whenNear()`.
 
-GitHub Pages allows about 100 GB of downloads a month, so weight matters. The page is about 0.59 MB
-gzipped (~2.0 MB raw); larger data belongs in a file of its own, downloaded when someone opens it.
+GitHub Pages allows about 100 GB of downloads a month, so weight matters. The page is about 0.41 MB
+gzipped (~1.3 MB raw); larger data belongs in a file of its own, downloaded when someone opens it.
+The page asks for each file by the fingerprint of its content (`?v=...`), and `site/sw.js` keeps it for
+the next visit: a corrected figure reaches everyone at once, and an unchanged file is not downloaded again.
+
+Colours have names in `src/css/01_base.css`; `19_dark.css` gives the same names other values. Use
+`var(--name)` in styles and charts, never a fixed colour. Exported pictures are always light.
 
 ### Borders
 

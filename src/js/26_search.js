@@ -31,7 +31,7 @@ function searchOtherPlaces(query, limit) {
   if (!q) return [];
   const countries = !level.isRegions ? [] : Object.keys(BUNDLE.names).filter(id => id !== WORLD && BUNDLE.metrics.population[id])
     .map(id => ({ levelId: "countries", id, name: countryNames.get(id), detail: "opens the world map" }));
-  const regions = REGION_LISTS.filter(list => list.id !== level.id).flatMap(list => BUNDLE.regionLists[list.id].places
+  const regions = REGION_LISTS.filter(list => list.id !== level.id).flatMap(list => (BUNDLE.regionLists[list.id].places || [])
     .map(([id, name, country, alias]) => ({
       levelId: list.id, id, name, alias: alias || "",
       detail: `${countryNames.get(country) || country} · opens ${list.inText}`
@@ -157,6 +157,27 @@ function searchRow(result) {
 }
 
 const FEATURED_GROUPS = ["EUU", "EMU", "G7", "BRICS", "ASEAN", "OED", "AFRICA", "LCN"];
+const FEATURED_VIEWS = [
+  ["Gapminder", "#m=gdppc&w=ITA,KOR,CHN,USA,IND&b=lifeexp,gdppc,1,0,1"],
+  ["GDP race", "#m=gdp&k=top"],
+  ["US states", "#m=oe_gdppc&w=US06;US48,US36,USA&r=97,-39,2.8"],
+  ["G7 debt", "#m=imf:debt&w=ITA,JPN,USA,FRA,DEU,GBR,CAN"],
+  ["EU vs US vs China", "#m=gdp&g=ppp&w=EUU,USA,CHN,IND"]
+];
+function featuredViewChips(close) {
+  const chips = makeEl("div", "li-chips");
+  FEATURED_VIEWS.forEach(([label, hash]) => {
+    const chip = makeEl("button", "li-chip", label);
+    chip.addEventListener("click", () => {
+      close();
+      closeAllWindows();
+      const parsed = parseHashString(hash);
+      if (parsed) applyView(parsed);
+    });
+    chips.append(chip);
+  });
+  return chips;
+}
 function placeChips(ids, pick) {
   const chips = makeEl("div", "li-chips");
   ids.filter(hasAnyData).forEach(id => {
@@ -178,7 +199,12 @@ function renderSearch(container, query, close) {
       else openCountryWindow(iso3);
     };
     container.append(makeEl("div", "li-head", level.isRegions ? "Regions to start from" : "Countries to start from"), placeChips(level.featured, open));
-    if (!level.isRegions) container.append(makeEl("div", "li-head", "Groups of countries"), placeChips(FEATURED_GROUPS, open));
+    if (!level.isRegions) {
+      container.append(
+        makeEl("div", "li-head", "Groups of countries"), placeChips(FEATURED_GROUPS, open),
+        makeEl("div", "li-head", "Featured views"), featuredViewChips(close)
+      );
+    }
     container.append(makeEl("div", "li-note", "Also finds regions and indicators: try Texas, Tuscany, unemployment or CO2"));
     return;
   }
@@ -195,6 +221,11 @@ function closeSearch() {
 }
 
 function openSearch() {
+  if (!catalogueLoaded) {
+    ensureCatalogue().then(() => {
+      if (searchResults.classList.contains("open")) renderSearch(searchResults, searchInput.value, closeSearch);
+    }).catch(() => {});
+  }
   renderSearch(searchResults, searchInput.value, closeSearch);
   searchResults.scrollTop = 0;
   searchResults.classList.add("open");
@@ -223,7 +254,16 @@ function flyTo(rotate, zoom) {
     redrawGlobe();
   }).on("end", () => { flight = null; });
 }
-const resetCamera = () => flyTo(level.home.rotate, level.home.zoom);
+const resetCamera = () => {
+  if (mapMode === "flat") {
+    flatPan = [0, 0];
+    flatZoom = 1;
+    syncFlatProjection();
+    redrawGlobe();
+    return;
+  }
+  flyTo(level.home.rotate, level.home.zoom);
+};
 
 function closeAllWindows() {
   openWindows.forEach(s => {

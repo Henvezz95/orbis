@@ -10,6 +10,7 @@ import sys
 import threading
 from datetime import date
 from pathlib import Path
+from urllib.parse import urlsplit
 from xml.etree import ElementTree
 
 import pytest
@@ -140,7 +141,10 @@ def test_every_metric_and_gdp_measure_renders(open_app):
     page.keyboard.press("2")
     values = set()
     for measure in ("Nominal", "Real", "PPP"):
+        prev = page.locator(".stat-big").first.inner_text()
         page.click(f"#legend-measure-group >> text={measure}")
+        if measure != "Nominal":
+            page.wait_for_function("p => document.querySelector('.stat-big')?.innerText !== p", arg=prev, timeout=10000)
         values.add(page.locator(".stat-big").first.inner_text())
     assert len(values) == 3
 
@@ -322,6 +326,7 @@ def test_indicator_from_the_list(open_app):
 def test_every_indicator_has_a_theme_and_opens_from_it(open_app):
     page = open_app()
     page.click("#btn-indicator")
+    page.wait_for_selector(".wh-themes button >> nth=1", timeout=10000)
     total = int("".join(c for c in page.get_attribute(".li-search", "placeholder") if c.isdigit()))
     counts = [int(t) for t in page.locator(".wh-themes button i").all_inner_texts()]
     assert total > 1500 and sum(counts[1:]) == total
@@ -404,14 +409,23 @@ def visible_charts(page):
     return page.locator(f"{WINDOWS}:visible .popup-name").all_inner_texts()
 
 
+def open_every_tab(page, expected):
+    """Choose every shortcut in the bar; those of the regions download when chosen."""
+    tabs = page.locator("#metric-tabs button")
+    assert tabs.count() == expected
+    for i in range(expected):
+        tabs.nth(i).click()
+        page.wait_for_selector(f"#metric-tabs button.active:nth-child({i + 1})")
+        yield tabs.nth(i).inner_text()
+
+
 def test_regions_level(open_app):
     page = open_app()
     go_to(page, "Europe")
     page.wait_for_selector("#globe[data-map=regions]")
     assert visible_charts(page) == ["Emilia-Romagna", "Lombardia · Sicilia · Italy"]
-    for i in range(12):
-        page.locator("#metric-tabs button").nth(i).click()
-        assert page.locator(f"{WINDOWS}:visible .series-line").count() == 4
+    for name in open_every_tab(page, 12):
+        assert page.locator(f"{WINDOWS}:visible .series-line").count() == 4, name
         assert "NaN" not in page.inner_text("body") and "undefined" not in page.inner_text("body")
     page.fill("#country-search", "tuscany")
     page.press("#country-search", "Enter")
@@ -477,16 +491,15 @@ def test_regions_are_restored_from_link(open_app):
 def test_world_regions(open_app):
     page = open_app()
     requests = []
-    page.on("request", lambda r: requests.append(r.url.rsplit("/", 1)[1]) if "localhost" in r.url else None)
+    page.on("request", lambda r: requests.append(urlsplit(r.url).path.rsplit("/", 1)[1]) if "localhost" in r.url else None)
     go_to(page, "World")
     page.wait_for_selector("#globe[data-map=oecd]")
     assert visible_charts(page) == ["California", "Lombardia · Bavaria · Guangdong"]
-    assert page.locator("#metric-tabs button").count() == 8
-    for i in range(8):
-        page.locator("#metric-tabs button").nth(i).click()
-        assert page.locator(f"{WINDOWS}:visible .series-line").count() >= 3
-        assert "NaN" not in page.inner_text("body") and "undefined" not in page.inner_text("body")
     assert requests == ["world-regions.json"]  # what is on screen at first comes in one file
+    for name in open_every_tab(page, 8):
+        assert page.locator(f"{WINDOWS}:visible .series-line").count() >= 3, name
+        assert "NaN" not in page.inner_text("body") and "undefined" not in page.inner_text("body")
+    assert len(requests) == 1 + 5  # three of the eight came with the map
     for theme in ("Economy", "Work", "Population", "Health", "Education", "Energy", "Society"):
         page.keyboard.press("i")
         page.click(f".wh-themes button:has-text('{theme}')")
@@ -501,7 +514,7 @@ def test_world_regions(open_app):
             assert "OECD" in page.inner_text("#legend-source")
             wait_for_globe(page)
             assert page.locator("#globe").evaluate(COUNT_COLOURS) > 50
-    assert len(requests) == 1 + 9 and len(set(requests)) == len(requests)
+    assert len(requests) == 1 + 14 and len(set(requests)) == len(requests)
 
 
 def test_world_regions_gdp_measures(open_app):
@@ -513,24 +526,79 @@ def test_world_regions_gdp_measures(open_app):
     assert 40_000 < values["Nominal"] < values["Real"] < values["PPP"] < 100_000  # Lombardy, since 2024
 
 
+def test_gdp_measure_chosen_for_regions_reaches_the_countries(open_app):
+    """The countries' figures for it are in a file of their own."""
+    page = open_app("#m=oe_gdppc&w=US06")
+    page.click("#legend-measure-group >> text=PPP")
+    page.keyboard.press("w")
+    page.wait_for_selector("#btn-place:has-text('World') >> nth=0")
+    page.wait_for_selector("#legend-world:has-text('$')")
+    assert "PPP" in page.inner_text("#legend-unit")
+    wait_for_globe(page)
+    assert page.locator("#globe").evaluate(COUNT_COLOURS) > 50
+
+
+def test_regional_indicator_from_a_window(open_app):
+    page = open_app("#m=eu_gdp&w=ITH5")
+    cell = page.locator(f"{WINDOWS} .stat-cell:has-text('LIFE')")
+    assert cell.locator(".v").inner_text() == "···"
+    cell.click()
+    page.wait_for_selector(f"{WINDOWS} .stat-cell.active:has-text('LIFE')")
+    assert 80 < float(page.locator(f"{WINDOWS} .stat-cell.active .v").inner_text()) < 90
+
+
 def test_three_lists_of_places(open_app):
     """The first choice comes back after visiting lists that lack it."""
-    page = open_app("#m=population&y=2010&w=ITA")
+    page = open_app("#m=hdi&y=2010&w=ITA")
     page.keyboard.press("w")
-    page.wait_for_selector("#btn-place:has-text('World’s regions')")
-    assert (page.inner_text("#legend-title"), page.inner_text("#legend-year")) == ("Population", "2010")
+    page.wait_for_selector(".toast.show:has-text('Human Development Index')")
     page.keyboard.press("e")
-    page.wait_for_selector(".toast.show:has-text('No “Population”')")
+    page.wait_for_selector("#btn-place:has-text('Europe')")
     page.keyboard.press("w")
     page.wait_for_selector("#btn-place:has-text('World’s regions')")
-    assert page.inner_text("#legend-title") == "Population"
-    page.fill("#country-search", "texas")
-    page.press("#country-search", "Enter")
-    page.wait_for_selector(".popup-name:text('Texas')")
-    for title in ("Population density", "Population", "Population"):
-        page.go_back()
-        page.wait_for_selector(f"#legend-title:text-is('{title}')")
+    page.go_back()
+    page.wait_for_selector("#btn-place:has-text('Europe')")
+    page.go_back()
+    page.wait_for_selector("#btn-place:has-text('World’s regions')")
+    page.go_back()
+    page.wait_for_selector("#legend-title:text-is('Human Development Index')")
     assert visible_charts(page) == ["Italy"]
+
+
+def test_new_charts_projection_theme_and_transforms(open_app):
+    page = open_app("#m=gdp&w=ITA,KOR")
+    # Indexed 100 and % of World transforms
+    page.click(".scale-btn:text-is('100')")
+    assert "base " in page.inner_text(f"{WINDOWS} .popup-chart-box")
+    page.click(".scale-btn:text-is('% Wld')")
+    assert "%" in page.inner_text(f"{WINDOWS} .popup-chart-box")
+    # Distribution plot
+    page.keyboard.press("d")
+    page.wait_for_selector(".tool-dist .popup-chart-box circle")
+    # Rankings filters
+    page.keyboard.press("r")
+    page.wait_for_selector(".tool-rank g.rk")
+    page.select_option(".rk-pop", "10000000")
+    page.wait_for_timeout(500)
+    # Bubble swap & weighted trend
+    page.keyboard.press("b")
+    page.wait_for_selector(".tool-bubble .popup-chart-box circle")
+    page.click(".bx-swap")
+    page.click(".bx-weighted")
+    assert "pop-weighted" in page.inner_text(".bx-stats")
+    # Flat map & dark theme toggles
+    page.keyboard.press("m")
+    page.wait_for_selector("#globe[data-mode='flat']")
+    page.click("#btn-view")
+    page.check("#dark-theme")
+    assert page.evaluate("document.documentElement.dataset.theme") == "dark"
+    # Playback speed toggle
+    page.click("#tl-speed")
+    assert page.inner_text("#tl-speed") == "2×"
+    # Embed mode
+    emb = open_app("#m=gdp&w=ITA&embed=1")
+    assert emb.evaluate("document.body.classList.contains('embed')")
+    assert emb.locator("#embed-badge").is_visible()
 
 
 def drag_window(page, title, x, y):
@@ -650,7 +718,7 @@ def test_narrow_computer_windows_keep_the_desktop_layout(open_app):
 
 def test_missing_regions_file_keeps_the_world_view(open_app):
     page = open_app()
-    page.route("**/regions.json", lambda route: route.abort())
+    page.route("**/regions.json*", lambda route: route.abort())
     go_to(page, "Europe")
     page.wait_for_selector(".toast.show")
     assert page.locator(f"{WINDOWS}:visible .popup-name").all_inner_texts() == ["Italy", "South Korea"]
@@ -798,6 +866,95 @@ def make_video(page, kind, *choices):
     return download.value.suggested_filename, Path(download.value.path()).read_bytes()
 
 
+def test_distribution_as_gif(open_app):
+    page = open_app("#m=gdppc&w=ITA,KOR&dist=1")
+    name, data = make_video(page, "dist", "GIF", "10 s")
+    assert name.startswith("distribution-gdp-per-capita-") and data[:6] == b"GIF89a"
+
+
+def test_exports_say_what_was_chosen(open_app):
+    """An index is not in dollars, and a filtered ranking is not one of the world."""
+    page = open_app("#m=gdppc&w=ITA,KOR&wm=idx&k=top&kf=5,1000000")
+    page.wait_for_selector(".tool-rank g.rk")
+    texts = svg_texts(page, WINDOWS)[1]
+    assert texts[1].startswith("index, 1960 = 100") and "base 1960 = 100" in texts
+    name, texts = svg_texts(page, ".tool-rank")
+    assert name == "highest-gdp-per-capita-south-asia-over-1m-people.svg"
+    assert " ".join(texts[:2]) == "Highest GDP per capita · South Asia · over 1M people"  # in two lines
+    assert "India" in texts and "Luxembourg" not in texts and "East Asia & Pacific" not in texts
+    name, _ = make_video(page, "rank", "GIF", "10 s")
+    assert name.startswith("highest-gdp-per-capita-south-asia-over-1m-people-")
+
+
+def test_no_index_for_values_below_zero(open_app):
+    page = open_app("#m=imf:balance&w=ITA,USA", charts=False)
+    page.wait_for_selector("#legend-title:text-is('Budget deficit or surplus')")
+    page.wait_for_selector(f"{WINDOWS} .popup-metric-label, {WINDOWS} .scale-btn")
+    assert "100" not in page.locator(f"{WINDOWS} .scale-btn").all_inner_texts()
+    # Marks only for what stands out: 2020 for the United States, not every recession
+    assert 1 <= page.locator(f"{WINDOWS} .series-flag[data-iso=USA]").count() <= 3
+
+
+READABLE = """() => {
+    const numbers = colour => (colour.match(/[\\d.]+/g) || [0, 0, 0, 0]).map(Number);
+    const light = rgb => rgb.slice(0, 3).map(v => v / 255).map(v => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+        .reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
+    const behind = node => {
+        for (let n = node; n; n = n.parentElement) {
+            const c = numbers(getComputedStyle(n).backgroundColor);
+            if (c.length === 3 || c[3] > 0.9) return c;
+        }
+        return numbers(getComputedStyle(document.body).backgroundColor);
+    };
+    return [...document.querySelectorAll("body *")].filter(el => {
+        const text = [...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim());
+        if (!text || !el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }) || el.getAttribute("opacity") < 0.3 && el.hasAttribute("opacity")) return false;
+        const svg = el.ownerSVGElement;
+        const [a, b] = [light(numbers(getComputedStyle(el)[svg ? "fill" : "color"])), light(behind(svg ? svg.parentElement : el))];
+        return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) < 3;
+    }).map(el => `${el.getAttribute("class")}: ${el.textContent.trim().slice(0, 30)}`);
+}"""
+
+
+@pytest.mark.parametrize("options", [{}, PHONE], ids=["desktop", "phone"])
+def test_dark_theme_is_readable(open_app, options):
+    def choose_dark(page):
+        page.add_init_script("localStorage.setItem('orbis.theme', 'dark')")
+    page = open_app("#m=gdppc&w=ITA;ITA,KOR&b=lifeexp,gdppc,1,0,1&k=top&dist=1", before=choose_dark, **options)
+    page.wait_for_selector(".tool-dist circle", state="attached")
+    page.wait_for_timeout(1000)
+    assert page.evaluate(READABLE) == []
+    if not options:
+        page.keyboard.press("i")
+        page.wait_for_selector(".wh-list .li-row")
+        assert page.evaluate(READABLE) == []
+
+
+def test_pictures_are_light_in_the_dark_theme(open_app):
+    def choose_dark(page):
+        page.add_init_script("localStorage.setItem('orbis.theme', 'dark')")
+    pictures = []
+    for before in (None, choose_dark):
+        page = open_app("#m=gdppc&w=ITA,KOR&b=lifeexp,gdppc,1,0,1", before=before)
+        page.wait_for_selector(".tool-bubble .popup-chart-box circle")
+        page.wait_for_timeout(1500)
+        pictures.append([download_svg(page, window)[1] for window in (WINDOWS, ".tool-bubble")])
+    assert pictures[0] == pictures[1]
+
+
+def test_visitors_get_corrected_files(open_app):
+    """Every data file is asked for by the fingerprint of its content, and kept for the next visit."""
+    page = open_app("#m=imf:debt&w=ITA", charts=False, before=lambda page: page.add_init_script(
+        "Object.defineProperty(navigator, 'webdriver', { get: () => false })"))
+    page.wait_for_selector("#legend-title:text-is('Public debt')")
+    page.wait_for_function("navigator.serviceWorker.controller")
+    files = page.evaluate("async () => { const c = await caches.open('orbis-files-1'); await (await fetch('groups.json?v=1')).text(); await (await fetch('groups.json?v=2')).text(); "
+                          "await new Promise(done => setTimeout(done, 1000)); return (await c.keys()).map(r => new URL(r.url)).map(u => u.pathname + u.search); }")
+    assert [name for name in files if "groups" in name] == ["/groups.json?v=2"]  # one copy of each, the last one
+    versions = page.evaluate("[...performance.getEntriesByType('resource')].map(e => e.name).filter(name => name.includes('debt.json'))")
+    assert versions and all(re.search(r"debt\.json\?v=[0-9a-f]{8}$", name) for name in versions)
+
+
 def test_rankings_as_gif(open_app):
     page = open_app("#m=gdppc&w=ITA&k=top")
     page.wait_for_selector(".tool-rank .popup-chart-box svg")
@@ -828,6 +985,18 @@ def test_bubble_chart_as_mp4(open_app):
 SVG = "{http://www.w3.org/2000/svg}"
 
 
+def download_svg(page, window):
+    page.locator(f"{window} .popup-dl").first.click()
+    with page.expect_download() as download:
+        page.click(".dl-menu [data-f='svg']")
+    return download.value.suggested_filename, Path(download.value.path()).read_text(encoding="utf-8")
+
+
+def svg_texts(page, window):
+    name, content = download_svg(page, window)
+    return name, ["".join(node.itertext()) for node in ElementTree.fromstring(content.encode()).iter(f"{SVG}text")]
+
+
 @pytest.mark.parametrize("view, window, texts", [
     ("#m=gdppc&w=ITA,KOR", WINDOWS, ["Italy · South Korea — GDP per capita", "South Korea", "Orbis Terrarum"]),
     ("#m=gdppc&w=ITA,IND&b=lifeexp,gdppc,1,0,1", ".tool-bubble", ["Life exp. vs GDP/capita", "India", "Orbis Terrarum"]),
@@ -838,11 +1007,8 @@ def test_charts_as_svg(open_app, view, window, texts):
     page = open_app(view, charts=False)
     page.wait_for_selector(f"{window} .popup-chart-box svg")
     page.wait_for_timeout(1000)
-    page.locator(f"{window} .popup-dl").first.click()
-    with page.expect_download() as download:
-        page.click(".dl-menu [data-f='svg']")
-    assert download.value.suggested_filename.endswith(".svg")
-    content = Path(download.value.path()).read_text(encoding="utf-8")
+    name, content = download_svg(page, window)
+    assert name.endswith(".svg")
     root = ElementTree.fromstring(content.encode())
     assert root.tag == f"{SVG}svg" and float(root.get("width")) >= 420
     found = ["".join(node.itertext()) for node in root.iter(f"{SVG}text")]
@@ -855,7 +1021,7 @@ def test_names_beside_bubbles_never_overlap(open_app):
     page = open_app("#m=gdppc&w=ITA,KOR,CHN,USA,IND&b=lifeexp,gdppc,1,0,1")
     measure = """svg => {
         const box = node => { const b = node.getBBox(); return [b.x, b.y, b.x + b.width, b.y + b.height]; };
-        return { plot: box(svg.querySelector("rect[fill='#ffffff']")), names: [...svg.querySelectorAll("text[paint-order]")].map(box) };
+        return { plot: box(svg.querySelector("rect[fill='var(--plot-bg)']")), names: [...svg.querySelectorAll("text[paint-order]")].map(box) };
     }"""
     for year in (1960, 1987, 2009, 2024):
         set_year(page, year)

@@ -65,9 +65,12 @@ function legendPos(m, v) {
 }
 
 let rankInfo = { ranks: new Map(), total: 0 };
+let legendFilter = null; // { lo, hi, locked } in [0, 1] scale space
 function recomputeRanks() {
+  const map = store.get(activeMetric.dataKey);
+  if (!map) return;
   const rows = [];
-  store.get(activeMetric.dataKey).forEach((_, iso3) => {
+  map.forEach((_, iso3) => {
     if (!level.isPlace(iso3)) return;
     const pt = pointAt(activeMetric, iso3, viewYear);
     if (pt) rows.push([iso3, pt.value]);
@@ -78,6 +81,14 @@ function recomputeRanks() {
 
 function getCountryFill(iso3) {
   const pt = pointAt(activeMetric, iso3, viewYear);
-  if (!pt) return NO_DATA_FILL;
-  return colorScales.get(activeMetric.dataKey)(pt.value);
+  const noData = themeColor("--no-data");
+  if (!pt) return noData;
+  const color = colorScales.get(activeMetric.dataKey)(pt.value);
+  if (legendFilter) {
+    const t = legendPos(activeMetric, pt.value);
+    if (t < legendFilter.lo || t > legendFilter.hi) {
+      return d3.interpolateRgb(color, noData)(0.78);
+    }
+  }
+  return color;
 }

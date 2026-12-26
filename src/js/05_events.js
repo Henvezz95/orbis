@@ -117,8 +117,39 @@ ANOMALY_RULES.forEach(rule => {
   });
 });
 
+// Seed precomputed real GDP/capita crisis anomalies (gdppc is loaded on demand)
+Object.entries(BUNDLE.gdpAnomalies || {}).forEach(([iso3, hits]) => {
+  if (!anomalies.has(iso3)) anomalies.set(iso3, []);
+  hits.forEach(([year, pct]) => {
+    anomalies.get(iso3).push({ year, metrics: ["gdp", "gdppc"], detail: `Real GDP per capita fell ${pct}% in one year` });
+  });
+});
+
 // Flags drawn on a country's chart for one metric: [{ year, explained, lines }]
 const flagCache = new Map();
+// The indicators of the lists are of all kinds: a year stands out only against the usual ups and downs
+// of the same series, and where many years do, jumps are normal for it and none is marked
+const STANDS_OUT = 10; // times the usual distance from the years around
+const MAX_STANDING_OUT = 3;
+function catalogueAnomalies(iso3, metricKey) {
+  const m = METRIC_BY_KEY.get(metricKey);
+  if (!m || !m.fromCatalogue || iso3 === WORLD) return [];
+  const pop = popStore.get(iso3);
+  if (pop && pop.latest.value < MIN_POP_FOR_ANOMALIES) return [];
+  const entry = store.get(m.dataKey) && store.get(m.dataKey).get(iso3);
+  if (!entry) return [];
+  const years = entry.points.map(({ year, value }) => ({ year, value, base: surroundingMedian(entry.byYear, year) })).filter(d => d.base !== null);
+  if (years.length < 10) return [];
+  const distance = d => Math.abs(d.value - d.base);
+  const usual = Math.max(d3.median(years, distance), 0.02 * d3.median(entry.points, p => Math.abs(p.value)));
+  const found = years.filter(d => distance(d) > 0 && distance(d) >= STANDS_OUT * usual && distance(d) >= 0.45 * Math.abs(d.base));
+  if (found.length > MAX_STANDING_OUT) return [];
+  return found.map(({ year, value, base }) => ({
+    year, metrics: [metricKey],
+    detail: `Unusual ${value > base ? "spike" : "drop"}: ${m.fmtShort(value)} vs ~${m.fmtShort(base)} in surrounding years`
+  }));
+}
+
 function flagsFor(iso3, metricKey) {
   const cacheKey = `${iso3}|${metricKey}`;
   if (flagCache.has(cacheKey)) return flagCache.get(cacheKey);
@@ -129,7 +160,7 @@ function flagsFor(iso3, metricKey) {
     f.explained = f.explained || explained;
     if (!f.lines.includes(line)) f.lines.push(line);
   };
-  const countryAnoms = anomalies.get(iso3) || [];
+  const countryAnoms = [...(anomalies.get(iso3) || []), ...catalogueAnomalies(iso3, metricKey)];
 
   // Listed local events: mark the years where the data reacts, else the start year
   (localEventsByCountry.get(iso3) || []).filter(ev => concerns(ev, metricKey)).forEach(ev => {

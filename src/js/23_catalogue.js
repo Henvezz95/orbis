@@ -370,47 +370,79 @@ function addIndicator(entry, words = "") {
   INDICATOR_BY_KEY.set(entry.key, entry);
 }
 
-// Subjects in the order of the tables above, the ones from Our World in Data first
-const GROUP_ORDER = [...new Set([...BUNDLE.owid.map(owidGroup), ...WB_FAMILIES.map(([, , group]) => group)])];
-
-const builtInCodes = new Map(METRICS.flatMap(m => seriesOf(m)
-  .filter(v => v.wbCode).map(v => [v.wbCode, m.key])));
-const wbWords = new Map(); // built-in key -> World Bank names of the same figures
-BUNDLE.wdi.list.forEach(([code, name]) => {
-  const key = builtInCodes.get(code);
-  if (key) wbWords.set(key, `${wbWords.get(key) || ""} ${name} ${code}`);
-});
+// Subjects in the order of the tables above, populated once catalogue.json arrives
+let GROUP_ORDER = [...WB_FAMILIES.map(([, , group]) => group)];
 
 METRICS.forEach(m => addIndicator({
   key: m.key, level: "countries", builtIn: true, popular: true, theme: m.theme,
   name: m.label, tab: m.tab,
   note: `${m.variants ? "US$: nominal, real or PPP" : m.unitShort} · ${sourceOf(m).name}`
-}, `${m.tab} ${wbWords.get(m.key) || ""}`));
+}, `${m.tab}`));
 
-BUNDLE.owid.forEach(chart => addIndicator({
-  key: `owid:${chart.id || chart.slug}`, code: `owid:${chart.id || chart.slug}`, level: "countries", provider: "owid", owid: chart,
-  theme: OWID_THEMES[chart.topic], group: owidGroup(chart), popular: !!chart.popular,
-  name: chart.name,
-  note: `${chart.unit} · ${chart.countries} countries, ${chart.years.join("–")} · Our World in Data`
-}, `${chart.topic} ${chart.words || ""}`));
+// Catalogue metadata (WDI, OWID, IMF coverage, UN gaps, regional place names) is fetched on demand
+let catalogueLoaded = false;
+let cataloguePromise = null;
+function registerCatalogue(cat) {
+  if (catalogueLoaded) return;
+  BUNDLE.wdi = cat.wdi;
+  BUNDLE.owid = cat.owid;
+  BUNDLE.imf = cat.imf;
+  BUNDLE.unGaps = cat.unGaps;
+  Object.entries(cat.regionPlaces || {}).forEach(([id, places]) => {
+    if (BUNDLE.regionLists[id]) BUNDLE.regionLists[id].places = places;
+  });
+  GROUP_ORDER = [...new Set([...cat.owid.map(owidGroup), ...WB_FAMILIES.map(([, , group]) => group)])];
 
-IMF_INDICATORS.forEach(d => {
-  const [countries, first, last] = BUNDLE.imf[d.id];
-  addIndicator({
-    key: `imf:${d.id}`, code: `imf:${d.id}`, level: "countries", provider: "imf", imf: d,
-    theme: "economy", group: IMF_GROUP, popular: !!d.popular,
-    name: d.name,
-    note: `${d.unit} · ${countries} countries, ${first}–${last} · IMF`
-  }, `${d.words} ${IMF_GROUP} International Monetary Fund`);
-});
+  const builtInCodes = new Map(METRICS.flatMap(m => seriesOf(m).filter(v => v.wbCode).map(v => [v.wbCode, m.key])));
+  cat.wdi.list.forEach(([code, name]) => {
+    const key = builtInCodes.get(code);
+    if (!key) return;
+    const entry = INDICATOR_BY_KEY.get(key);
+    if (entry) entry.search += ` ${plain(`${name} ${code}`)}`;
+  });
 
-BUNDLE.wdi.list.filter(([code]) => !REPLACED_KEYS[code]).forEach(([code, name, topics]) => {
-  const [, theme, group] = WB_FAMILIES.find(([pattern]) => pattern.test(code));
-  const { label, unit } = splitWorldBankName(code, name);
-  addIndicator({
-    key: code, code, level: "countries", provider: "wb",
-    theme, group, popular: WB_POPULAR.has(code), hidden: builtInCodes.has(code) || REPLACED_BY_IMF.has(code),
-    name: label, fullName: name,
-    note: `${unit ? `${unit} · ` : ""}World Bank${FILLED_BY_IMF[code] ? " and IMF" : ""}`
-  }, `${name} ${code} ${group} ${topics.map(i => BUNDLE.wdi.topics[i]).join(" ")}`);
-});
+  cat.owid.forEach(chart => addIndicator({
+    key: `owid:${chart.id || chart.slug}`, code: `owid:${chart.id || chart.slug}`, level: "countries", provider: "owid", owid: chart,
+    theme: OWID_THEMES[chart.topic], group: owidGroup(chart), popular: !!chart.popular,
+    name: chart.name,
+    note: `${chart.unit} · ${chart.countries} countries, ${chart.years.join("–")} · Our World in Data`
+  }, `${chart.topic} ${chart.words || ""}`));
+
+  IMF_INDICATORS.forEach(d => {
+    const [countries, first, last] = cat.imf[d.id];
+    addIndicator({
+      key: `imf:${d.id}`, code: `imf:${d.id}`, level: "countries", provider: "imf", imf: d,
+      theme: "economy", group: IMF_GROUP, popular: !!d.popular,
+      name: d.name,
+      note: `${d.unit} · ${countries} countries, ${first}–${last} · IMF`
+    }, `${d.words} ${IMF_GROUP} International Monetary Fund`);
+  });
+
+  cat.wdi.list.filter(([code]) => !REPLACED_KEYS[code]).forEach(([code, name, topics]) => {
+    const [, theme, group] = WB_FAMILIES.find(([pattern]) => pattern.test(code));
+    const { label, unit } = splitWorldBankName(code, name);
+    addIndicator({
+      key: code, code, level: "countries", provider: "wb",
+      theme, group, popular: WB_POPULAR.has(code), hidden: builtInCodes.has(code) || REPLACED_BY_IMF.has(code),
+      name: label, fullName: name,
+      note: `${unit ? `${unit} · ` : ""}World Bank${FILLED_BY_IMF[code] ? " and IMF" : ""}`
+    }, `${name} ${code} ${group} ${topics.map(i => cat.wdi.topics[i]).join(" ")}`);
+  });
+  catalogueLoaded = true;
+}
+
+async function ensureCatalogue() {
+  if (catalogueLoaded) return true;
+  if (!cataloguePromise) {
+    cataloguePromise = fetchBesidePage("catalogue.json", "catalogue")
+      .then(cat => {
+        registerCatalogue(cat);
+        return true;
+      })
+      .catch(err => {
+        cataloguePromise = null;
+        throw err;
+      });
+  }
+  return cataloguePromise;
+}

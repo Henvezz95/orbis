@@ -19,7 +19,7 @@ from prepare_imf import join, last_recorded_year, missing_levels, missing_years,
 from prepare_owid import Unusable, read_columns, without_errors  # noqa: E402
 from prepare_world_regions import conversion_factors  # noqa: E402
 from un_projections import COMPARED_YEARS, LAST_ESTIMATE, EditionChanged, find_limits, recorded_only  # noqa: E402
-from build import WORLD_REGIONS_INCLUDED, region_lists  # noqa: E402
+from build import DIST, EUROPE_INCLUDED, WORLD_REGIONS_INCLUDED, build, data_files, region_places  # noqa: E402
 
 EVENT_TYPES = {"war", "famine", "disaster", "economic", "political", "epidemic", "demographic"}
 
@@ -165,10 +165,36 @@ def test_conversions_must_agree_within_a_country():
 
 
 def test_regions_in_both_lists_are_found_once():
-    lists = region_lists()
-    europe, world = ({(name, country) for _, name, country, *_ in lists[key]["places"]} for key in ("regions", "oecd"))
+    places = region_places()
+    europe, world = ({(name, country) for _, name, country, *_ in places[key]} for key in ("regions", "oecd"))
     assert not europe & world
     assert {("Texas", "USA"), ("Bavaria", "DEU")} <= world
+
+
+def test_bandwidth_budget_and_split_assets():
+    import gzip
+    out = build()
+    dist = out.parent
+    raw = out.read_bytes()
+    gz = gzip.compress(raw, compresslevel=9)
+    assert len(gz) < 430_000, f"index.html gzipped too large: {len(gz)} bytes"
+    for rel in ("catalogue.json", "metrics/real.json", "metrics/ppp.json", "sw.js", "regions/eu_life.json", "world-regions/oe_ghg.json"):
+        assert (dist / rel).exists(), f"Missing split asset: {rel}"
+    cat = json.loads((dist / "catalogue.json").read_text(encoding="utf-8"))
+    assert len(cat["wdi"]["list"]) > 1000 and len(cat["owid"]) > 500
+    assert set(EUROPE_INCLUDED) <= set(json.loads((dist / "regions.json").read_text(encoding="utf-8"))["metrics"])
+    assert set(WORLD_REGIONS_INCLUDED) <= set(json.loads((dist / "world-regions.json").read_text(encoding="utf-8"))["metrics"])
+
+
+def test_a_correction_changes_the_address_of_a_file():
+    build()
+    file = DIST / "imf" / "debt.json"
+    before = data_files()
+    file.write_text(file.read_text(encoding="utf-8").replace("1", "2", 1), encoding="utf-8")  # same length
+    after = data_files()
+    assert before["imf/debt.json"][0] == after["imf/debt.json"][0] and before["imf/debt.json"][1] != after["imf/debt.json"][1]
+    assert {name for name in before if before[name] != after[name]} == {"imf/debt.json"}
+    build()
 
 
 def test_regional_values_are_read_strictly():

@@ -31,10 +31,33 @@
 }
 
 .legend-bar {
+  position: relative;
   height: 12px;
   border: 1.5px solid var(--border);
   margin-bottom: 3px;
+  cursor: crosshair;
 }
+.legend-filter-band {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  border: 1.5px solid var(--accent);
+  background: rgba(255, 255, 255, 0.28);
+  pointer-events: none;
+}
+.legend-filter-tag {
+  position: absolute;
+  bottom: 16px;
+  transform: translateX(-50%);
+  padding: 1px 4px;
+  background: var(--win-bar);
+  color: var(--win-bar-text);
+  font-size: 9px;
+  font-weight: 700;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.tl-speed { min-width: 28px; padding: 0 4px; font-size: 9.5px; }
 
 .legend-ticks {
   position: relative;
@@ -74,9 +97,9 @@
   height: 22px;
   min-width: 26px;
   padding: 0 6px;
-  background: #e9ece5;
+  background: var(--tint-2);
   color: var(--text);
-  border: 1.5px solid #000;
+  border: 1.5px solid var(--edge);
   box-shadow: 1.5px 1.5px 0 #000;
   font-family: var(--font-mono);
   font-size: 10px;
@@ -85,8 +108,8 @@
   flex-shrink: 0;
 }
 
-.tl-btn:hover { background: #fff; }
-.tl-btn.active { background: var(--win-bar); color: var(--win-bar-text); }
+.tl-btn:hover { background: var(--card); }
+.tl-btn.active { background: var(--inv-bg); color: var(--inv-text); }
 
 #tl-range {
   flex: 1;
@@ -95,7 +118,7 @@
   appearance: none;
   height: 8px;
   margin: 0;
-  background: #fff;
+  background: var(--card);
   border: 1.5px solid var(--border);
   outline: none;
   cursor: pointer;
@@ -105,22 +128,22 @@
   -webkit-appearance: none;
   width: 10px;
   height: 16px;
-  background: var(--win-bar);
-  border: 1.5px solid #000;
+  background: var(--inv-bg);
+  border: 1.5px solid var(--edge);
 }
 
 #tl-range::-moz-range-thumb {
   width: 10px;
   height: 16px;
-  background: var(--win-bar);
-  border: 1.5px solid #000;
+  background: var(--inv-bg);
+  border: 1.5px solid var(--edge);
   border-radius: 0;
 }
 
 .legend-note {
   margin-top: 7px;
   padding-top: 5px;
-  border-top: 1px dashed #c8cdc4;
+  border-top: 1px dashed var(--line-2);
   color: var(--muted);
   font-size: 10px;
   line-height: 1.35;
@@ -132,7 +155,7 @@
 
 .legend-source {
   margin-top: 3px;
-  color: #7b838d;
+  color: var(--soft-text);
   font-size: 9.5px;
   line-height: 1.3;
 }

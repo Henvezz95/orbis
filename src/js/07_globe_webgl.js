@@ -199,18 +199,18 @@ const GLSL = {
     uniform vec3 globe;
     uniform float resolution;
     uniform bool isRim;
+    uniform vec3 rim, sea0, sea1, sea2;
     out vec4 result;
     void main() {
       float distance = length(px - globe.xy);
       float edge = 0.5 / resolution;
       if (isRim) {
         float a = 1.0 - smoothstep(1.0 - edge, 1.0 + edge, abs(distance - globe.z));
-        result = vec4(vec3(0.122, 0.141, 0.169) * a, a);
+        result = vec4(rim * a, a);
         return;
       }
       float t = length(px - globe.xy + vec2(0.24, 0.32) * globe.z) / (1.36 * globe.z);
-      vec3 sea = t < 0.75 ? mix(vec3(0.933, 0.961, 0.973), vec3(0.835, 0.894, 0.925), t / 0.75)
-        : mix(vec3(0.835, 0.894, 0.925), vec3(0.741, 0.824, 0.871), min(1.0, (t - 0.75) / 0.25));
+      vec3 sea = t < 0.75 ? mix(sea0, sea1, t / 0.75) : mix(sea1, sea2, min(1.0, (t - 0.75) / 0.25));
       float a = 1.0 - smoothstep(globe.z - edge, globe.z + edge, distance);
       result = vec4(sea * a, a);
     }`]
@@ -344,13 +344,16 @@ function createGlobeGl(earcut) {
         use(programs.ocean);
         gl.uniform1f(programs.ocean.uniform("resolution"), resolution);
         gl.uniform1i(programs.ocean.uniform("isRim"), isRim ? 1 : 0);
+        Object.entries({ rim: "--border", sea0: "--ocean-0", sea1: "--ocean-1", sea2: "--ocean-2" }).forEach(([uniform, name]) => {
+          gl.uniform3fv(programs.ocean.uniform(uniform), numbersOf(themeColor(name)).slice(0, 3).map(v => v / 255));
+        });
         gl.bindVertexArray(null);
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       };
 
       drawOceanPart(false);
       use(programs.lines);
-      drawLines(graticule, FAINT_GRATICULE, 0.6);
+      drawLines(graticule, faintGraticule(), 0.6);
 
       use(programs.shapes);
       mesh.shapes.forEach((shape, i) => mesh.colors.set(numbersOf(shape.fill || "transparent"), i * 4));

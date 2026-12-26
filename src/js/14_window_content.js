@@ -12,6 +12,7 @@ function footerParts(m, entry) {
   const l = entry.latest;
   let right;
   let dir;
+  let cagrText = "";
   // A percentage change needs two positive values; otherwise show the difference
   if (m.color.type === "log" && f.value > 0 && l.value > 0) {
     const ratio = l.value / f.value;
@@ -19,6 +20,11 @@ function footerParts(m, entry) {
       ? `×${ratio.toFixed(ratio >= 100 ? 0 : 1)}`
       : `${ratio >= 1 ? "+" : ""}${((ratio - 1) * 100).toFixed(1)}%`;
     dir = ratio > 1 ? 1 : ratio < 1 ? -1 : 0;
+    const years = l.year - f.year;
+    if (years >= 5) {
+      const cagr = (Math.pow(ratio, 1 / years) - 1) * 100;
+      cagrText = `${cagr >= 0 ? "+" : ""}${cagr.toFixed(1)}%/yr`;
+    }
   } else if (m.color.type === "log") {
     const d = l.value - f.value;
     right = `${d >= 0 ? "+" : "−"}${m.fmtShort(Math.abs(d))}`;
@@ -31,8 +37,9 @@ function footerParts(m, entry) {
   }
   return {
     left: `${f.year}: <strong>${m.fmtShort(f.value)}</strong> &rarr; ${l.year}: <strong>${m.fmtShort(l.value)}</strong>`,
-    right,
+    right: cagrText ? `${right} · ${cagrText}` : right,
     short: right,
+    cagr: cagrText,
     dir
   };
 }
@@ -55,7 +62,7 @@ function updatePopupValues(state) {
 
   if (multi) {
     state.cmpTabs.forEach((b, key) => {
-      const mm = METRIC_BY_KEY.get(key);
+      const mm = METRIC_BY_KEY.get(key) || level.metrics.find(x => x.key === key);
       setText(b, mm.cmpShort || mm.short);
       b.title = `${mm.label} (${mm.unit})`;
       b.classList.toggle("active", key === m.key);
@@ -76,7 +83,7 @@ function updatePopupValues(state) {
         setText(dl, f.short);
         dl.title = m.footer === "peak"
           ? `Latest vs peak (${entry.peak.year})`
-          : `Change ${entry.first.year} → ${entry.latest.year}`;
+          : `Change ${entry.first.year} → ${entry.latest.year}${f.cagr ? ` (${f.cagr})` : ""}`;
         showDirection(dl, deltaClass(m, f.dir));
       } else {
         setText(dl, "");
@@ -98,6 +105,14 @@ function updatePopupValues(state) {
   const iso3 = state.countries[0];
   state.cells.forEach((cell, key) => {
     const mm = METRIC_BY_KEY.get(key);
+    if (!mm) {
+      const { short, label } = level.metrics.find(x => x.key === key);
+      setText(cell.querySelector(".k"), short);
+      setText(cell.querySelector(".v"), "···");
+      cell.classList.add("na");
+      cell.title = `${label}: click to download it`;
+      return;
+    }
     const pt = pointAt(mm, iso3, viewYear);
     setText(cell.querySelector(".k"), mm.variants
       ? `${mm.short}·${GDP_MEASURES.find(x => x.id === gdpMeasure).short}`
@@ -181,21 +196,23 @@ function buildCompareList(state) {
 
 // One cell per starred indicator (single place) or one tab (comparison); click to chart it
 function buildIndicatorCells(state) {
-  const metrics = shownMetrics(state.metric);
-  const signature = metrics.map(m => m.key).join(" ");
+  const metrics = offeredMetrics(state.metric);
+  const signature = metrics.map(({ key, isLoaded }) => key + (isLoaded ? "" : "?")).join(" ");
   if (state.cellSignature === signature) return;
   state.cellSignature = signature;
   const fill = (container, registry, className, content) => {
     container.innerHTML = "";
     registry.clear();
-    metrics.forEach(m => {
+    metrics.forEach(({ m, key, isLoaded }) => {
       const button = makeEl("button", className);
       button.innerHTML = content;
-      button.addEventListener("click", () => {
-        if (state.metric !== m) setPopupMetric(state, m, true);
+      button.addEventListener("click", async () => {
+        const metric = isLoaded ? m : await loadWithNotice(key);
+        if (metric && state.metric !== metric && state.el.isConnected) setPopupMetric(state, metric, true);
+        if (metric && !isLoaded) refreshStarred();
       });
       container.append(button);
-      registry.set(m.key, button);
+      registry.set(key, button);
     });
   };
   fill(state.gridEl, state.cells, "stat-cell", `<span class="k"></span><span class="v"></span>`);
@@ -203,6 +220,27 @@ function buildIndicatorCells(state) {
   // Up to 8 tabs fit in one row; more are split evenly over two
   const perRow = metrics.length <= 8 ? metrics.length : Math.ceil(metrics.length / 2);
   state.cmpTabsEl.style.gridTemplateColumns = `repeat(${perRow}, 1fr)`;
+}
+
+// The scales offered for a chart: those of the indicator, an index for comparisons, and the share of the world for totals
+function chartModesFor(state) {
+  const m = state.metric;
+  const modes = [...m.chartModes];
+  const map = store.get(m.dataKey);
+  const entries = state.countries.map(id => map.get(id)).filter(Boolean);
+  // An index needs values above zero: it says nothing about a deficit or a growth rate
+  if (entries.length > 1 && entries.every(e => e.min.value > 0)) {
+    modes.push({ id: "idx", label: "100", title: "Index: every line starts from 100, in the first common year or in the selected one" });
+  }
+  const isTotal = m.key === "gdp" || m.key === "population" || (groupData && groupData.ruleOf.get(m.key) === "sum");
+  if (!level.isRegions && isTotal && !state.countries.includes(WORLD) && map.has(WORLD)) {
+    modes.push({ id: "share", label: "% Wld", title: "Share of the world total" });
+  }
+  return modes;
+}
+function chartModeOf(state) {
+  const modes = chartModesFor(state);
+  return (modes.find(md => md.id === state.modes[state.metric.key]) || modes[0]).id;
 }
 
 function renderPopup(state, animate) {
@@ -235,15 +273,16 @@ function renderPopup(state, animate) {
   state.cells.forEach((cell, key) => cell.classList.toggle("active", key === m.key));
 
   // Rebuild Y-scale toggle for this metric
-  const current = state.modes[m.key] || m.chartModes[0].id;
+  const modes = chartModesFor(state);
+  const current = chartModeOf(state);
   state.scaleGroupEl.innerHTML = "";
-  m.chartModes.forEach(md => {
+  modes.forEach(md => {
     const b = document.createElement("button");
     b.className = "scale-btn" + (md.id === current ? " active" : "");
     b.textContent = md.label;
-    b.title = "Switch Y-axis scale";
+    b.title = md.title || "Switch Y-axis scale";
     b.addEventListener("click", () => {
-      if ((state.modes[m.key] || m.chartModes[0].id) === md.id) return;
+      if (chartModeOf(state) === md.id) return;
       state.modes[m.key] = md.id;
       renderPopup(state, false);
     });

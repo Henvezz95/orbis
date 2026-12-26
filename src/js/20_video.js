@@ -145,7 +145,7 @@ async function openVideo(st) {
   closePhonePanel();
   closeVideo();
   stopPlay();
-  const scene = st.kind === "bubble" ? bubbleScene(st) : rankScene(st);
+  const scene = { bubble: bubbleScene, rank: rankScene, dist: distScene }[st.kind](st);
   const allYears = scene.years;
   if (allYears.length < 2) {
     showToast("This indicator has data for one year only");

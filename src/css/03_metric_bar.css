@@ -1,6 +1,6 @@
 /* The bar: place, indicator, and the starred indicators as shortcuts */
 .quick-bar {
-  background: #f3f4ef;
+  background: var(--tint);
   border-bottom: 2px solid var(--border);
   padding: 5px 14px;
   display: flex;
@@ -21,8 +21,8 @@
   gap: 9px;
   flex-shrink: 0;
   border: 1.5px solid var(--border);
-  background: var(--win-bar);
-  color: var(--win-bar-text);
+  background: var(--inv-bg);
+  color: var(--inv-text);
   box-shadow: 1.5px 1.5px 0 var(--border);
   font-family: var(--font-mono);
   font-size: 12px;
@@ -30,9 +30,9 @@
   cursor: pointer;
 }
 .list-btn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.list-btn:hover, .list-btn[aria-expanded="true"] { background: #39424e; }
+.list-btn:hover, .list-btn[aria-expanded="true"] { background: var(--inv-hover); }
 .list-btn.what { background: var(--accent); border-color: var(--border); }
-.list-btn.what:hover, .list-btn.what[aria-expanded="true"] { background: #95150f; }
+.list-btn.what:hover, .list-btn.what[aria-expanded="true"] { background: var(--accent-strong); }
 
 .caret {
   width: 6px;
@@ -74,12 +74,12 @@
   cursor: pointer;
 }
 .star:hover { color: var(--text); }
-.star.on { color: #d19a00; }
+.star.on { color: var(--star); }
 
 .metric-tabs {
   display: flex;
   border: 1.5px solid var(--border);
-  background: #fff;
+  background: var(--card);
   box-shadow: 1.5px 1.5px 0 var(--border);
   flex-shrink: 0;
 }
@@ -101,12 +101,12 @@
 }
 
 .metric-tab:hover {
-  background: #e9ece5;
+  background: var(--tint-2);
 }
 
 .metric-tab.active {
-  background: var(--win-bar);
-  color: var(--win-bar-text);
+  background: var(--inv-bg);
+  color: var(--inv-text);
 }
 
 .metric-tab .kbd {
@@ -119,7 +119,7 @@
 .quick-sep {
   width: 1.5px;
   align-self: stretch;
-  background: #c3c8bf;
+  background: var(--track);
   margin: 0 6px;
   flex-shrink: 0;
 }

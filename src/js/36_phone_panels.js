@@ -132,6 +132,9 @@ byId("ph-menu").addEventListener("click", () => openPhonePanel("menu", "top righ
   }
   panel.append(
     panelRow("Copy link to this view", "Same indicator, year and charts", copyViewLink),
+    panelRow(mapMode === "flat" ? "3D globe" : "Flat map (Equal Earth)", "Switch map projection", () => setMapMode(mapMode === "flat" ? "globe" : "flat")),
+    panelRow(isDark() ? "Light theme" : "Dark theme", "Switch colour theme", () => setDarkTheme(!isDark())),
+    panelRow("Save map as PNG", "Map image with legend and source", exportMapPng),
     panelRow(arcsEnabled ? "Hide arcs" : "Show arcs", "Lines from the places to their chart", () => setArcs(!arcsEnabled)),
     panelRow("Reset the globe", "", resetCamera)
   );
@@ -146,7 +149,8 @@ document.querySelectorAll(".ph-add").forEach(button => button.addEventListener("
       panelTitle("Add a chart"),
       panelRow(level.isRegions ? "Region chart" : "Country chart", "Search by name, or tap it on the map", () => openPhoneSearch()),
       panelRow("Bubble chart", "Two indicators against each other, over time", () => openBubbleChart()),
-      panelRow("Rankings", "Highest and lowest; press play for a race", () => openRankings())
+      panelRow("Rankings", "Highest and lowest; press play for a race", () => openRankings()),
+      panelRow("Distribution", "Spread and medians by region over time", () => openDistribution())
     );
   });
 }));
@@ -174,6 +178,9 @@ function openPhoneSearch(compareWith = null) {
     const list = makeEl("div", "ph-search-list");
     panel.append(head, list);
     const render = () => (compareWith ? renderCompareSearch(list, input.value, compareWith) : renderSearch(list, input.value, closePhonePanel));
+    if (!catalogueLoaded && !compareWith) {
+      ensureCatalogue().then(() => { if (panel.isConnected) render(); }).catch(() => {});
+    }
     input.addEventListener("input", render);
     listKeys(input, list, closePhonePanel);
     render();
@@ -252,12 +259,12 @@ function placeList(st, panel) {
 
 function indicatorGrid(st, panel) {
   const grid = makeEl("div", "ph-indicators");
-  shownMetrics(st.metric).forEach(m => {
-    const pt = pointAt(m, st.countries[0], viewYear);
+  offeredMetrics(st.metric).forEach(({ m, key, isLoaded }) => {
+    const pt = isLoaded && pointAt(m, st.countries[0], viewYear);
     const cell = makeEl("button", m === st.metric ? "active" : "");
-    cell.append(makeEl("small", "", m.tab), makeEl("b", "", pt ? m.fmtShort(pt.value) : "—"));
-    cell.addEventListener("click", () => {
-      setMetric(m);
+    cell.append(makeEl("small", "", m.tab), makeEl("b", "", !isLoaded ? "···" : pt ? m.fmtShort(pt.value) : "—"));
+    cell.addEventListener("click", async () => {
+      await showIndicator(key);
       refreshOptions(st);
     });
     grid.append(cell);
@@ -288,7 +295,26 @@ function bubbleOptions(st, panel) {
   if ([st.xKey, st.yKey].some(key => METRIC_BY_KEY.get(key).variants)) {
     panel.append(optionLine("GDP in", segmented(GDP_MEASURES, gdpMeasure, setGdpMeasure)));
   }
-  panel.append(optionLine("Trend line", toggleButton("Show", st.trend, () => st.el.querySelector(".bx-trend").click())));
+  const click = key => () => {
+    st.el.querySelector(key).click();
+    refreshOptions(st);
+  };
+  panel.append(optionLine("Trend line", ...(st.trend ? [toggleButton("By population", st.weighted, click(".bx-weighted"))] : []),
+    toggleButton("Show", st.trend, click(".bx-trend"))));
+}
+
+function rankOptions(st, panel) {
+  [["Region", ".rk-region"], ...(level.isRegions ? [] : [["Population", ".rk-pop"]])].forEach(([label, key]) => {
+    const original = st.el.querySelector(key);
+    const select = original.cloneNode(true); // same choices; the desktop control does the work
+    select.className = "ph-select";
+    select.value = original.value;
+    select.addEventListener("change", () => {
+      original.value = select.value;
+      original.dispatchEvent(new Event("change"));
+    });
+    panel.append(optionLine(label, select));
+  });
 }
 
 function fillOptions(st, panel) {
@@ -296,11 +322,19 @@ function fillOptions(st, panel) {
   panel.append(panelTitle(st.kind ? st.nameEl.textContent : st.countries.map(placeName).join(" · ")));
   if (st.kind === "bubble") {
     bubbleOptions(st, panel);
+  } else if (st.kind === "rank") {
+    rankOptions(st, panel);
+  } else if (st.kind === "dist") {
+    const log = st.el.querySelector(".dst-log");
+    if (!log.disabled) panel.append(optionLine("Scale", segmented(LIN_LOG, st.view.isLog ? "log" : "lin", id => {
+      if ((id === "log") !== st.view.isLog) log.click();
+      refreshOptions(st);
+    })));
   } else if (!st.kind) {
     placeList(st, panel);
     if (st.countries.length === 1) indicatorGrid(st, panel);
-    if (m.chartModes.length > 1) {
-      panel.append(optionLine("Scale", segmented(m.chartModes, st.modes[m.key] || m.chartModes[0].id, id => {
+    if (chartModesFor(st).length > 1) {
+      panel.append(optionLine("Scale", segmented(chartModesFor(st), chartModeOf(st), id => {
         st.modes[m.key] = id;
         renderPopup(st, false);
       })));

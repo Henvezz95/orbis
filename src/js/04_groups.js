@@ -23,7 +23,9 @@ function loadGroupData() {
   groupDownload = groupDownload || fetchBesidePage("groups.json").then(file => {
     groupData = { ...file, ruleOf: new Map(Object.entries(file.rules).flatMap(([rule, codes]) => codes.map(code => [code, rule]))) };
     DATA_SERIES.forEach(({ dataKey, scale }) => {
-      const { groups } = store.get(dataKey);
+      const map = store.get(dataKey);
+      if (!map) return;
+      const { groups } = map;
       GROUPS.forEach((_, id) => {
         const packed = file.metrics[dataKey][id];
         groups.set(id, packed ? buildEntry(id, unpackSeries(packed, scale), "snapshot") : null);

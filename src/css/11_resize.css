@@ -28,7 +28,7 @@
   width: 9px;
   height: 9px;
   background: linear-gradient(135deg,
-    transparent 0 42%, #1f242b 42% 52%, transparent 52% 66%, #1f242b 66% 76%, transparent 76%);
+    transparent 0 42%, var(--border) 42% 52%, transparent 52% 66%, var(--border) 66% 76%, transparent 76%);
   opacity: 0.6;
   pointer-events: none;
 }
@@ -88,12 +88,12 @@ html:not(.phone) .popup-win.docked.compare .cmp-list { flex-shrink: 1; min-heigh
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #fafaf6;
-  color: #1f242b;
-  border: 1.5px solid #000;
+  background: var(--head-btn);
+  color: var(--head-btn-text);
+  border: 1.5px solid var(--edge);
   cursor: pointer;
 }
-.popup-place:hover { background: #dfe3d9; }
+.popup-place:hover { background: var(--tint-3); }
 .popup-place svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.6; }
 .phone .popup-actions .popup-place { display: none; }
 
@@ -103,10 +103,10 @@ html:not(.phone) .popup-win.docked.compare .cmp-list { flex-shrink: 1; min-heigh
 .lm-picture button {
   position: absolute;
   padding: 0;
-  background: #e9ece5;
+  background: var(--tint-2);
   border: 1.5px solid var(--border);
   cursor: pointer;
 }
-.lm-picture button:hover, .lm-picture button:focus-visible { background: var(--win-bar); }
+.lm-picture button:hover, .lm-picture button:focus-visible { background: var(--inv-bg); }
 .lm-picture button.active { background: var(--accent); }
 .layout-menu .menu-item { font-size: 11.5px; font-weight: 700; }
