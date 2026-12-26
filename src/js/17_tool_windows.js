@@ -40,7 +40,7 @@ function createToolWindow(kind, { badge, width, chartH, controlsHTML, legendHTML
         <span class="popup-name"></span>
       </div>
       <div class="popup-actions">
-        <button class="popup-dl" title="Download as PNG image or CSV data">&#10515;</button>
+        <button class="popup-dl" title="Download as PNG image, video, GIF or CSV data">&#10515;</button>
         <button class="popup-place" title="Place it on half or a quarter of the screen (or drag it to an edge)" aria-label="Layout">${LAYOUT_ICON}</button>
         <button class="popup-opts" title="Chart options" aria-label="Chart options">${OPTIONS_ICON}</button>
         <button class="popup-close" title="Close">×</button>

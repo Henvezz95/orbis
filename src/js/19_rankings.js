@@ -50,6 +50,26 @@ function rankYear() {
   return viewYear !== null ? viewYear : yearRange.get(activeMetric.dataKey)[1];
 }
 
+// All places in order; without a year, each with its latest value
+function rankRows(m, mode, year) {
+  const rows = [];
+  store.get(m.dataKey).forEach((_, iso3) => {
+    if (!level.groupOf.has(iso3)) return;
+    const pt = pointAtKey(m.dataKey, iso3, year);
+    if (pt) rows.push({ iso3, value: pt.value, year: pt.year });
+  });
+  rows.sort((a, b) => (mode === "top" ? b.value - a.value : a.value - b.value));
+  rows.forEach((d, i) => { d.rank = i + 1; });
+  return rows;
+}
+
+// The ends of the bars: always with zero
+function rankExtent(rows) {
+  const lo = Math.min(0, d3.min(rows, d => d.value) ?? 0);
+  const hi = Math.max(0, d3.max(rows, d => d.value) ?? 1);
+  return [lo, hi === lo ? lo + 1 : hi];
+}
+
 function renderRank(st) {
   if (!st.el.isConnected) return;
   const box = st.chartBox;
@@ -85,22 +105,14 @@ function updateRank(st, duration) {
   const m = v.m;
   const year = rankYear();
   v.watermark.text(year);
-  const all = [];
-  store.get(m.dataKey).forEach((_, iso3) => {
-    if (!level.groupOf.has(iso3)) return;
-    const pt = pointAtKey(m.dataKey, iso3, viewYear === null ? null : year);
-    if (pt) all.push({ iso3, value: pt.value, year: pt.year });
-  });
-  all.sort((a, b) => (st.mode === "top" ? b.value - a.value : a.value - b.value));
-  all.forEach((d, i) => { d.rank = i + 1; });
+  const all = rankRows(m, st.mode, viewYear === null ? null : year);
   st.allRows = all;
   const rows = all.slice(0, v.n);
   st.el.querySelector(".rk-count").textContent = `${all.length} ${level.many}`;
   const selected = windowCountryColors();
 
-  const lo = Math.min(0, d3.min(rows, d => d.value) ?? 0);
-  const hi = Math.max(0, d3.max(rows, d => d.value) ?? 1);
-  const x = d3.scaleLinear().domain([lo, hi === lo ? lo + 1 : hi]).range([0, v.innerW]);
+  const [lo, hi] = rankExtent(rows);
+  const x = d3.scaleLinear().domain([lo, hi]).range([0, v.innerW]);
   const ease = playTimer ? d3.easeLinear : d3.easeCubicOut;
 
   // World reference line (for averages / rates)

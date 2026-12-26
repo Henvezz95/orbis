@@ -1,13 +1,14 @@
 // =====================  EXPORT (PNG / CSV)  =====================
 const exportMenu = document.createElement("div");
 exportMenu.className = "dl-menu";
-exportMenu.innerHTML = `<button data-f="png">&#9635; PNG image</button><button data-f="csv">&#9636; CSV data</button>`;
+exportMenu.innerHTML = `<button data-f="png">&#9635; PNG image</button><button data-f="video">&#9655; Video or GIF</button><button data-f="csv">&#9636; CSV data</button>`;
 document.body.appendChild(exportMenu);
 let exportTarget = null;
 
 function openExportMenu(st, btn) {
   const r = btn.getBoundingClientRect();
   exportTarget = st;
+  exportMenu.querySelector("[data-f='video']").hidden = !st.kind; // only charts that play through the years
   exportMenu.style.top = `${r.bottom + 4}px`;
   exportMenu.style.left = `${Math.max(6, Math.min(window.innerWidth - 150, r.right - 140))}px`;
   exportMenu.classList.add("open");
@@ -18,6 +19,7 @@ exportMenu.addEventListener("click", (e) => {
   if (!b || !exportTarget) return;
   exportMenu.classList.remove("open");
   if (b.dataset.f === "png") exportPng(exportTarget);
+  else if (b.dataset.f === "video") openVideo(exportTarget);
   else exportCsv(exportTarget);
 });
 document.addEventListener("pointerdown", (e) => {
@@ -83,6 +85,31 @@ function wrapText(text, maxChars) {
   return lines;
 }
 
+const EXPORT_FONT = "Menlo, Consolas, 'DejaVu Sans Mono', monospace";
+
+function fitText(ctx, text, maxW) {
+  if (ctx.measureText(text).width <= maxW) return text;
+  let t = text;
+  while (t.length > 1 && ctx.measureText(`${t}…`).width > maxW) t = t.slice(0, -1);
+  return `${t}…`;
+}
+
+// An SVG chart as an image for a canvas; throws if the browser cannot do it
+async function imageOfSvg(svgEl) {
+  const clone = svgEl.cloneNode(true);
+  clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+  clone.setAttribute("font-family", EXPORT_FONT);
+  // CSS variables don't resolve inside an <img>: inline the ones charts use
+  const marker = getComputedStyle(document.documentElement).getPropertyValue("--marker").trim() || "#39424e";
+  clone.querySelectorAll("[stroke='var(--marker)']").forEach(n => n.setAttribute("stroke", marker));
+  clone.querySelectorAll("[fill='var(--marker)']").forEach(n => n.setAttribute("fill", marker));
+  const xml = new XMLSerializer().serializeToString(clone);
+  const img = new Image();
+  img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(xml)}`;
+  await img.decode();
+  return img;
+}
+
 async function exportPng(st) {
   const svgEl = st.chartBox.querySelector("svg");
   if (!svgEl) {
@@ -91,18 +118,9 @@ async function exportPng(st) {
   }
   const w = +svgEl.getAttribute("width");
   const h = +svgEl.getAttribute("height");
-  const clone = svgEl.cloneNode(true);
-  clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
-  clone.setAttribute("font-family", "Menlo, Consolas, 'DejaVu Sans Mono', monospace");
-  // CSS variables don't resolve inside an <img>: inline the ones charts use
-  const marker = getComputedStyle(document.documentElement).getPropertyValue("--marker").trim() || "#39424e";
-  clone.querySelectorAll("[stroke='var(--marker)']").forEach(n => n.setAttribute("stroke", marker));
-  clone.querySelectorAll("[fill='var(--marker)']").forEach(n => n.setAttribute("fill", marker));
-  const xml = new XMLSerializer().serializeToString(clone);
-  const img = new Image();
-  img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(xml)}`;
+  let img;
   try {
-    await img.decode();
+    img = await imageOfSvg(svgEl);
   } catch (_) {
     showToast("PNG export failed in this browser");
     return;
@@ -124,7 +142,7 @@ async function exportPng(st) {
   const headH = 50;
   const legendH = legend.length ? 18 * Math.ceil(legend.length / 3) + 4 : 0;
   const W = Math.max(w + pad * 2, 420);
-  const mono = "Menlo, Consolas, 'DejaVu Sans Mono', monospace";
+  const mono = EXPORT_FONT;
   const brand = "orbis.exe";
   const creditLines = wrapText(source, Math.floor((W - pad * 2 - 70) / 5.75)); // 5.75 px per letter
   const footH = 12 + 12 * creditLines.length;
@@ -139,12 +157,7 @@ async function exportPng(st) {
   ctx.strokeStyle = "#1f242b";
   ctx.lineWidth = 2;
   ctx.strokeRect(1, 1, W - 2, H - 2);
-  const fit = (text, maxW) => {
-    if (ctx.measureText(text).width <= maxW) return text;
-    let t = text;
-    while (t.length > 1 && ctx.measureText(`${t}…`).width > maxW) t = t.slice(0, -1);
-    return `${t}…`;
-  };
+  const fit = (text, maxW) => fitText(ctx, text, maxW);
   ctx.fillStyle = "#1c2026";
   ctx.font = `bold 14px ${mono}`;
   ctx.fillText(fit(title, W - pad * 2), pad, 26);

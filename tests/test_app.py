@@ -4,6 +4,7 @@ import functools
 import http.server
 import json
 import os
+import re
 import sys
 import threading
 from datetime import date
@@ -778,6 +779,67 @@ def test_inflation_gaps_come_from_the_imf(open_app):
     assert italy.locator(".source-names").inner_text() == "Source: World Bank"
     assert taiwan.locator(".source-names").inner_text() == "Source: IMF"
     assert "5.00%" in page.locator(WINDOWS, has_text="Italy").first.inner_text()
+
+
+def make_video(page, kind, *choices):
+    """Opens the video window of a chart, picks the choices and returns the finished file."""
+    page.wait_for_selector(f".tool-{kind} .popup-chart-box svg")
+    page.locator(f".tool-{kind} .popup-dl").click()
+    page.click(".dl-menu [data-f='video']")
+    page.wait_for_selector(".video-stage canvas")
+    for choice in choices:
+        page.click(f".video-options button:text-is('{choice}')")
+    page.click(".video-btn.main")
+    page.wait_for_selector(".video-stage video, .video-stage img", timeout=120000)
+    with page.expect_download() as download:
+        page.click(".video-btn:text-is('Save')")
+    return download.value.suggested_filename, Path(download.value.path()).read_bytes()
+
+
+def test_rankings_as_gif(open_app):
+    page = open_app("#m=gdppc&w=ITA&k=top")
+    page.wait_for_selector(".tool-rank .popup-chart-box svg")
+    page.locator(".tool-rank .popup-dl").click()
+    page.click(".dl-menu [data-f='video']")
+    page.select_option("[aria-label='First year']", "2023")
+    page.select_option("[aria-label='Last year']", "2010")  # before the first one, which must move
+    assert page.input_value("[aria-label='First year']") == "2009"
+    page.keyboard.press("Escape")
+    assert page.locator(".video-overlay").is_hidden()
+    name, data = make_video(page, "rank", "GIF", "Square", "10 s")
+    assert name.startswith("highest-gdp-per-capita-19") and name.endswith(".gif")
+    assert data[:6] == b"GIF89a" and [int.from_bytes(data[i:i + 2], "little") for i in (6, 8)] == [540, 540]
+    assert len(re.findall(rb"\x21\xf9\x04.\x08\x00", data, re.S)) == 125  # 10 seconds of frames of 0.08
+
+
+def test_bubble_chart_as_mp4(open_app):
+    page = open_app("#m=gdppc&w=ITA&b=lifeexp,gdppc,1,0")
+    can_encode = page.evaluate("""async () => !!window.VideoEncoder && (await VideoEncoder.isConfigSupported(
+        { codec: "avc1.42e028", width: 1920, height: 1080, avc: { format: "avc" } })).supported""")
+    if not can_encode:
+        pytest.skip("no H.264 encoder in this browser")
+    name, data = make_video(page, "bubble", "Wide", "10 s")
+    assert name.startswith("life-expectancy-vs-gdp-per-capita-") and name.endswith(".mp4")
+    assert data[4:8] == b"ftyp" and b"avc1" in data and b"avcC" in data
+
+
+def test_country_charts_have_no_video(open_app):
+    page = open_app("#m=gdppc&w=ITA")
+    page.locator(f"{WINDOWS} .popup-dl").click()
+    assert page.locator(".dl-menu [data-f='png']").is_visible() and page.locator(".dl-menu [data-f='video']").is_hidden()
+
+
+def test_phones_can_share_a_video(open_app):
+    page = open_app("#m=gdppc&k=top", charts=False, **PHONE)
+    page.evaluate("() => { navigator.canShare = () => true; navigator.share = async data => { window.shared = data.files[0].name; }; }")
+    page.locator(".tool-rank .popup-opts").tap()
+    page.tap("#ph-panel button:text-is('Video or GIF')")
+    page.tap(".video-options button:text-is('GIF')")
+    page.tap(".video-options button:text-is('10 s')")
+    page.tap(".video-btn.main")
+    page.wait_for_selector(".video-stage img", timeout=120000)
+    page.tap(".video-btn:text-is('Share…')")
+    page.wait_for_function("window.shared && window.shared.endsWith('.gif')")
 
 
 def test_gdp_gaps_come_from_the_imf(open_app):

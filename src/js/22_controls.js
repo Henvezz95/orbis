@@ -208,6 +208,7 @@ document.addEventListener("keydown", e => {
     exportMenu.classList.remove("open");
     layoutMenu.classList.remove("open");
     closeDataNotes();
+    closeVideo();
     return;
   }
   if (e.target.closest("input, textarea, select")) return;

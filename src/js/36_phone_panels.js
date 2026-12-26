@@ -311,11 +311,13 @@ function fillOptions(st, panel) {
     })));
     panel.append(eventToggles());
   }
-  const png = makeEl("button", "ph-toggle", "PNG image");
-  const csv = makeEl("button", "ph-toggle", "CSV data");
-  png.addEventListener("click", () => exportPng(st));
-  csv.addEventListener("click", () => exportCsv(st));
-  panel.append(optionLine("Download", png, csv));
+  const downloads = [["PNG image", exportPng], ["CSV data", exportCsv]];
+  if (st.kind) downloads.splice(0, 2, ["Video or GIF", openVideo], ["PNG", exportPng], ["CSV", exportCsv]);
+  panel.append(optionLine("Download", ...downloads.map(([label, run]) => {
+    const button = makeEl("button", "ph-toggle", label);
+    button.addEventListener("click", () => run(st));
+    return button;
+  })));
 }
 
 function openChartOptions(st) {

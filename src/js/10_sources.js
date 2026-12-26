@@ -74,6 +74,12 @@ function showSources(element, metrics, inFull = false, places = []) {
   groups.forEach(g => element.append(` · ${g.short}`));
 }
 
+// The same in few words, where the full citations do not fit
+function sourceNames(metrics, places = []) {
+  const names = Array.from(new Set(metrics.flatMap(m => sourcesFor(m, places)).map(s => s.name)));
+  return `${names.length > 1 ? "Sources" : "Source"}: ${names.join(", ")}`;
+}
+
 // Plain-text credit for images and CSV files
 function creditText(metrics, places = []) {
   const credits = Array.from(new Set([...metrics.flatMap(m => sourcesFor(m, places)).map(s => s.detail), ...groupCredits(metrics, places).map(g => g.full)]));

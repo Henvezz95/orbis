@@ -17,7 +17,7 @@ An interactive 3D globe of world indicators since 1960. **[Open the app](https:/
 - Microstates and small islands as dots you can click
 - Gapminder-style bubble chart with trend line and R², and a bar chart race, animated over time
 - Wars, famines and economic crises marked on the charts
-- PNG and CSV export, and links that restore the exact view
+- PNG and CSV export, videos (MP4 or GIF) of the bubble chart and the rankings made in the browser, and links that restore the exact view
 
 The name comes from *Theatrum Orbis Terrarum* (1570), Abraham Ortelius's atlas.
 

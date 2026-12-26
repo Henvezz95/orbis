@@ -114,19 +114,24 @@ function renderBubble(st) {
   st.el.querySelector(".bx-x").innerHTML = metricOptionsHTML(st.xKey);
   st.el.querySelector(".bx-measure").style.display = (mX.variants || mY.variants) ? "inline-flex" : "none";
 
+  st.view = drawBubblePlot(st, (box.clientWidth || 520) / chartUnit(), (box.clientHeight || 340) / chartUnit());
+  box.append(st.view.svg);
+  ["x", "y"].forEach(axis => {
+    const button = st.el.querySelector(`.bx-${axis}log`);
+    button.classList.toggle("active", st.view[`${axis}Log`]);
+    button.disabled = seriesExtent((axis === "x" ? mX : mY).dataKey).loPos === null;
+  });
+  updateBubbles(st, 0);
+}
+
+// The axes, and empty groups for the rest; also the background of a video (20_video_scenes.js)
+function drawBubblePlot(st, boxW, boxH) {
+  const mX = METRIC_BY_KEY.get(st.xKey);
+  const mY = METRIC_BY_KEY.get(st.yKey);
   const exX = seriesExtent(mX.dataKey);
   const exY = seriesExtent(mY.dataKey);
   const xLog = st.xLog && exX.loPos !== null;
   const yLog = st.yLog && exY.loPos !== null;
-  const xBtn = st.el.querySelector(".bx-xlog");
-  const yBtn = st.el.querySelector(".bx-ylog");
-  xBtn.classList.toggle("active", xLog);
-  yBtn.classList.toggle("active", yLog);
-  xBtn.disabled = exX.loPos === null;
-  yBtn.disabled = exY.loPos === null;
-
-  const boxW = (box.clientWidth || 520) / chartUnit();
-  const boxH = (box.clientHeight || 340) / chartUnit();
   const margin = { top: 12, right: 16, bottom: 36, left: 52 };
   const innerW = Math.max(160, boxW - margin.left - margin.right);
   const innerH = Math.max(70, boxH - margin.top - margin.bottom);
@@ -139,7 +144,7 @@ function renderBubble(st) {
   const rMax = Math.max(14, Math.min(innerW, innerH) * 0.085);
   const rScale = d3.scaleSqrt().domain([0, level.sizeMax]).range([0, rMax]);
 
-  const svgSel = d3.select(box).append("svg")
+  const svgSel = d3.create("svg")
     .attr("viewBox", `0 0 ${boxW} ${boxH}`)
     .attr("width", boxW)
     .attr("height", boxH);
@@ -193,24 +198,18 @@ function renderBubble(st) {
   g.append("line").attr("x1", 0).attr("x2", innerW).attr("y1", innerH).attr("y2", innerH).attr("stroke", "#1f242b").attr("stroke-width", 1.3);
 
   const plot = g.append("g").attr("clip-path", `url(#${uid}-plot)`);
-  st.view = {
-    mX, mY, xLog, yLog, xScale, yScale, rScale, innerW, innerH, margin, watermark,
+  return {
+    svg: svgSel.node(), mX, mY, xLog, yLog, xScale, yScale, rScale, innerW, innerH, margin, watermark,
     trendLine: plot.append("path").attr("class", "trend-line").attr("fill", "none")
       .attr("stroke", "#1f242b").attr("stroke-width", 1.6).attr("stroke-dasharray", "6,4").attr("opacity", 0.7),
     trailsG: plot.append("g"),
     bubblesG: plot.append("g"),
     labelsG: plot.append("g").attr("pointer-events", "none")
   };
-  updateBubbles(st, 0);
 }
 
-function updateBubbles(st, duration) {
-  const v = st.view;
-  if (!v || !st.el.isConnected) return;
-  const year = bubbleYear(st);
-  v.watermark.text(year);
-  st.el.querySelector(".bx-year").textContent = viewYear === null ? `${year} (latest)` : String(year);
-
+// The places with both values in a year (or up to CARRY_YEARS before it), the largest first
+function bubbleRows(v, year) {
   const rows = [];
   store.get(v.mX.dataKey).forEach((_, iso3) => {
     if (!level.groupOf.has(iso3)) return;
@@ -221,7 +220,17 @@ function updateBubbles(st, duration) {
     const pop = pointAtKey(level.sizeKey, iso3, year);
     rows.push({ iso3, x: px.value, y: py.value, pop: pop ? pop.value : 2e5, region: level.groupOf.get(iso3) });
   });
-  rows.sort((a, b) => b.pop - a.pop); // big bubbles first, small ones on top
+  return rows.sort((a, b) => b.pop - a.pop); // big bubbles first, small ones on top
+}
+
+function updateBubbles(st, duration) {
+  const v = st.view;
+  if (!v || !st.el.isConnected) return;
+  const year = bubbleYear(st);
+  v.watermark.text(year);
+  st.el.querySelector(".bx-year").textContent = viewYear === null ? `${year} (latest)` : String(year);
+
+  const rows = bubbleRows(v, year);
   st.lastRows = rows;
   updateTrend(st, duration);
   const selected = windowCountryColors();
@@ -278,21 +287,7 @@ function updateBubbles(st, duration) {
     .attr("y", d => v.yScale(d.y) + 3.5);
 
   // Trails (Gapminder style) for countries open in windows: path up to the shown year
-  const trails = labelRows.map(d => {
-    const ex = store.get(v.mX.dataKey).get(d.iso3);
-    const ey = store.get(v.mY.dataKey).get(d.iso3);
-    const pts = [];
-    if (ex && ey) {
-      ex.points.forEach(p => {
-        if (p.year > year) return;
-        const yv = ey.byYear.get(p.year);
-        if (yv === undefined) return;
-        if ((v.xLog && p.value <= 0) || (v.yLog && yv <= 0)) return;
-        pts.push([v.xScale(p.value), v.yScale(yv), p.year]);
-      });
-    }
-    return { iso3: d.iso3, color: selected.get(d.iso3), pts };
-  });
+  const trails = labelRows.map(d => ({ iso3: d.iso3, color: selected.get(d.iso3), pts: trailPoints(v, d.iso3).filter(p => p[2] <= year) }));
   const tr = v.trailsG.selectAll("g.trail").data(trails, d => d.iso3);
   tr.exit().remove();
   const trEnter = tr.enter().append("g").attr("class", "trail");
@@ -307,6 +302,14 @@ function updateBubbles(st, duration) {
     dots.enter().append("circle").attr("r", 1.7).merge(dots)
       .attr("cx", p => p[0]).attr("cy", p => p[1]).attr("fill", d.color).attr("opacity", 0.6);
   });
+}
+
+// The way of a place through the chart: [x, y, year] for every year with both values
+function trailPoints(v, iso3) {
+  const [ex, ey] = [v.mX, v.mY].map(m => store.get(m.dataKey).get(iso3));
+  if (!ex || !ey) return [];
+  return ex.points.filter(p => ey.byYear.has(p.year) && !(v.xLog && p.value <= 0) && !(v.yLog && ey.byYear.get(p.year) <= 0))
+    .map(p => [v.xScale(p.value), v.yScale(ey.byYear.get(p.year)), p.year]);
 }
 
 function showBubbleInfo(st, d, x, y, hint) {
@@ -334,15 +337,27 @@ function linearFit(points) {
 }
 const MIN_TREND_COUNTRIES = 8;
 
-// Fitted on what is on screen: log axes use log values, and a highlighted region only its countries
+// Fitted on what is on screen: log axes use log values, and a highlighted region only its countries.
+// "line" has the two ends in plot space: straight, because the fit uses the same values as the axes
+function bubbleTrend(v, allRows, regionFocus) {
+  const rows = allRows.filter(r => regionFocus === null || r.region === regionFocus);
+  const tx = v.xLog ? Math.log10 : Number;
+  const ty = v.yLog ? Math.log10 : Number;
+  const fit = linearFit(rows.map(r => [tx(r.x), ty(r.y)]));
+  if (!fit) return { rows, fit };
+  const unclampedY = v.yScale.copy().clamp(false);
+  const end = x => {
+    const y = fit.intercept + fit.slope * tx(x);
+    return [v.xScale(x), unclampedY(v.yLog ? 10 ** y : y)];
+  };
+  return { rows, fit, line: d3.extent(rows, r => r.x).map(end) };
+}
+
 function updateTrend(st, duration) {
   const v = st.view;
   const statsEl = st.el.querySelector(".bx-stats");
   st.el.querySelector(".bx-trend").classList.toggle("active", st.trend);
-  const rows = st.lastRows.filter(r => st.regionFocus === null || r.region === st.regionFocus);
-  const tx = v.xLog ? Math.log10 : Number;
-  const ty = v.yLog ? Math.log10 : Number;
-  const fit = st.trend ? linearFit(rows.map(r => [tx(r.x), ty(r.y)])) : null;
+  const { rows, fit, line } = st.trend ? bubbleTrend(v, st.lastRows, st.regionFocus) : { fit: null };
   st.fit = fit;
   v.trendLine.style("display", fit ? null : "none");
   statsEl.style.display = st.trend ? "" : "none";
@@ -356,15 +371,7 @@ function updateTrend(st, duration) {
   const scales = [v.xLog && "X", v.yLog && "Y"].filter(Boolean).join(" and ");
   statsEl.innerHTML = `<b>R² ${fit.r2.toFixed(2)}</b> · r ${fit.r < 0 ? "−" : ""}${Math.abs(fit.r).toFixed(2)} · ${strength} ` +
     `correlation · ${fit.n} ${level.many}${scales ? ` · log ${scales}` : ""}${where} · <i>not proof of cause</i>`;
-  // Straight in plot space, because the fit uses the same log/linear values as the axes
-  const [x0, x1] = d3.extent(rows, r => r.x);
-  const toY = x => {
-    const y = fit.intercept + fit.slope * tx(x);
-    return v.yLog ? 10 ** y : y;
-  };
-  const unclampedY = v.yScale.copy().clamp(false);
-  v.trendLine.transition().duration(duration)
-    .attr("d", `M${v.xScale(x0)},${unclampedY(toY(x0))}L${v.xScale(x1)},${unclampedY(toY(x1))}`);
+  v.trendLine.transition().duration(duration).attr("d", `M${line[0]}L${line[1]}`);
 }
 
 function bubbleCsv(st) {

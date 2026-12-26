@@ -1,0 +1,45 @@
+/* Video or GIF of a chart */
+.video-overlay { padding: 24px 0; align-items: center; }
+.video-win { width: min(660px, 94vw); }
+.video-body { padding: 12px; }
+.video-stage { display: flex; justify-content: center; min-height: 160px; }
+.video-stage > * { display: block; max-width: 100%; height: auto; border: 1px solid #c9cec4; }
+.video-options { display: grid; grid-template-columns: 1fr 1fr; column-gap: 18px; margin-top: 10px; }
+.video-options[inert] { opacity: 0.4; }
+.video-options .ph-line { padding: 2px 0; min-height: 36px; font-size: 12px; }
+.video-win .ph-segments { display: inline-flex; padding: 0; border: 1px solid var(--border); border-radius: 0; background: transparent; }
+.video-win .ph-segments button {
+  padding: 6px 10px;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.video-win .ph-segments button.active { background: var(--win-bar); color: var(--win-bar-text); }
+.video-actions { display: flex; align-items: center; gap: 10px; margin-top: 10px; min-height: 38px; }
+.video-note { flex: 1; font-size: 11px; color: var(--muted); }
+.video-progress { flex: 3; height: 8px; background: #dfe3db; overflow: hidden; }
+.video-progress i { display: block; width: 0; height: 100%; background: var(--accent); }
+.video-btn {
+  padding: 9px 14px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.video-btn.main { background: var(--accent); border-color: var(--accent); color: #fff; }
+.dl-menu button[hidden] { display: none; }
+
+.phone .video-options { grid-template-columns: 1fr; }
+.phone .video-options .ph-line { min-height: 42px; }
+.phone .video-win .ph-segments { padding: 2px; border: none; border-radius: 11px; background: #e3e6de; }
+.phone .video-win .ph-segments button { padding: 8px 11px; border-radius: 9px; }
+.phone .video-progress, .phone .video-btn { border-radius: 14px; }
+.phone .video-stage > * { border-radius: 8px; }
