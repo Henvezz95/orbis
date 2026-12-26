@@ -67,7 +67,7 @@ const chartUnit = () => (phone.on ? 1.12 : 1);
 function renderChart(state, animate) {
   const box = state.chartBox;
   const m = state.metric;
-  const mode = state.modes[m.key] || m.chartModes[0].id;
+  const mode = chartModeOf(state);
   const unit = chartUnit();
   const boxW = (box.clientWidth || 332) / unit; // measured before anything changes
   const boxH = (box.clientHeight || 182) / unit;
@@ -131,6 +131,11 @@ function renderChart(state, animate) {
     return;
   }
 
+  // Said on the chart and in exports, because the values are no longer in the unit of the indicator
+  state.scaleNote = isShare ? { short: "% of the world total", long: `% of the world total (${m.unitShort})` }
+    : isIdx ? { short: baseYear !== null ? `base ${baseYear} = 100` : "first year of each = 100",
+      long: `index, ${baseYear !== null ? baseYear : "first year of each"} = 100 (${m.unitShort})` } : null;
+
   const fmtVal = isIdx ? (v => `${v.toFixed(0)} (${v >= 100 ? "+" : ""}${(v - 100).toFixed(0)}%)`)
     : isShare ? (v => `${v.toFixed(v < 1 ? 2 : 1)}%`) : m.fmt;
   const fmtValShort = isIdx ? (v => v.toFixed(0))
@@ -145,7 +150,9 @@ function renderChart(state, animate) {
   };
   const world = m.worldLine && !isIdx && !isShare && !state.countries.includes(level.aggregate) ? store.get(m.dataKey).get(level.aggregate) : null;
   const showEndLabels = multi && seriesList.length <= 5 && boxW >= 290;
-  const margin = { top: 14, right: showEndLabels ? 44 : 16, bottom: 24, left: 42 };
+  const endLabel = s => shorten(placeCode(s.iso3), 12); // regions have no short code
+  const endLabelW = showEndLabels ? 9 + 5.2 * d3.max(seriesList, s => endLabel(s).length) : 0; // 8.5 px monospace
+  const margin = { top: 14, right: Math.max(16, endLabelW), bottom: 24, left: 42 };
   const innerW = Math.max(120, boxW - margin.left - margin.right);
   const innerH = Math.max(46, boxH - margin.top - margin.bottom);
 
@@ -159,12 +166,6 @@ function renderChart(state, animate) {
   const isLog = scaleMode === "log";
   const [yLo, yHi] = yScale.domain();
 
-  const plotBg = themeColor("--plot-bg", "#ffffff");
-  const plotStroke = themeColor("--plot-stroke", "#c9cec4");
-  const gridMinorColor = themeColor("--grid-minor", "#ecefe9");
-  const gridMajorColor = themeColor("--grid-major", "#d7dcd3");
-  const inkColor = themeColor("--text", "#1f242b");
-  const mutedColor = themeColor("--muted", "#5b636e");
 
   const uid = `chart${++chartUid}`;
   const chartSvg = d3.select(box)
@@ -189,8 +190,8 @@ function renderChart(state, animate) {
   g.append("rect")
     .attr("width", innerW)
     .attr("height", innerH)
-    .attr("fill", plotBg)
-    .attr("stroke", plotStroke)
+    .attr("fill", "var(--plot-bg)")
+    .attr("stroke", "var(--plot-stroke)")
     .attr("stroke-width", 1);
 
   // Event bands, centred on whole years: country events (single view) + global events
@@ -208,25 +209,29 @@ function renderChart(state, animate) {
     });
   }
   if (eventsGlobal) {
+    const written = []; // [from, to, row] of the names, which go up a row where the previous one is in the way
     GLOBAL_EVENTS.forEach(ev => {
       if (ev.end < xMin || ev.start > xMax) return;
       const [x0, x1] = bandX(ev.start, ev.end);
       bandsG.append("rect")
         .attr("x", x0).attr("y", 0)
         .attr("width", Math.max(2, x1 - x0)).attr("height", innerH)
-        .attr("fill", "#1f242b").attr("opacity", 0.075);
+        .attr("fill", "var(--ink)").attr("opacity", 0.075);
       const labelW = ev.short.length * 4.7; // ~7.5px monospace
       const nearEdge = x0 + 1.5 + labelW > innerW;
+      const from = nearEdge ? x1 - 1.5 - labelW : x0 + 1.5;
+      const row = d3.range(3).find(r => !written.some(([a, b, other]) => other === r && a < from + labelW + 2 && b > from - 2)) || 0;
+      written.push([from, from + labelW, row]);
       bandsG.append("text")
-        .attr("x", nearEdge ? x1 - 1.5 : x0 + 1.5).attr("y", innerH - 3)
+        .attr("x", nearEdge ? x1 - 1.5 : x0 + 1.5).attr("y", innerH - 3 - 8 * row)
         .attr("text-anchor", nearEdge ? "end" : "start")
         .attr("font-size", "7.5px").attr("font-weight", "700")
-        .attr("fill", "#7b838d")
+        .attr("fill", "var(--soft-text)")
         .text(ev.short);
     });
   }
 
-  // Vertical gridlines: adaptive step for pre-1960 long-run series
+  // Vertical gridlines: closer together when zoomed in
   const span = xMax - xMin;
   const majorStep = span > 150 ? 50 : span > 80 ? 20 : span <= 15 ? 2 : 10;
   const minorStep = span > 80 ? majorStep / 2 : span <= 15 ? 1 : 5;
@@ -239,26 +244,26 @@ function renderChart(state, animate) {
   g.selectAll(null).data(minorX).enter().append("line")
     .attr("x1", d => xScale(d)).attr("x2", d => xScale(d))
     .attr("y1", 0).attr("y2", innerH)
-    .attr("stroke", gridMinorColor).attr("stroke-width", 1);
+    .attr("stroke", "var(--grid-minor)").attr("stroke-width", 1);
 
   g.selectAll(null).data(majorX).enter().append("line")
     .attr("x1", d => xScale(d)).attr("x2", d => xScale(d))
     .attr("y1", 0).attr("y2", innerH)
-    .attr("stroke", gridMajorColor).attr("stroke-width", 1).attr("stroke-dasharray", "3,2");
+    .attr("stroke", "var(--grid-major)").attr("stroke-width", 1).attr("stroke-dasharray", "3,2");
 
   // Horizontal gridlines + labels
   const yTicks = yTicksFor(yScale, isLog);
   g.selectAll(null).data(yTicks).enter().append("line")
     .attr("x1", 0).attr("x2", innerW)
     .attr("y1", d => yScale(d)).attr("y2", d => yScale(d))
-    .attr("stroke", gridMajorColor).attr("stroke-width", 1).attr("stroke-dasharray", "3,2");
+    .attr("stroke", "var(--grid-major)").attr("stroke-width", 1).attr("stroke-dasharray", "3,2");
 
   g.selectAll(null).data(yTicks).enter().append("text")
     .attr("x", -6)
     .attr("y", d => yScale(d) + 3)
     .attr("text-anchor", "end")
     .attr("font-size", "9.5px")
-    .attr("fill", mutedColor)
+    .attr("fill", "var(--muted)")
     .text(d => fmtYAxis(d));
 
   g.selectAll(null).data(majorX).enter().append("text")
@@ -266,11 +271,11 @@ function renderChart(state, animate) {
     .attr("y", innerH + 14)
     .attr("text-anchor", "middle")
     .attr("font-size", "9.5px")
-    .attr("fill", mutedColor)
+    .attr("fill", "var(--muted)")
     .text(d => (span > 80 || isZoomed ? String(d) : `'${String(d).slice(-2)}`));
 
   // Reference lines (replacement level, SDG target, HDI tiers, or index base 100)
-  const refs = isIdx ? [{ value: 100, label: baseYear !== null ? `base ${baseYear}` : "100" }] : isShare ? [] : (m.refLines || []);
+  const refs = isIdx ? [{ value: 100, label: "100" }] : isShare ? [] : (m.refLines || []);
   refs.forEach(ref => {
     if (ref.value < yLo || ref.value > yHi) return;
     const yRef = yScale(ref.value);
@@ -278,13 +283,13 @@ function renderChart(state, animate) {
     g.append("line")
       .attr("x1", 0).attr("x2", innerW)
       .attr("y1", yRef).attr("y2", yRef)
-      .attr("stroke", inkColor).attr("stroke-width", 1.2)
+      .attr("stroke", "var(--ink)").attr("stroke-width", 1.2)
       .attr("stroke-dasharray", "4,3").attr("opacity", 0.72);
     g.append("text")
       .attr("x", innerW - 3).attr("y", yRef - 3)
       .attr("text-anchor", "end")
       .attr("font-size", "9px").attr("font-weight", "700")
-      .attr("fill", inkColor).attr("opacity", 0.78)
+      .attr("fill", "var(--ink)").attr("opacity", 0.78)
       .text(ref.label);
   });
 
@@ -302,7 +307,7 @@ function renderChart(state, animate) {
       .append("path")
       .datum(withGaps(drawable(world.points)))
       .attr("fill", "none")
-      .attr("stroke", "#6b7380")
+      .attr("stroke", "var(--ref-line)")
       .attr("stroke-width", 1.3)
       .attr("stroke-dasharray", "5,3")
       .attr("opacity", 0.75)
@@ -315,13 +320,21 @@ function renderChart(state, animate) {
     keyG.append("line")
       .attr("x1", innerW - 70).attr("x2", innerW - 54)
       .attr("y1", -6).attr("y2", -6)
-      .attr("stroke", "#6b7380").attr("stroke-width", 1.3).attr("stroke-dasharray", "4,2");
+      .attr("stroke", "var(--ref-line)").attr("stroke-width", 1.3).attr("stroke-dasharray", "4,2");
     keyG.append("text")
       .attr("x", innerW).attr("y", -3)
       .attr("text-anchor", "end")
       .attr("font-size", "8.5px")
-      .attr("fill", "#5b636e")
+      .attr("fill", "var(--muted)")
       .text(m.worldLabel);
+  }
+  if (state.scaleNote) {
+    keyG.append("text")
+      .attr("x", innerW).attr("y", -3)
+      .attr("text-anchor", "end")
+      .attr("font-size", "8.5px")
+      .attr("fill", "var(--muted)")
+      .text(state.scaleNote.short);
   }
 
   // Country series, revealed left-to-right when animated
@@ -368,7 +381,7 @@ function renderChart(state, animate) {
       .attr("cy", yScale(s.entry.latest.value))
       .attr("r", 3.5)
       .attr("fill", s.color)
-      .attr("stroke", "#fff")
+      .attr("stroke", "var(--plot-bg)")
       .attr("stroke-width", 1.2);
   });
 
@@ -385,8 +398,8 @@ function renderChart(state, animate) {
           .attr("data-iso", s.iso3)
           .attr("transform", `translate(${xScale(f.year)},${yScale(v)})`)
           .attr("d", diamond)
-          .attr("fill", f.explained ? s.color : "#ffffff")
-          .attr("stroke", f.explained ? "#1f242b" : s.color)
+          .attr("fill", f.explained ? s.color : "var(--plot-bg)")
+          .attr("stroke", f.explained ? "var(--ink)" : s.color)
           .attr("stroke-width", 1.3);
       });
     });
@@ -401,7 +414,7 @@ function renderChart(state, animate) {
     const labels = seriesList.map(s => {
       const visible = s.entry.points.filter(p => p.year >= xMin && p.year <= xMax && (!isLog || p.value > 0));
       const last = visible[visible.length - 1];
-      return last ? { iso3: s.iso3, color: s.color, y: yScale(last.value), x: xScale(last.year) } : null;
+      return last ? { iso3: s.iso3, color: s.color, text: endLabel(s), y: yScale(last.value) } : null;
     }).filter(Boolean).sort((a, b) => a.y - b.y);
     for (let i = 1; i < labels.length; i++) {
       if (labels[i].y - labels[i - 1].y < 11) labels[i].y = labels[i - 1].y + 11;
@@ -422,17 +435,17 @@ function renderChart(state, animate) {
         .attr("font-weight", "800")
         .attr("fill", l.color)
         .attr("pointer-events", "none")
-        .text(placeCode(l.iso3));
+        .text(l.text);
     });
   }
 
   // Axis borders (left + bottom crisp)
   g.append("line")
     .attr("x1", 0).attr("x2", 0).attr("y1", 0).attr("y2", innerH)
-    .attr("stroke", inkColor).attr("stroke-width", 1.3);
+    .attr("stroke", "var(--ink)").attr("stroke-width", 1.3);
   g.append("line")
     .attr("x1", 0).attr("x2", innerW).attr("y1", innerH).attr("y2", innerH)
-    .attr("stroke", inkColor).attr("stroke-width", 1.3);
+    .attr("stroke", "var(--ink)").attr("stroke-width", 1.3);
 
   // Brush selection rectangle & Reset zoom control
   const brushRect = g.append("rect")
@@ -484,7 +497,7 @@ function renderChart(state, animate) {
   const syncText = syncG.append("text").attr("y", -3).attr("text-anchor", "middle")
     .attr("font-size", "9px").attr("font-weight", "700").attr("fill", "#2f80d1");
   const syncDots = seriesList.map(s => syncG.append("circle").attr("r", 3)
-    .attr("fill", s.color).attr("stroke", "#fff").attr("stroke-width", 1.2));
+    .attr("fill", s.color).attr("stroke", "var(--plot-bg)").attr("stroke-width", 1.2));
   function showSync(year) {
     if (year === null || year < xMin || year > xMax) {
       syncG.style("display", "none");
@@ -506,15 +519,15 @@ function renderChart(state, animate) {
   const hoverG = g.append("g").style("display", "none").attr("pointer-events", "none");
   const vLine = hoverG.append("line")
     .attr("y1", 0).attr("y2", innerH)
-    .attr("stroke", "#1f242b").attr("stroke-width", 1).attr("stroke-dasharray", "2,2");
+    .attr("stroke", "var(--ink)").attr("stroke-width", 1).attr("stroke-dasharray", "2,2");
   const hLine = hoverG.append("line")
     .attr("x1", 0).attr("x2", innerW)
-    .attr("stroke", "#1f242b").attr("stroke-width", 0.9)
+    .attr("stroke", "var(--ink)").attr("stroke-width", 0.9)
     .attr("stroke-dasharray", "2,2").attr("opacity", multi ? 0 : 0.55);
   const dots = seriesList.map(s => hoverG.append("circle")
     .attr("r", multi ? 3.6 : 4.5)
-    .attr("fill", multi ? s.color : "#1f242b")
-    .attr("stroke", "#fafaf6")
+    .attr("fill", multi ? s.color : "var(--ink)")
+    .attr("stroke", "var(--win-bg)")
     .attr("stroke-width", 1.6));
 
   const bisectYear = d3.bisector(d => d.year).center;

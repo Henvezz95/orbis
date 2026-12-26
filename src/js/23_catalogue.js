@@ -120,12 +120,7 @@ const FILLED_BY_IMF = {
 
 // Red above zero and blue below, up to this value on both sides (chosen by hand: extreme
 // values, such as hyperinflation, would leave the other countries almost white)
-const WARM_COLOR_LIMITS = {
-  "FP.CPI.TOTL.ZG": 15,
-  "NY.GDP.MKTP.KD.ZG": 10,
-  "imf:balance": 12,
-  "owid:annual-temperature-anomalies": 2
-};
+const WARM_COLOR_LIMITS = { "FP.CPI.TOTL.ZG": 15, "owid:annual-temperature-anomalies": 2 };
 
 const WB_POPULAR = new Set([
   "SP.POP.TOTL", "SP.POP.GROW", "SP.URB.TOTL.IN.ZS", "SP.POP.65UP.TO.ZS", "SM.POP.NETM",
@@ -137,8 +132,8 @@ const WB_POPULAR = new Set([
 const OWID_CODES = { OWID_KOS: "XKX", OWID_WRL: WORLD };
 const NUMBER_PATTERN = /^-?\d+(\.\d+)?(e[-+]?\d+)?$/i;
 
-function addPoint(points, iso3, year, value, minYear = FIRST_DATA_YEAR) {
-  if (!countryNames.has(iso3) || !(year >= minYear && year <= LAST_DATA_YEAR) || !Number.isFinite(value)) return;
+function addPoint(points, iso3, year, value) {
+  if (!countryNames.has(iso3) || !(year >= FIRST_DATA_YEAR && year <= LAST_DATA_YEAR) || !Number.isFinite(value)) return;
   if (!points.has(iso3)) points.set(iso3, []);
   points.get(iso3).push({ year, value });
 }
@@ -228,7 +223,7 @@ async function loadImf(entry) {
   const points = new Map();
   Object.entries(file.series).forEach(([iso3, [first, ...values]]) => {
     values.forEach((value, i) => {
-      if (value !== null) addPoint(points, iso3, first + i, value, EARLIEST_HISTORY_YEAR);
+      if (value !== null) addPoint(points, iso3, first + i, value);
     });
   });
   return {
@@ -256,7 +251,7 @@ function parseOwidCsv(text, column) {
       if (rank !== bestName.get(group)) points.delete(group);
       bestName.set(group, rank);
     }
-    addPoint(points, group || OWID_CODES[row[1]] || row[1], +row[2], +cell, EARLIEST_HISTORY_YEAR);
+    addPoint(points, group || OWID_CODES[row[1]] || row[1], +row[2], +cell);
   });
   return points;
 }

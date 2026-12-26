@@ -8,13 +8,15 @@ const popupsLayer = document.getElementById("popups-layer");
 const openWindows = new Map(); // windowId -> state
 const MAX_COMPARE = 8;
 const SERIES_COLORS = ["#b81d18", "#2f62a8", "#1c7c54", "#d17a00", "#6b3fa0", "#0f8b8d", "#c2185b", "#6d4c41"];
+const SERIES_COLORS_DARK = ["#f0625c", "#6ea3ec", "#3fb985", "#f0a13a", "#b08be6", "#35bfc1", "#f06a9b", "#c09a8a"]; // the same, lighter
 let topZ = 700;
 let cascadeIndex = 0;
 let chartUid = 0;
 let windowUid = 0;
 
-function seriesColor(state, iso3) {
-  return state.colorOf.get(iso3) || SERIES_COLORS[0];
+function seriesColor(state, iso3, forPicture = false) {
+  const color = state.colorOf.get(iso3) || SERIES_COLORS[0];
+  return isDark() && !forPicture ? SERIES_COLORS_DARK[SERIES_COLORS.indexOf(color)] : color;
 }
 
 function assignColor(state, iso3) {

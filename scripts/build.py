@@ -1,4 +1,4 @@
-"""Assemble the app into dist/: one compact page (index.html), lazy-loaded data files, and a Service Worker.
+"""Assemble the app into dist/: one compact page (index.html) and the data files it loads on demand.
 
 Usage:
     python scripts/build.py            # build once
@@ -41,7 +41,7 @@ def minify_css(text: str) -> str:
     """Strip comments and redundant whitespace from CSS without changing semantics."""
     text = re.sub(r"/\*.*?\*/", "", text, flags=re.S)
     text = re.sub(r"\s+", " ", text)
-    text = re.sub(r"\s*([{}:;,>~])\s*", r"\1", text)
+    text = re.sub(r"\s*([{};,>~])\s*|(:)\s+", r"\1\2", text)  # not before ":", as in ".menu :hover"
     return text.replace(";}", "}").strip()
 
 
@@ -177,9 +177,11 @@ def build_bundle() -> dict:
     }
 
 
-def file_sizes() -> dict:
-    """{file beside the page: bytes}, for the progress bar while it is downloaded."""
-    return {path.relative_to(DIST).as_posix(): path.stat().st_size for path in sorted(DIST.rglob("*.json"))}
+def data_files() -> dict:
+    """{name: [bytes, fingerprint]} of the files beside the page. The size is for the progress bar; the
+    fingerprint is part of the address, so visitors get a new copy when the content changes, and only then."""
+    return {path.relative_to(DIST).as_posix(): [path.stat().st_size, hashlib.sha256(path.read_bytes()).hexdigest()[:8]]
+            for path in sorted(DIST.rglob("*.json"))}
 
 
 def write_gdp_variants() -> None:
@@ -242,57 +244,9 @@ def write_groups() -> None:
     write_json(DIST / "groups.json", {**values, **load_json("group_rules.json")})
 
 
-def write_service_worker(page_html: str) -> None:
-    """Emit a versioned Service Worker so repeat visits serve assets from local cache."""
-    digest = hashlib.sha256()
-    digest.update(page_html.encode("utf-8"))
-    digest.update(json.dumps(file_sizes(), sort_keys=True).encode("utf-8"))
-    version = digest.hexdigest()[:10]
-    sw = f"""const CACHE = "orbis-{version}";
-self.addEventListener("install", () => self.skipWaiting());
-self.addEventListener("activate", event => {{
-  event.waitUntil(
-    caches.keys()
-      .then(keys => Promise.all(keys.filter(k => k.startsWith("orbis-") && k !== CACHE).map(k => caches.delete(k))))
-      .then(() => self.clients.claim())
-  );
-}});
-self.addEventListener("fetch", event => {{
-  const req = event.request;
-  if (req.method !== "GET") return;
-  const url = new URL(req.url);
-  if (url.origin !== self.location.origin) return;
-  if (/\\.(json|png|webmanifest)$/i.test(url.pathname)) {{
-    event.respondWith(
-      caches.open(CACHE).then(cache => cache.match(req).then(hit => {{
-        if (hit) return hit;
-        return fetch(req).then(resp => {{
-          if (resp && resp.ok) cache.put(req, resp.clone());
-          return resp;
-        }});
-      }}))
-    );
-    return;
-  }}
-  if (req.mode === "navigate" || url.pathname.endsWith("/") || url.pathname.endsWith("index.html")) {{
-    event.respondWith(
-      caches.open(CACHE).then(cache => cache.match(req).then(hit => {{
-        const net = fetch(req).then(resp => {{
-          if (resp && resp.ok) cache.put(req, resp.clone());
-          return resp;
-        }}).catch(() => hit);
-        return hit || net;
-      }}))
-    );
-  }}
-}});
-"""
-    (DIST / "sw.js").write_text(sw, encoding="utf-8")
-
-
 def render_page() -> str:
-    """After the files beside the page are written: it knows their sizes."""
-    bundle = {**build_bundle(), "fileSizes": file_sizes()}
+    """After the files beside the page are written: it knows their sizes and fingerprints."""
+    bundle = {**build_bundle(), "files": data_files()}
     data = json.dumps(bundle, separators=(",", ":"), ensure_ascii=False).replace("</", "<\\/")
     built = date.fromisoformat(bundle["meta"]["built"])
     page = (SRC / "index.html").read_text(encoding="utf-8")
@@ -315,7 +269,7 @@ def render_page() -> str:
 def build() -> Path:
     DIST.mkdir(exist_ok=True)
     # Remove stale generated sub-folders so old files don't linger
-    for sub in ("regions", "world-regions", "metrics"):
+    for sub in ("regions", "world-regions", "metrics", "imf", "un"):
         folder = DIST / sub
         if folder.exists():
             shutil.rmtree(folder)
@@ -325,9 +279,7 @@ def build() -> Path:
     write_regions()
     write_imf_and_un()
     write_groups()
-    html = render_page()
-    out.write_text(html, encoding="utf-8")
-    write_service_worker(html)
+    out.write_text(render_page(), encoding="utf-8")
     shutil.copytree(SITE, DIST, dirs_exist_ok=True)
     print(f"Built {out.relative_to(ROOT)} ({out.stat().st_size / 1e6:.2f} MB)")
     return out

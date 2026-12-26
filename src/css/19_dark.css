@@ -1,5 +1,7 @@
-/* Dark atlas theme */
+/* Dark theme: only the colours change, so every rule elsewhere uses the names of 01_base.css.
+   Pictures and videos made from charts are always light (20_export.js) */
 :root[data-theme="dark"] {
+  color-scheme: dark;
   --bg: #12161c;
   --grid-dot: #202731;
   --win-bg: #1b212a;
@@ -9,6 +11,7 @@
   --shadow: #000000;
   --accent: #ef5350;
   --accent-soft: #3a1f20;
+  --accent-strong: #ff7f7a;
   --ocean: #192c3b;
   --ocean-0: #223b4f;
   --ocean-1: #182a38;
@@ -18,107 +21,39 @@
   --plot-stroke: #343d4b;
   --grid-minor: #202631;
   --grid-major: #2d3544;
-  --no-data: #2c3542;
+  --no-data: #3a4553;
   --text: #e6eaef;
   --muted: #9aa5b4;
   --good: #4ade80;
   --bad: #f87171;
   --marker: #cbd5e1;
-}
-
-:root[data-theme="dark"] .btn,
-:root[data-theme="dark"] .tl-btn,
-:root[data-theme="dark"] .scale-btn,
-:root[data-theme="dark"] .measure-btn,
-:root[data-theme="dark"] .tool-toggle,
-:root[data-theme="dark"] .tool-play,
-:root[data-theme="dark"] .tc-select,
-:root[data-theme="dark"] .search-input,
-:root[data-theme="dark"] .add-input,
-:root[data-theme="dark"] .li-search {
-  background: #232b36;
-  color: var(--text);
-  border-color: var(--border);
-}
-
-:root[data-theme="dark"] .btn:hover,
-:root[data-theme="dark"] .tl-btn:hover {
-  background: #2f3a48;
-}
-
-:root[data-theme="dark"] .tl-btn.active,
-:root[data-theme="dark"] .scale-btn.active,
-:root[data-theme="dark"] .measure-btn.active,
-:root[data-theme="dark"] .tool-toggle.active,
-:root[data-theme="dark"] .tool-play.active {
-  background: #e6eaef;
-  color: #11151b;
-}
-
-:root[data-theme="dark"] .tool-controls,
-:root[data-theme="dark"] .region-key,
-:root[data-theme="dark"] .bx-stats,
-:root[data-theme="dark"] .popup-footer,
-:root[data-theme="dark"] .source-line,
-:root[data-theme="dark"] .quick-bar {
-  background: #161b23;
-  border-color: #2f3846;
-}
-
-:root[data-theme="dark"] .menu label:hover,
-:root[data-theme="dark"] .search-item:hover,
-:root[data-theme="dark"] .li-row:hover {
-  background: #283240;
-  color: var(--text);
-}
-
-:root[data-theme="dark"] .list-btn,
-:root[data-theme="dark"] .metric-tab {
-  background: #222a35;
-  color: var(--text);
-  border-color: var(--border);
-}
-
-:root[data-theme="dark"] .metric-tab.active {
-  background: #e6eaef;
-  color: #11151b;
-}
-
-:root[data-theme="dark"] .stat-cell {
-  background: #171c24;
-  border-color: #2d3644;
-}
-
-:root[data-theme="dark"] .stat-cell.active {
-  background: #2b3544;
-}
-
-:root[data-theme="dark"] .cmp-row,
-:root[data-theme="dark"] .search-item {
-  border-color: #28303d;
-}
-
-:root[data-theme="dark"] .legend-source {
-  color: var(--muted);
-}
-
-:root[data-theme="dark"] #tl-range {
-  background: #232b36;
-  border-color: var(--border);
-}
-
-:root[data-theme="dark"] #tl-range::-webkit-slider-thumb,
-:root[data-theme="dark"] #tl-range::-moz-range-thumb {
-  background: #e6eaef;
-  border-color: #0c0f14;
-}
-
-:root[data-theme="dark"] .ph-pill,
-:root[data-theme="dark"] .ph-sheet,
-:root[data-theme="dark"] .ph-panel,
-:root[data-theme="dark"] .ph-legend,
-:root[data-theme="dark"] .ph-strip {
-  background: var(--win-bg);
-  color: var(--text);
-  border-color: var(--border);
+  --card: #262e39;
+  --focus-bg: #2b3441;
+  --tint: #1f2630;
+  --tint-2: #29323e;
+  --tint-3: #333e4c;
+  --track: #4a5666;
+  --line: #2d3644;
+  --line-2: #3b4656;
+  --edge: #56627a;
+  --veil: rgba(27, 33, 42, 0.86);
+  --inv-bg: #e6eaef;
+  --inv-text: #11151b;
+  --inv-muted: #4b5563;
+  --inv-hover: #c9d1db;
+  --head-btn: #2b3440;
+  --head-btn-text: #e6eaef;
+  --tip-bg: #303b49;
+  --star: #f0b429;
+  --soft-text: #9aa5b4;
+  --faint: #76839a;
+  --ink: #e6eaef;
+  --grid: #2a323f;
+  --ref-line: #8b97a8;
+  --arc-halo: #12161c;
+  --striped: #56616f;
+  --not-covered: #2a333f;
+  --ph-line: rgba(255, 255, 255, 0.14);
+  --ph-glass: rgba(27, 33, 42, 0.94);
+  --ph-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
 }

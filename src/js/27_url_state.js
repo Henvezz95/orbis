@@ -11,10 +11,10 @@ function serializeView() {
   if (gdpMeasure !== "nominal") put("g", gdpMeasure);
   if (viewYear !== null) put("y", viewYear);
   put("w", Array.from(openWindows.values()).map(st => st.countries.join(",")).join(";"));
-  const winModes = Array.from(openWindows.values()).map(st => st.modes[st.metric.key] || "");
+  const winModes = Array.from(openWindows.values()).map(st => (st.modes[st.metric.key] ? chartModeOf(st) : ""));
   if (winModes.some(Boolean)) put("wm", winModes.join(","));
   toolWindows.forEach(st => {
-    if (st.kind === "bubble") put("b", [st.yKey, st.xKey, st.xLog ? 1 : 0, st.yLog ? 1 : 0, st.trend ? 1 : 0].join(","));
+    if (st.kind === "bubble") put("b", [st.yKey, st.xKey, st.xLog ? 1 : 0, st.yLog ? 1 : 0, st.trend ? 1 : 0, ...(st.weighted ? [1] : [])].join(","));
     if (st.kind === "rank") {
       put("k", st.mode);
       if (st.regionFilter >= 0 || st.minPop > 0) put("kf", `${st.regionFilter},${st.minPop}`);
@@ -94,10 +94,7 @@ async function applyView(saved) {
     return;
   }
   if (v.g && GDP_MEASURES.some(x => x.id === v.g)) {
-    if (v.g !== "nominal" && !level.isRegions) {
-      try { await ensureGdpMeasure(v.g); } catch (_) { v.g = "nominal"; }
-    }
-    gdpMeasure = v.g;
+    if (level.isRegions || (await loadGdpMeasure(v.g))) gdpMeasure = v.g;
     syncMeasureButtons();
   }
   if (v.proj === "flat") setMapMode("flat");
@@ -143,11 +140,11 @@ async function applyView(saved) {
   const levelId = level.id;
   if (resolvedWanted !== activeMetric.key && (await showIndicator(resolvedWanted)) && year !== null) setViewYear(year);
   if (v.b) {
-    const [yKey, xKey, xl, yl, trend] = v.b.split(",");
+    const [yKey, xKey, xl, yl, trend, weighted] = v.b.split(",");
     if ([yKey, xKey].every(key => INDICATOR_BY_KEY.has(key) && INDICATOR_BY_KEY.get(key).level === levelId)) {
       const loaded = [await loadWithNotice(yKey), await loadWithNotice(xKey)];
       if (loaded.every(Boolean) && level.id === levelId) {
-        openBubbleChart({ yKey, xKey, xLog: xl === "1", yLog: yl === "1", trend: trend !== "0" });
+        openBubbleChart({ yKey, xKey, xLog: xl === "1", yLog: yl === "1", trend: trend !== "0", weighted: weighted === "1" });
       }
     }
   }

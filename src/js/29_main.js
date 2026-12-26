@@ -67,7 +67,7 @@ Promise.resolve()
     setTimeout(loadStarred, 1500);
     setTimeout(startWebGl, 400);
     if ("serviceWorker" in navigator && !navigator.webdriver && (location.protocol === "https:" || location.hostname === "localhost")) {
-      navigator.serviceWorker.register("./sw.js").catch(() => {});
+      navigator.serviceWorker.register("sw.js").catch(() => {});
     }
   })
   .catch(err => {

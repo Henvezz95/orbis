@@ -18,8 +18,8 @@
 .menu.open { display: block; }
 
 .menu label { display: block; padding: 6px 8px; font-weight: 700; cursor: pointer; }
-.menu label:hover { background: #eceee7; }
-.menu input { margin: 0 7px 0 0; vertical-align: -1px; accent-color: #1f242b; }
+.menu label:hover { background: var(--tint-2); }
+.menu input { margin: 0 7px 0 0; vertical-align: -1px; accent-color: var(--head-btn-text); }
 .menu .hint { display: block; margin: 2px 0 0 21px; font-weight: 400; font-size: 10.5px; line-height: 1.5; color: var(--muted); }
 
 .menu-item {
@@ -33,8 +33,8 @@
   text-align: left;
   cursor: pointer;
 }
-.menu-item + .menu-item, .menu label + .menu-item { border-top: 1px dashed #d4d8cf; }
-.menu-item:hover { background: #1f242b; color: #fafaf6; }
+.menu-item + .menu-item, .menu label + .menu-item { border-top: 1px dashed var(--line-2); }
+.menu-item:hover { background: var(--inv-bg); color: var(--inv-text); }
 .menu-item b { display: block; font-size: 11.5px; }
 .menu-item span { display: block; margin-top: 2px; font-size: 10.5px; line-height: 1.4; opacity: 0.78; }
 
@@ -44,11 +44,11 @@
   height: 8px;
   transform: rotate(45deg);
   margin: 0 6px 0 3px;
-  border: 1.3px solid #1f242b;
+  border: 1.3px solid var(--border);
 }
 
 .dia.filled { background: #b81d18; }
-.dia.hollow { background: #fff; border-color: #b81d18; }
+.dia.hollow { background: var(--card); border-color: #b81d18; }
 
 .ht-event {
   font-size: 10px;

@@ -38,7 +38,7 @@ let flatZoom = 1;
 const flatProjection = d3.geoEqualEarth();
 function syncFlatProjection() {
   const { cx, cy, scale } = globeFrame();
-  const baseFlat = Math.max(80, scale * 0.56);
+  const baseFlat = Math.min(scale * 0.56, (stageEl.clientWidth - 16) / 5.42); // the whole world: 5.42 times the scale wide
   flatProjection.scale(baseFlat * flatZoom).translate([cx + flatPan[0], cy + flatPan[1]]);
 }
 function setMapMode(mode) {
@@ -77,6 +77,7 @@ function updateCountryFills() {
   shown.forEach(([id, color]) => outline.set(id, color));
   const map = currentMap();
   if (map) {
+    [...map.others, ...map.striped].forEach(shape => { shape.fill = shape.themed && themeColor(shape.themed); });
     [...map.places, ...map.dots].forEach(shape => {
       shape.fill = getCountryFill(shape.id);
       shape.outline = outline.get(shape.id) || null;

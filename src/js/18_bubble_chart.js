@@ -34,7 +34,7 @@ function openBubbleChart(opts = {}) {
     onSelection: () => updateBubbles(st, 0),
     csv: () => bubbleCsv(st),
     pngTitle: () => st.nameEl.textContent,
-    pngSubtitle: () => `${bubbleYear(st)} · bubble size = population · colors = ${level.groupNote}${st.trend && st.fit ? ` · R² ${st.fit.r2.toFixed(2)}, n = ${st.fit.n}` : ""}`,
+    pngSubtitle: () => `${bubbleYear(st)} · bubble size = population · colors = ${level.groupNote}${st.trend && st.fit ? ` · R² ${st.fit.r2.toFixed(2)}, n = ${st.fit.n}${st.weighted ? ", weighted by population" : ""}` : ""}`,
     pngSource: () => creditText(bubbleMetrics(st)),
     pngLegend: () => level.groups.map((r, i) => ({ color: level.groupColors[i], text: r }))
   });
@@ -163,55 +163,55 @@ function drawBubblePlot(st, boxW, boxH) {
     .append("rect").attr("x", -2).attr("y", -2).attr("width", innerW + 4).attr("height", innerH + 4);
   const g = svgSel.append("g").attr("transform", `translate(${margin.left},${margin.top})`);
   g.append("rect").attr("width", innerW).attr("height", innerH)
-    .attr("fill", "#ffffff").attr("stroke", "#c9cec4");
+    .attr("fill", "var(--plot-bg)").attr("stroke", "var(--plot-stroke)");
 
   const watermark = g.append("text")
     .attr("x", innerW / 2).attr("y", innerH / 2)
     .attr("text-anchor", "middle").attr("dominant-baseline", "central")
     .attr("font-size", `${Math.round(Math.min(innerH * 0.42, innerW * 0.26))}px`)
     .attr("font-weight", "800")
-    .attr("fill", "#1f242b").attr("opacity", 0.07)
+    .attr("fill", "var(--ink)").attr("opacity", 0.07)
     .attr("pointer-events", "none");
 
   const xTicks = yTicksFor(xScale, xLog);
   const yTicks = yTicksFor(yScale, yLog);
   g.selectAll(null).data(xTicks).enter().append("line")
     .attr("x1", d => xScale(d)).attr("x2", d => xScale(d)).attr("y1", 0).attr("y2", innerH)
-    .attr("stroke", "#e4e7e0").attr("stroke-dasharray", "3,2");
+    .attr("stroke", "var(--grid)").attr("stroke-dasharray", "3,2");
   g.selectAll(null).data(yTicks).enter().append("line")
     .attr("x1", 0).attr("x2", innerW).attr("y1", d => yScale(d)).attr("y2", d => yScale(d))
-    .attr("stroke", "#e4e7e0").attr("stroke-dasharray", "3,2");
+    .attr("stroke", "var(--grid)").attr("stroke-dasharray", "3,2");
   g.selectAll(null).data(xTicks).enter().append("text")
     .attr("x", d => xScale(d)).attr("y", innerH + 13).attr("text-anchor", "middle")
-    .attr("font-size", "9.5px").attr("fill", "#5b636e").text(d => mX.fmtAxis(d));
+    .attr("font-size", "9.5px").attr("fill", "var(--muted)").text(d => mX.fmtAxis(d));
   g.selectAll(null).data(yTicks).enter().append("text")
     .attr("x", -6).attr("y", d => yScale(d) + 3).attr("text-anchor", "end")
-    .attr("font-size", "9.5px").attr("fill", "#5b636e").text(d => mY.fmtAxis(d));
+    .attr("font-size", "9.5px").attr("fill", "var(--muted)").text(d => mY.fmtAxis(d));
   g.append("text")
     .attr("x", innerW).attr("y", innerH + 29).attr("text-anchor", "end")
-    .attr("font-size", "10px").attr("font-weight", "700").attr("fill", "#1f242b")
+    .attr("font-size", "10px").attr("font-weight", "700").attr("fill", "var(--ink)")
     .text(axisTitle(mX, xLog, innerW, "", " →"));
   g.append("text")
     .attr("transform", `translate(${-40},0) rotate(-90)`)
     .attr("text-anchor", "end")
-    .attr("font-size", "10px").attr("font-weight", "700").attr("fill", "#1f242b")
+    .attr("font-size", "10px").attr("font-weight", "700").attr("fill", "var(--ink)")
     .text(axisTitle(mY, yLog, innerH, "↑ ", ""));
   (mY.refLines || []).forEach(ref => {
     const d = yScale.domain();
     if (ref.value < Math.min(...d) || ref.value > Math.max(...d)) return;
     g.append("line").attr("x1", 0).attr("x2", innerW).attr("y1", yScale(ref.value)).attr("y2", yScale(ref.value))
-      .attr("stroke", "#1f242b").attr("stroke-dasharray", "4,3").attr("opacity", 0.55);
+      .attr("stroke", "var(--ink)").attr("stroke-dasharray", "4,3").attr("opacity", 0.55);
     g.append("text").attr("x", 4).attr("y", yScale(ref.value) - 3)
-      .attr("font-size", "9px").attr("font-weight", "700").attr("fill", "#1f242b").attr("opacity", 0.7).text(ref.label);
+      .attr("font-size", "9px").attr("font-weight", "700").attr("fill", "var(--ink)").attr("opacity", 0.7).text(ref.label);
   });
-  g.append("line").attr("x1", 0).attr("x2", 0).attr("y1", 0).attr("y2", innerH).attr("stroke", "#1f242b").attr("stroke-width", 1.3);
-  g.append("line").attr("x1", 0).attr("x2", innerW).attr("y1", innerH).attr("y2", innerH).attr("stroke", "#1f242b").attr("stroke-width", 1.3);
+  g.append("line").attr("x1", 0).attr("x2", 0).attr("y1", 0).attr("y2", innerH).attr("stroke", "var(--ink)").attr("stroke-width", 1.3);
+  g.append("line").attr("x1", 0).attr("x2", innerW).attr("y1", innerH).attr("y2", innerH).attr("stroke", "var(--ink)").attr("stroke-width", 1.3);
 
   const plot = g.append("g").attr("clip-path", `url(#${uid}-plot)`);
   return {
     svg: svgSel.node(), mX, mY, xLog, yLog, xScale, yScale, rScale, innerW, innerH, margin, watermark,
     trendLine: plot.append("path").attr("class", "trend-line").attr("fill", "none")
-      .attr("stroke", "#1f242b").attr("stroke-width", 1.6).attr("stroke-dasharray", "6,4").attr("opacity", 0.7),
+      .attr("stroke", "var(--ink)").attr("stroke-width", 1.6).attr("stroke-dasharray", "6,4").attr("opacity", 0.7),
     trailsG: plot.append("g"),
     bubblesG: plot.append("g"),
     labelsG: plot.append("g").attr("pointer-events", "none")
@@ -284,7 +284,7 @@ function updateBubbles(st, duration) {
       else openCountryWindow(d.iso3);
     });
   const all = enter.merge(sel).order();
-  all.attr("stroke", d => (selected.has(d.iso3) ? "#1f242b" : "#2a2f36"))
+  all.attr("stroke", d => (selected.has(d.iso3) ? "var(--ink)" : "#2a2f36"))
     .attr("stroke-width", d => (selected.has(d.iso3) ? 2.2 : 0.7))
     .attr("opacity", focusOpacity);
   all.transition().duration(duration).ease(playTimer ? d3.easeLinear : d3.easeCubicOut)
@@ -309,7 +309,7 @@ function updateBubbles(st, duration) {
   lab.exit().remove();
   lab.enter().append("text")
     .attr("font-size", "10px").attr("font-weight", "800")
-    .attr("stroke", "#ffffff").attr("stroke-width", 3).attr("paint-order", "stroke")
+    .attr("stroke", "var(--plot-bg)").attr("stroke-width", 3).attr("paint-order", "stroke")
     .attr("x", nameX).attr("y", nameY)
     .merge(lab)
     .attr("fill", d => selected.get(d.iso3))

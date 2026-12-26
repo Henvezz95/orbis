@@ -56,10 +56,12 @@ async function download(url, sourceName, { key = null, meter = () => NaN, second
 // The files sit beside the page; a copy opened from disk uses the public ones
 async function fetchBesidePage(name, key = null) {
   const site = document.querySelector('meta[property="og:url"]').content;
-  for (const url of [name, `${site}${name}`]) {
+  const [size, version] = BUNDLE.files[name];
+  const file = `${name}?v=${version}`; // changes with the content, so a saved copy is never an old one
+  for (const url of [file, `${site}${file}`]) {
     try {
       const resp = await fetch(url);
-      if (resp.ok) return JSON.parse(await readText(resp, sizeMeter(BUNDLE.fileSizes[name]), key));
+      if (resp.ok) return JSON.parse(await readText(resp, sizeMeter(size), key));
     } catch (_) {
       // Try the next address
     }

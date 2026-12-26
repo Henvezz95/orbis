@@ -199,7 +199,7 @@ function readStarred() {
 const originalStars = levelId => INDICATORS.filter(d => d.builtIn && d.level === levelId).map(d => d.key);
 function starredKeys(levelId = level.id) {
   const own = starred[levelId];
-  return Array.isArray(own) ? own.map(currentKey).filter(key => catalogueLoaded ? INDICATOR_BY_KEY.has(key) : true) : originalStars(levelId);
+  return Array.isArray(own) ? own.map(currentKey).filter(key => !catalogueLoaded || INDICATOR_BY_KEY.has(key)) : originalStars(levelId);
 }
 const starredEntries = () => starredKeys().map(key => INDICATOR_BY_KEY.get(key)).filter(Boolean);
 const isStarred = key => starredKeys(INDICATOR_BY_KEY.get(key).level).includes(key);
@@ -208,6 +208,15 @@ const isStarred = key => starredKeys(INDICATOR_BY_KEY.get(key).level).includes(k
 function shownMetrics(current = activeMetric) {
   const list = starredKeys().filter(key => METRIC_BY_KEY.has(key)).map(key => METRIC_BY_KEY.get(key));
   return list.includes(current) ? list : [...list, current];
+}
+
+// What the windows offer: these, and the starred indicators of the regions still to be downloaded
+function offeredMetrics(current = activeMetric) {
+  const shown = shownMetrics(current);
+  if (!level.isRegions) return shown.map(m => ({ m, key: m.key, isLoaded: true }));
+  const keys = starredKeys();
+  return [...keys, ...shown.map(m => m.key).filter(key => !keys.includes(key))]
+    .map(key => ({ m: level.metrics.find(m => m.key === key), key, isLoaded: METRIC_BY_KEY.has(key) }));
 }
 
 function setStarred(levelId, keys) {
@@ -242,6 +251,7 @@ function refreshStarred() {
 
 // Starred catalogue indicators download in the background, one at a time
 async function loadStarred() {
+  if (level.isRegions && !Array.isArray(starred[level.id])) return; // the first choice of tabs waits for a click
   const raw = starredKeys();
   if (raw.some(key => !INDICATOR_BY_KEY.has(key))) {
     try { await ensureCatalogue(); } catch (_) { return; }

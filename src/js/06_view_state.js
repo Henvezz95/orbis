@@ -81,7 +81,7 @@ function recomputeRanks() {
 
 function getCountryFill(iso3) {
   const pt = pointAt(activeMetric, iso3, viewYear);
-  const noData = themeColor("--no-data", NO_DATA_FILL);
+  const noData = themeColor("--no-data");
   if (!pt) return noData;
   const color = colorScales.get(activeMetric.dataKey)(pt.value);
   if (legendFilter) {

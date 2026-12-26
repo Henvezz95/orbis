@@ -202,6 +202,12 @@ async function setLevel(id, { restoring = false, arriving = false, fromHistory =
       levelBusy = false;
     }
   }
+  if (id === "countries" && !loadedMeasures.has(gdpMeasure)) { // chosen for the regions
+    levelBusy = true;
+    if (!(await loadGdpMeasure(gdpMeasure))) gdpMeasure = "nominal";
+    syncMeasureButtons();
+    levelBusy = false;
+  }
   const carried = restoring ? null : carryOver(id, indicator);
   if (!restoring) {
     if (!fromHistory) rememberPlace();

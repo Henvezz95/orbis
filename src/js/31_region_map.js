@@ -1,7 +1,6 @@
 // =========================================================================
 // BORDERS AND REGION MAPS — for the globe, see 07_globe_canvas.js
 // =========================================================================
-const NOT_COVERED_FILL = "#e6e8e2";
 
 const outlineOf = ({ geometry }) => polygonsOf(geometry).flatMap(rings => rings[0]);
 
@@ -25,11 +24,10 @@ function worldBorders(isShown, color) {
 
 // The areas whose status is not agreed. They have no colour, unless the source has figures for
 // just this area: then the region under it (one of "places") is coloured.
-const STRIPED_FILL = "#eef0ea";
 function stripedAreas(topology, places = new Set()) {
   return topojson.feature(topology, topology.objects.disputed).features.map(f => {
     const { name, claim, region } = BUNDLE.disputed[f.id];
-    return { id: f.id, name, claim, fill: places.has(region) ? null : STRIPED_FILL, ...drawableShape(f.geometry) };
+    return { id: f.id, name, claim, themed: places.has(region) ? null : "--striped", ...drawableShape(f.geometry) };
   });
 }
 
@@ -44,7 +42,7 @@ function buildRegionMap(map) {
       id: f.id,
       name: countryNames.get(f.id) || f.properties.name,
       isPlace,
-      fill: NOT_COVERED_FILL,
+      themed: "--not-covered", // until it has a value
       ...drawableShape(f.geometry)
     }));
     return { features, shapes };
@@ -64,7 +62,7 @@ function buildRegionMap(map) {
     features: regions.features,
     places: regions.shapes,
     others: [
-      ...worldMap.places.filter(isMissing).map(shape => ({ ...shape, isPlace: false, fill: NOT_COVERED_FILL, outline: null })),
+      ...worldMap.places.filter(isMissing).map(shape => ({ ...shape, isPlace: false, themed: "--not-covered", outline: null })),
       ...neighbours.shapes
     ],
     striped: [...worldMap.striped.filter(isMissing), ...striped],

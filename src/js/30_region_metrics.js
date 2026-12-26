@@ -234,14 +234,18 @@ const WORLD_REGION_METRICS = [
 ];
 
 const REGION_METRICS = { regions: EUROPE_METRICS, oecd: WORLD_REGION_METRICS };
+// Starred at first. Most are downloaded only when someone chooses them
+const REGION_STARS = {
+  regions: EUROPE_METRICS.map(m => m.key).filter(key => key !== "eu_population"),
+  oecd: ["oe_gdp", "oe_gdppc", "oe_fertility", "oe_life", "oe_population", "oe_unemployment", "oe_degree", "oe_homicides"]
+};
 REGION_LISTS.forEach(({ id, publisher }) => {
   REGION_METRICS[id] = REGION_METRICS[id].map(m => ({ ...(m.variants ? {} : { scale: 1, wbCode: null }), footer: "since", fmtShort: m.fmt, ...m }));
-  const { included } = BUNDLE.regionLists[id];
   REGION_METRICS[id].forEach(m => {
     resolveVariants(m);
     addIndicator({
       key: m.key, level: id, theme: m.theme, name: m.label, tab: m.tab,
-      builtIn: included.includes(m.key), popular: true, provider: "regionFile",
+      builtIn: REGION_STARS[id].includes(m.key), popular: true, provider: "regionFile",
       note: `${m.variants ? "US$: nominal, real or PPP" : m.unitShort} · ${publisher}`
     }, `${m.tab} ${m.unit}`);
   });

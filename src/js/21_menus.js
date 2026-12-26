@@ -9,7 +9,9 @@ const darkThemeBox = byId("dark-theme");
 const THEME_STORE = "orbis.theme";
 
 function setDarkTheme(on) {
-  document.documentElement.dataset.theme = on ? "dark" : "";
+  document.documentElement.dataset.theme = on ? "dark" : "light"; // also set by the page before its first paint
+  themeColors.clear();
+  document.querySelector('meta[name="theme-color"]').content = themeColor("--bg");
   if (darkThemeBox) darkThemeBox.checked = !!on;
   try {
     localStorage.setItem(THEME_STORE, on ? "dark" : "light");
@@ -18,6 +20,7 @@ function setDarkTheme(on) {
   redrawGlobe();
   openWindows.forEach(st => whenNear(st, () => renderPopup(st, false)));
   redrawTools();
+  if (phone.on) renderPhoneBar();
 }
 
 function onEventsChanged() {

@@ -141,7 +141,7 @@ function traceLine(line, view, isAcross, isClosed, pen = globeCtx) {
 
 // ---- Drawing ----
 const GRATICULE = drawableLines(d3.geoGraticule10());
-const FAINT_GRATICULE = "rgba(183, 202, 214, 0.5)";
+const faintGraticule = () => d3.color(themeColor("--graticule")).copy({ opacity: 0.5 }).formatRgb();
 
 function fillShape(shape, view) {
   const seen = visibility(shape.cap, view);
@@ -223,9 +223,9 @@ function strokeLines(list, view, color, width) {
 
 function drawOcean({ cx, cy, k }) {
   const gradient = globeCtx.createRadialGradient(cx - 0.24 * k, cy - 0.32 * k, 0, cx - 0.24 * k, cy - 0.32 * k, 1.36 * k);
-  gradient.addColorStop(0, themeColor("--ocean-0", "#eef5f8"));
-  gradient.addColorStop(0.75, themeColor("--ocean-1", "#d5e4ec"));
-  gradient.addColorStop(1, themeColor("--ocean-2", "#bdd2de"));
+  gradient.addColorStop(0, themeColor("--ocean-0"));
+  gradient.addColorStop(0.75, themeColor("--ocean-1"));
+  gradient.addColorStop(1, themeColor("--ocean-2"));
   globeCtx.beginPath();
   globeCtx.arc(cx, cy, k, 0, 2 * Math.PI);
   globeCtx.fillStyle = gradient;
@@ -272,12 +272,12 @@ function paintFlatMap(view, resolution) {
   const sphere = { type: "Sphere" };
   globeCtx.beginPath();
   path(sphere);
-  globeCtx.fillStyle = themeColor("--ocean-1", "#d5e4ec");
+  globeCtx.fillStyle = themeColor("--ocean-1");
   globeCtx.fill();
 
   globeCtx.beginPath();
   path(d3.geoGraticule10());
-  globeCtx.strokeStyle = themeColor("--graticule", "#b7cad6");
+  globeCtx.strokeStyle = themeColor("--graticule");
   globeCtx.lineWidth = 0.5;
   globeCtx.stroke();
 
@@ -356,7 +356,7 @@ function paintFlatMap(view, resolution) {
   }
   globeCtx.beginPath();
   path(sphere);
-  globeCtx.strokeStyle = themeColor("--border", "#1f242b");
+  globeCtx.strokeStyle = themeColor("--border");
   globeCtx.lineWidth = 1.8;
   globeCtx.stroke();
   Object.assign(globeCanvas.dataset, { map: level.id, mode: "flat", x: Math.round(view.cx), y: Math.round(view.cy), radius: Math.round(flatProjection.scale()) });
@@ -410,7 +410,7 @@ function paintGlobe(isMoving) {
 
   // Dashes are slow to draw: while moving, a fainter line looks the same
   if (!isMoving) globeCtx.setLineDash([2, 2]);
-  strokeLines(GRATICULE, view, isMoving ? FAINT_GRATICULE : themeColor("--graticule", "#b7cad6"), 0.6);
+  strokeLines(GRATICULE, view, isMoving ? faintGraticule() : themeColor("--graticule"), 0.6);
   globeCtx.setLineDash([]);
 
   const map = currentMap();
@@ -433,7 +433,7 @@ function paintGlobe(isMoving) {
   }
   globeCtx.beginPath();
   globeCtx.arc(view.cx, view.cy, view.k, 0, 2 * Math.PI);
-  globeCtx.strokeStyle = themeColor("--border", "#1f242b");
+  globeCtx.strokeStyle = themeColor("--border");
   globeCtx.lineWidth = 2;
   globeCtx.stroke();
 }

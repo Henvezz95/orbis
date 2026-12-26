@@ -18,7 +18,7 @@
 
 .arc-halo {
   fill: none;
-  stroke: #fafaf6;
+  stroke: var(--arc-halo);
   stroke-width: 5.5;
   stroke-linecap: round;
   stroke-linejoin: round;
@@ -55,12 +55,12 @@
 }
 
 .arc-origin {
-  stroke: #fafaf6;
+  stroke: var(--arc-halo);
   stroke-width: 1.6;
 }
 
 .arc-end {
-  stroke: #fafaf6;
+  stroke: var(--arc-halo);
   stroke-width: 1.2;
 }
 

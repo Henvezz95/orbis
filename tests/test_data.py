@@ -19,7 +19,7 @@ from prepare_imf import join, last_recorded_year, missing_levels, missing_years,
 from prepare_owid import Unusable, read_columns, without_errors  # noqa: E402
 from prepare_world_regions import conversion_factors  # noqa: E402
 from un_projections import COMPARED_YEARS, LAST_ESTIMATE, EditionChanged, find_limits, recorded_only  # noqa: E402
-from build import EUROPE_INCLUDED, WORLD_REGIONS_INCLUDED, build, region_places  # noqa: E402
+from build import DIST, EUROPE_INCLUDED, WORLD_REGIONS_INCLUDED, build, data_files, region_places  # noqa: E402
 
 EVENT_TYPES = {"war", "famine", "disaster", "economic", "political", "epidemic", "demographic"}
 
@@ -184,6 +184,17 @@ def test_bandwidth_budget_and_split_assets():
     assert len(cat["wdi"]["list"]) > 1000 and len(cat["owid"]) > 500
     assert set(EUROPE_INCLUDED) <= set(json.loads((dist / "regions.json").read_text(encoding="utf-8"))["metrics"])
     assert set(WORLD_REGIONS_INCLUDED) <= set(json.loads((dist / "world-regions.json").read_text(encoding="utf-8"))["metrics"])
+
+
+def test_a_correction_changes_the_address_of_a_file():
+    build()
+    file = DIST / "imf" / "debt.json"
+    before = data_files()
+    file.write_text(file.read_text(encoding="utf-8").replace("1", "2", 1), encoding="utf-8")  # same length
+    after = data_files()
+    assert before["imf/debt.json"][0] == after["imf/debt.json"][0] and before["imf/debt.json"][1] != after["imf/debt.json"][1]
+    assert {name for name in before if before[name] != after[name]} == {"imf/debt.json"}
+    build()
 
 
 def test_regional_values_are_read_strictly():

@@ -62,7 +62,7 @@ function updatePopupValues(state) {
 
   if (multi) {
     state.cmpTabs.forEach((b, key) => {
-      const mm = METRIC_BY_KEY.get(key);
+      const mm = METRIC_BY_KEY.get(key) || level.metrics.find(x => x.key === key);
       setText(b, mm.cmpShort || mm.short);
       b.title = `${mm.label} (${mm.unit})`;
       b.classList.toggle("active", key === m.key);
@@ -105,6 +105,14 @@ function updatePopupValues(state) {
   const iso3 = state.countries[0];
   state.cells.forEach((cell, key) => {
     const mm = METRIC_BY_KEY.get(key);
+    if (!mm) {
+      const { short, label } = level.metrics.find(x => x.key === key);
+      setText(cell.querySelector(".k"), short);
+      setText(cell.querySelector(".v"), "···");
+      cell.classList.add("na");
+      cell.title = `${label}: click to download it`;
+      return;
+    }
     const pt = pointAt(mm, iso3, viewYear);
     setText(cell.querySelector(".k"), mm.variants
       ? `${mm.short}·${GDP_MEASURES.find(x => x.id === gdpMeasure).short}`
@@ -188,21 +196,23 @@ function buildCompareList(state) {
 
 // One cell per starred indicator (single place) or one tab (comparison); click to chart it
 function buildIndicatorCells(state) {
-  const metrics = shownMetrics(state.metric);
-  const signature = metrics.map(m => m.key).join(" ");
+  const metrics = offeredMetrics(state.metric);
+  const signature = metrics.map(({ key, isLoaded }) => key + (isLoaded ? "" : "?")).join(" ");
   if (state.cellSignature === signature) return;
   state.cellSignature = signature;
   const fill = (container, registry, className, content) => {
     container.innerHTML = "";
     registry.clear();
-    metrics.forEach(m => {
+    metrics.forEach(({ m, key, isLoaded }) => {
       const button = makeEl("button", className);
       button.innerHTML = content;
-      button.addEventListener("click", () => {
-        if (state.metric !== m) setPopupMetric(state, m, true);
+      button.addEventListener("click", async () => {
+        const metric = isLoaded ? m : await loadWithNotice(key);
+        if (metric && state.metric !== metric && state.el.isConnected) setPopupMetric(state, metric, true);
+        if (metric && !isLoaded) refreshStarred();
       });
       container.append(button);
-      registry.set(m.key, button);
+      registry.set(key, button);
     });
   };
   fill(state.gridEl, state.cells, "stat-cell", `<span class="k"></span><span class="v"></span>`);
@@ -210,6 +220,27 @@ function buildIndicatorCells(state) {
   // Up to 8 tabs fit in one row; more are split evenly over two
   const perRow = metrics.length <= 8 ? metrics.length : Math.ceil(metrics.length / 2);
   state.cmpTabsEl.style.gridTemplateColumns = `repeat(${perRow}, 1fr)`;
+}
+
+// The scales offered for a chart: those of the indicator, an index for comparisons, and the share of the world for totals
+function chartModesFor(state) {
+  const m = state.metric;
+  const modes = [...m.chartModes];
+  const map = store.get(m.dataKey);
+  const entries = state.countries.map(id => map.get(id)).filter(Boolean);
+  // An index needs values above zero: it says nothing about a deficit or a growth rate
+  if (entries.length > 1 && entries.every(e => e.min.value > 0)) {
+    modes.push({ id: "idx", label: "100", title: "Index: every line starts from 100, in the first common year or in the selected one" });
+  }
+  const isTotal = m.key === "gdp" || m.key === "population" || (groupData && groupData.ruleOf.get(m.key) === "sum");
+  if (!level.isRegions && isTotal && !state.countries.includes(WORLD) && map.has(WORLD)) {
+    modes.push({ id: "share", label: "% Wld", title: "Share of the world total" });
+  }
+  return modes;
+}
+function chartModeOf(state) {
+  const modes = chartModesFor(state);
+  return (modes.find(md => md.id === state.modes[state.metric.key]) || modes[0]).id;
 }
 
 function renderPopup(state, animate) {
@@ -241,16 +272,9 @@ function renderPopup(state, animate) {
   state.nameEl.title = state.nameEl.textContent;
   state.cells.forEach((cell, key) => cell.classList.toggle("active", key === m.key));
 
-  // Rebuild Y-scale toggle for this metric (+ Indexed 100 for comparisons, % of World for additive series)
-  const modes = [...m.chartModes];
-  const map = store.get(m.dataKey);
-  const canIndex = multi && state.countries.some(id => map && map.get(id) && map.get(id).points.some(p => p.value > 0));
-  if (canIndex) modes.push({ id: "idx", label: "100", title: "Index series to 100 at common start year (or selected year)" });
-  const isAdditive = m.key === "gdp" || m.key === "population" || (typeof groupData !== "undefined" && groupData && groupData.ruleOf.get(m.key) === "sum");
-  if (!level.isRegions && isAdditive && !state.countries.includes(WORLD) && map && map.has(WORLD)) {
-    modes.push({ id: "share", label: "% Wld", title: "Share of World total (%)" });
-  }
-  const current = modes.some(md => md.id === state.modes[m.key]) ? state.modes[m.key] : modes[0].id;
+  // Rebuild Y-scale toggle for this metric
+  const modes = chartModesFor(state);
+  const current = chartModeOf(state);
   state.scaleGroupEl.innerHTML = "";
   modes.forEach(md => {
     const b = document.createElement("button");
@@ -258,7 +282,7 @@ function renderPopup(state, animate) {
     b.textContent = md.label;
     b.title = md.title || "Switch Y-axis scale";
     b.addEventListener("click", () => {
-      if ((state.modes[m.key] || modes[0].id) === md.id) return;
+      if (chartModeOf(state) === md.id) return;
       state.modes[m.key] = md.id;
       renderPopup(state, false);
     });

@@ -99,7 +99,6 @@ function fitText(ctx, text, maxW) {
 // less of SVG than browsers do
 function standaloneSvg(svgEl) {
   const clone = svgEl.cloneNode(true);
-  const marker = getComputedStyle(document.documentElement).getPropertyValue("--marker").trim() || "#39424e";
   clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
   clone.setAttribute("font-family", EXPORT_FONT);
   // Crosshairs and surfaces that only react to the pointer
@@ -110,7 +109,12 @@ function standaloneSvg(svgEl) {
     n.style.cursor = "";
     if (!n.getAttribute("style")) n.removeAttribute("style");
     ["class", "pointer-events", "data-iso"].forEach(name => n.removeAttribute(name));
-    ["fill", "stroke"].forEach(name => { if (n.getAttribute(name) === "var(--marker)") n.setAttribute(name, marker); });
+    ["fill", "stroke"].forEach(name => { // always the light theme
+      const value = n.getAttribute(name) || "";
+      const [, themed] = value.match(/^var\((--[\w-]+)\)$/) || [];
+      if (themed) n.setAttribute(name, lightColor(themed));
+      else if (SERIES_COLORS_DARK.includes(value)) n.setAttribute(name, SERIES_COLORS[SERIES_COLORS_DARK.indexOf(value)]);
+    });
     if (n.getAttribute("dominant-baseline") === "central") {
       n.removeAttribute("dominant-baseline");
       n.setAttribute("dy", "0.35em");
@@ -149,16 +153,17 @@ function chartPicture(st) {
   const title = isCountry
     ? `${st.countries.map(c => countryNames.get(c) || c).join(" · ")} — ${m.label}`
     : st.pngTitle();
-  const subtitle = isCountry ? `${m.unit}${viewYear !== null ? ` · marker at ${viewYear}` : ""}` : st.pngSubtitle();
+  const subtitle = isCountry ? `${st.scaleNote ? st.scaleNote.long : m.unit}${viewYear !== null ? ` · marker at ${viewYear}` : ""}` : st.pngSubtitle();
   const source = isCountry ? creditText([m], st.countries) : st.pngSource();
   const legend = isCountry
     ? (st.countries.length > 1 ? st.countries.map(c => ({ color: seriesColor(st, c), text: countryNames.get(c) || c })) : [])
     : st.pngLegend();
 
   const pad = 18;
-  const headH = 50;
   const legendH = legend.length ? 18 * Math.ceil(legend.length / 3) + 4 : 0;
   const width = Math.max(w + pad * 2, 420);
+  const titleLines = wrapText(title, Math.floor((width - pad * 2) / 8.5)).slice(0, 3); // 8.5 px per letter
+  const headH = 33 + 17 * titleLines.length;
   const creditLines = wrapText(source, Math.floor((width - pad * 2 - 100) / 5.75)); // 5.75 px per letter
   const height = headH + h + legendH + 12 + 12 * creditLines.length + pad;
 
@@ -172,8 +177,8 @@ function chartPicture(st) {
     return svg.append("text").attr("x", x).attr("y", y).attr("font-size", `${size}px`).attr("font-weight", weight).attr("fill", color)
       .text(fitText(ruler, text, room));
   };
-  write(title, pad, 26, 14, "#1c2026", 700);
-  write(subtitle, pad, 42, 11, "#5b636e");
+  titleLines.forEach((line, i) => write(line, pad, 26 + 17 * i, 14, "#1c2026", 700));
+  write(subtitle, pad, headH - 8, 11, "#5b636e");
   const plot = svg.append("g").attr("transform", `translate(${pad},${headH})`).node();
   plot.append(...chart.cloneNode(true).childNodes);
   const column = (width - pad * 2) / 3;
@@ -229,7 +234,8 @@ async function exportMapPng() {
   const W = 960;
   const headH = 54;
   const mapH = 480;
-  const footH = 74;
+  const credit = wrapText(creditText([m]), Math.floor((W - pad * 2 - 120) / 5.75)); // 5.75 px per letter
+  const footH = 60 + 13 * credit.length;
   const H = headH + mapH + footH;
   const scale = 2;
   const canvas = document.createElement("canvas");
@@ -238,12 +244,12 @@ async function exportMapPng() {
   const ctx = canvas.getContext("2d");
   ctx.scale(scale, scale);
 
-  const bg = themeColor("--win-bg", "#fafaf6");
-  const ink = themeColor("--text", "#1c2026");
-  const muted = themeColor("--muted", "#5b636e");
+  const bg = themeColor("--win-bg");
+  const ink = themeColor("--text");
+  const muted = themeColor("--muted");
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, W, H);
-  ctx.strokeStyle = themeColor("--border", "#1f242b");
+  ctx.strokeStyle = themeColor("--border");
   ctx.lineWidth = 2;
   ctx.strokeRect(1, 1, W - 2, H - 2);
 
@@ -254,11 +260,15 @@ async function exportMapPng() {
   ctx.font = `11px ${EXPORT_FONT}`;
   ctx.fillText(fitText(ctx, `${m.unit}${m.variants ? ` · ${gdpMeasure}` : ""}`, W - pad * 2), pad, 44);
 
-  // Fit current map canvas proportionally into the frame
-  const ratio = Math.min((W - pad * 2) / srcCanvas.width, mapH / srcCanvas.height);
-  const dw = srcCanvas.width * ratio;
-  const dh = srcCanvas.height * ratio;
-  ctx.drawImage(srcCanvas, (W - dw) / 2, headH + (mapH - dh) / 2, dw, dh);
+  // The part of the screen with the map, as large as the frame allows
+  const { w, h, cx, cy, k } = currentView();
+  const [[left, top], [right, bottom]] = mapMode === "flat"
+    ? d3.geoPath(flatProjection).bounds({ type: "Sphere" }) : [[cx - k, cy - k], [cx + k, cy + k]];
+  const [x0, y0, x1, y1] = [Math.max(0, left - 3), Math.max(0, top - 3), Math.min(w, right + 3), Math.min(h, bottom + 3)];
+  const density = srcCanvas.width / w;
+  const ratio = Math.min((W - pad * 2) / (x1 - x0), mapH / (y1 - y0));
+  const [dw, dh] = [(x1 - x0) * ratio, (y1 - y0) * ratio];
+  ctx.drawImage(srcCanvas, x0 * density, y0 * density, (x1 - x0) * density, (y1 - y0) * density, (W - dw) / 2, headH + (mapH - dh) / 2, dw, dh);
 
   // Legend colour bar
   const barW = 280;
@@ -275,7 +285,7 @@ async function exportMapPng() {
   }
   ctx.fillStyle = grad;
   ctx.fillRect(bx, by, barW, barH);
-  ctx.strokeStyle = themeColor("--border", "#1f242b");
+  ctx.strokeStyle = themeColor("--border");
   ctx.lineWidth = 1;
   ctx.strokeRect(bx, by, barW, barH);
 
@@ -287,8 +297,7 @@ async function exportMapPng() {
     ctx.fillText(m.fmtAxis(v), bx + p * barW, by + barH + 12);
   });
   ctx.textAlign = "left";
-  const credit = creditText([m]);
-  ctx.fillText(fitText(ctx, credit, W - pad * 2 - 120), pad, H - 14);
+  credit.forEach((line, i) => ctx.fillText(line, pad, H - 14 - 13 * (credit.length - 1 - i)));
   ctx.fillStyle = ink;
   ctx.font = `bold 10px ${EXPORT_FONT}`;
   ctx.textAlign = "right";

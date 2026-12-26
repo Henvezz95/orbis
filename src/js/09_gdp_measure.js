@@ -22,17 +22,25 @@ function syncMeasureButtons() {
   measureGroups.forEach(buttons => buttons.forEach((b, id) => b.classList.toggle("active", id === gdpMeasure)));
 }
 
-async function setGdpMeasure(id) {
-  if (id === gdpMeasure) return;
-  if (!level.isRegions && id !== "nominal" && !loadedMeasures.has(id)) {
-    try {
-      await withBanner(`measure:${id}`, `Loading ${id.toUpperCase()} GDP…`, () => ensureGdpMeasure(id));
-    } catch (err) {
-      showToast(`Couldn’t load ${id.toUpperCase()} GDP: ${err.message}`);
-      syncMeasureButtons();
-      return;
-    }
+// The countries' figures for a measure; false if they could not be downloaded
+async function loadGdpMeasure(id) {
+  if (loadedMeasures.has(id)) return true;
+  const { label } = GDP_MEASURES.find(x => x.id === id);
+  try {
+    await withBanner(`measure:${id}`, `Loading GDP (${label})…`, () => ensureGdpMeasure(id));
+    return true;
+  } catch (err) {
+    showToast(`Couldn’t load GDP (${label}): ${err.message}`);
+    return false;
   }
+}
+
+let wantedMeasure = null; // the last choice wins
+async function setGdpMeasure(id) {
+  wantedMeasure = id;
+  if (id === gdpMeasure) return;
+  if (!level.isRegions && !(await loadGdpMeasure(id))) return; // regions have all measures in one file
+  if (wantedMeasure !== id) return;
   gdpMeasure = id;
   arrival = null;
   syncMeasureButtons();

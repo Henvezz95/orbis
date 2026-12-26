@@ -337,8 +337,8 @@ function dockWithKey(key) {
   else floatWindow(state);
 }
 
-// ---- In the link of a view: "auto", or "0:0,0,50,100" for the first window, "b:" and "k:" for tools ----
-const TOOL_LETTERS = { b: "bubble", k: "rank" };
+// ---- In the link of a view: "auto", or "0:0,0,50,100" for the first window, "b:", "k:" and "s:" for tools ----
+const TOOL_LETTERS = { b: "bubble", k: "rank", s: "dist" };
 function serializeDocks() {
   if (autoArrange) return "auto";
   const text = (name, { x0, y0, x1, y1 }) => `${name}:${[x0, y0, x1, y1].map(v => +(v * 100).toFixed(1)).join(",")}`;

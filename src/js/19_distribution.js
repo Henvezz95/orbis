@@ -53,6 +53,15 @@ function renderDist(st) {
 
   const boxW = (box.clientWidth || 500) / chartUnit();
   const boxH = (box.clientHeight || 300) / chartUnit();
+  const plot = drawDistPlot(m, isLog, boxW, boxH);
+  box.append(plot.svg);
+  st.view = plot;
+  updateDist(st, 0);
+}
+
+// The empty chart: axes, regions and layers for what changes with the year. Also used by the video
+function drawDistPlot(m, isLog, boxW, boxH) {
+  const ex = seriesExtent(m.dataKey);
   const margin = { top: 14, right: 18, bottom: 26, left: 132 };
   const innerW = Math.max(140, boxW - margin.left - margin.right);
   const innerH = Math.max(80, boxH - margin.top - margin.bottom);
@@ -63,43 +72,59 @@ function renderDist(st) {
   const yScale = d3.scalePoint().domain(level.groups.map((_, i) => i)).range([0, innerH]).padding(0.6);
   const rScale = d3.scaleSqrt().domain([0, level.sizeMax]).range([2.6, 8]);
 
-  const svgSel = d3.select(box).append("svg").attr("viewBox", `0 0 ${boxW} ${boxH}`).attr("width", boxW).attr("height", boxH);
+  const svgSel = d3.create("svg").attr("viewBox", `0 0 ${boxW} ${boxH}`).attr("width", boxW).attr("height", boxH);
   const g = svgSel.append("g").attr("transform", `translate(${margin.left},${margin.top})`);
-  const plotBg = themeColor("--plot-bg", "#ffffff");
-  const gridColor = themeColor("--grid-major", "#dde1d9");
-  const inkColor = themeColor("--text", "#1f242b");
-  const mutedColor = themeColor("--muted", "#5b636e");
 
-  g.append("rect").attr("width", innerW).attr("height", innerH).attr("fill", plotBg).attr("stroke", themeColor("--plot-stroke", "#c9cec4"));
+  g.append("rect").attr("width", innerW).attr("height", innerH).attr("fill", "var(--plot-bg)").attr("stroke", "var(--plot-stroke)");
   const ticks = yTicksFor(xScale, isLog);
   g.selectAll(null).data(ticks).enter().append("line")
     .attr("x1", d => xScale(d)).attr("x2", d => xScale(d)).attr("y1", 0).attr("y2", innerH)
-    .attr("stroke", gridColor).attr("stroke-dasharray", "3,2");
+    .attr("stroke", "var(--grid-major)").attr("stroke-dasharray", "3,2");
   g.selectAll(null).data(ticks).enter().append("text")
     .attr("x", d => xScale(d)).attr("y", innerH + 15).attr("text-anchor", "middle")
-    .attr("font-size", "9.5px").attr("fill", mutedColor).text(d => m.fmtAxis(d));
+    .attr("font-size", "9.5px").attr("fill", "var(--muted)").text(d => m.fmtAxis(d));
 
   level.groups.forEach((name, i) => {
     const y = yScale(i);
     g.append("line").attr("x1", 0).attr("x2", innerW).attr("y1", y).attr("y2", y)
-      .attr("stroke", themeColor("--grid-minor", "#ecefe9")).attr("stroke-width", 1);
+      .attr("stroke", "var(--grid-minor)").attr("stroke-width", 1);
     g.append("text").attr("x", -8).attr("y", y + 3.5).attr("text-anchor", "end")
-      .attr("font-size", "9.5px").attr("fill", inkColor).text(shorten(name, 20));
+      .attr("font-size", "9.5px").attr("fill", "var(--ink)").text(shorten(name, 20));
   });
 
   const watermark = g.append("text")
     .attr("x", innerW - 6).attr("y", innerH - 8).attr("text-anchor", "end")
     .attr("font-size", `${Math.round(Math.min(54, innerH * 0.22))}px`).attr("font-weight", "800")
-    .attr("fill", inkColor).attr("opacity", 0.08).attr("pointer-events", "none");
+    .attr("fill", "var(--ink)").attr("opacity", 0.08).attr("pointer-events", "none");
 
-  st.view = {
-    m, isLog, xScale, yScale, rScale, innerW, innerH, watermark,
+  return {
+    svg: svgSel.node(), m, isLog, xScale, yScale, rScale, margin, innerW, innerH, watermark,
     globalMedG: g.append("g"),
     mediansG: g.append("g"),
     dotsG: g.append("g"),
     labelsG: g.append("g").attr("pointer-events", "none")
   };
-  updateDist(st, 0);
+}
+
+// The places of a year (null: the latest value of each), with the medians of all and of every region
+function distRows(m, isLog, year) {
+  const rows = [];
+  store.get(m.dataKey).forEach((_, iso3) => {
+    if (!level.groupOf.has(iso3)) return;
+    const pt = pointAtKey(m.dataKey, iso3, year);
+    if (!pt || (isLog && pt.value <= 0)) return;
+    const pop = pointAtKey(level.sizeKey, iso3, year);
+    rows.push({ iso3, value: pt.value, year: pt.year, region: level.groupOf.get(iso3), pop: pop ? pop.value : 2e5 });
+  });
+  return rows;
+}
+const distMedians = rows => Array.from(d3.rollup(rows, list => d3.median(list, d => d.value), d => d.region), ([region, median]) => ({ region, median }));
+
+// Dots of similar value beside each other; always the same height for the same place
+function distJitter(iso3) {
+  let h = 0;
+  for (let i = 0; i < iso3.length; i++) h = (h * 31 + iso3.charCodeAt(i)) % 1000;
+  return ((h / 1000) - 0.5) * 14;
 }
 
 function updateDist(st, duration) {
@@ -108,55 +133,37 @@ function updateDist(st, duration) {
   const m = v.m;
   const year = rankYear();
   v.watermark.text(year);
-  const rows = [];
-  store.get(m.dataKey).forEach((_, iso3) => {
-    if (!level.groupOf.has(iso3)) return;
-    const pt = pointAtKey(m.dataKey, iso3, viewYear === null ? null : year);
-    if (!pt || (v.isLog && pt.value <= 0)) return;
-    const pop = pointAtKey(level.sizeKey, iso3, viewYear === null ? null : year);
-    rows.push({ iso3, value: pt.value, year: pt.year, region: level.groupOf.get(iso3), pop: pop ? pop.value : 2e5 });
-  });
+  const rows = distRows(m, v.isLog, viewYear === null ? null : year);
   st.lastRows = rows;
   st.el.querySelector(".dst-count").textContent = `${rows.length} ${level.many}`;
 
   const ease = playTimer ? d3.easeLinear : d3.easeCubicOut;
   const selected = windowCountryColors();
-  const inkColor = themeColor("--text", "#1f242b");
 
   // Global median line
   const globalMed = rows.length ? d3.median(rows, d => d.value) : null;
   const gMed = v.globalMedG.selectAll("g.gmed").data(globalMed !== null ? [globalMed] : []);
   gMed.exit().remove();
   const gEnter = gMed.enter().append("g").attr("class", "gmed");
-  gEnter.append("line").attr("y1", 0).attr("y2", v.innerH).attr("stroke", inkColor).attr("stroke-dasharray", "4,3").attr("opacity", 0.55);
-  gEnter.append("text").attr("y", -3).attr("text-anchor", "middle").attr("font-size", "8.5px").attr("font-weight", "700").attr("fill", inkColor);
+  gEnter.append("line").attr("y1", 0).attr("y2", v.innerH).attr("stroke", "var(--ink)").attr("stroke-dasharray", "4,3").attr("opacity", 0.55);
+  gEnter.append("text").attr("y", -3).attr("text-anchor", "middle").attr("font-size", "8.5px").attr("font-weight", "700").attr("fill", "var(--ink)");
   const gAll = gEnter.merge(gMed);
   gAll.select("line").transition().duration(duration).ease(ease).attr("x1", d => v.xScale(d)).attr("x2", d => v.xScale(d));
   gAll.select("text").text(d => `med ${m.fmtShort(d)}`).transition().duration(duration).ease(ease).attr("x", d => Math.max(22, Math.min(v.innerW - 22, v.xScale(d))));
 
   // Group medians
-  const groupMeds = level.groups.map((_, i) => {
-    const vals = rows.filter(r => r.region === i).map(r => r.value);
-    return vals.length ? { region: i, median: d3.median(vals) } : null;
-  }).filter(Boolean);
-  const meds = v.mediansG.selectAll("line.rmed").data(groupMeds, d => d.region);
+  const meds = v.mediansG.selectAll("line.rmed").data(distMedians(rows), d => d.region);
   meds.exit().remove();
-  meds.enter().append("line").attr("class", "rmed").attr("stroke", inkColor).attr("stroke-width", 2.2)
+  meds.enter().append("line").attr("class", "rmed").attr("stroke", "var(--ink)").attr("stroke-width", 2.2)
     .attr("y1", d => v.yScale(d.region) - 11).attr("y2", d => v.yScale(d.region) + 11)
     .attr("x1", d => v.xScale(d.median)).attr("x2", d => v.xScale(d.median))
     .merge(meds).transition().duration(duration).ease(ease)
     .attr("x1", d => v.xScale(d.median)).attr("x2", d => v.xScale(d.median));
 
-  // Jitter deterministic per ISO3
-  const jitterOf = iso3 => {
-    let h = 0;
-    for (let i = 0; i < iso3.length; i++) h = (h * 31 + iso3.charCodeAt(i)) % 1000;
-    return ((h / 1000) - 0.5) * 14;
-  };
   const dots = v.dotsG.selectAll("circle").data(rows, d => d.iso3);
   dots.exit().transition().duration(duration).attr("r", 0).remove();
   const enter = dots.enter().append("circle")
-    .attr("cx", d => v.xScale(d.value)).attr("cy", d => v.yScale(d.region) + jitterOf(d.iso3))
+    .attr("cx", d => v.xScale(d.value)).attr("cy", d => v.yScale(d.region) + distJitter(d.iso3))
     .attr("r", 0).attr("fill", d => level.groupColors[d.region]).style("cursor", "pointer")
     .on("pointerenter", (event, d) => {
       if (phone.on) return;
@@ -170,23 +177,23 @@ function updateDist(st, duration) {
       else openCountryWindow(d.iso3);
     });
   enter.merge(dots).order()
-    .attr("stroke", d => (selected.has(d.iso3) ? inkColor : "#2a2f36"))
+    .attr("stroke", d => (selected.has(d.iso3) ? "var(--ink)" : "#2a2f36"))
     .attr("stroke-width", d => (selected.has(d.iso3) ? 2.2 : 0.6))
     .attr("opacity", d => (selected.has(d.iso3) ? 1 : 0.68))
     .transition().duration(duration).ease(ease)
     .attr("cx", d => v.xScale(d.value))
-    .attr("cy", d => v.yScale(d.region) + jitterOf(d.iso3))
+    .attr("cy", d => v.yScale(d.region) + distJitter(d.iso3))
     .attr("r", d => (selected.has(d.iso3) ? Math.max(4.5, v.rScale(d.pop)) : v.rScale(d.pop)));
 
   const labs = v.labelsG.selectAll("text").data(rows.filter(d => selected.has(d.iso3)), d => d.iso3);
   labs.exit().remove();
   labs.enter().append("text").attr("font-size", "9px").attr("font-weight", "800")
-    .attr("stroke", themeColor("--plot-bg", "#ffffff")).attr("stroke-width", 2.5).attr("paint-order", "stroke")
-    .attr("x", d => v.xScale(d.value)).attr("y", d => v.yScale(d.region) + jitterOf(d.iso3) - 9)
+    .attr("stroke", "var(--plot-bg)").attr("stroke-width", 2.5).attr("paint-order", "stroke")
+    .attr("x", d => v.xScale(d.value)).attr("y", d => v.yScale(d.region) + distJitter(d.iso3) - 9)
     .merge(labs).attr("fill", d => selected.get(d.iso3)).attr("text-anchor", "middle")
     .text(d => placeCode(d.iso3))
     .transition().duration(duration).ease(ease)
-    .attr("x", d => v.xScale(d.value)).attr("y", d => v.yScale(d.region) + jitterOf(d.iso3) - 9);
+    .attr("x", d => v.xScale(d.value)).attr("y", d => v.yScale(d.region) + distJitter(d.iso3) - 9);
 }
 
 function distCsv(st) {

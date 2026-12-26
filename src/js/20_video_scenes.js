@@ -1,5 +1,5 @@
 // =========================================================================
-// VIDEO SCENES — the bubble chart and the rankings, drawn on a canvas at any moment between
+// VIDEO SCENES — the bubble chart, the rankings and the distribution, drawn on a canvas at any moment between
 //     two years. The chart on the page moves with d3 transitions, which cannot be stopped at an
 //     exact moment; here each year has a layout, and the time in between is a mix of two.
 //     A scene is { years, title, subtitle(year), credit, legend, prepare(w, h, scale), draw(ctx, position) }:
@@ -48,10 +48,10 @@ function layoutsOf(years, make) {
 
 function bubbleScene(st) {
   const settings = { xKey: st.xKey, yKey: st.yKey, xLog: st.xLog, yLog: st.yLog };
-  const { trend, regionFocus } = st;
+  const { trend, regionFocus, weighted } = st;
   const [mX, mY] = [st.xKey, st.yKey].map(key => METRIC_BY_KEY.get(key));
   const [rangeX, rangeY] = [mX, mY].map(m => yearRange.get(m.dataKey));
-  const opened = windowCountryColors();
+  const opened = windowCountryColors(true);
   let view, axes, layoutAt, width, height;
 
   const years = yearsWithData(Math.max(rangeX[0], rangeY[0]), Math.min(rangeX[1], rangeY[1]),
@@ -66,7 +66,7 @@ function bubbleScene(st) {
     const rows = bubbleRows(view, year);
     const byId = new Map(rows.map(d => [d.iso3, d]));
     const named = Array.from(names.keys()).filter(iso3 => byId.has(iso3));
-    const { fit, line } = trend ? bubbleTrend(view, rows, regionFocus) : { fit: null };
+    const { fit, line } = trend ? bubbleTrend(view, rows, regionFocus, weighted) : { fit: null };
     return {
       fit, line,
       names: placeNames(named.map(iso3 => bubbleWithName(view, byId.get(iso3), opened.has(iso3))), view, before),
@@ -97,7 +97,7 @@ function bubbleScene(st) {
     legend: level.groups.map((text, i) => ({ text, color: level.groupColors[i] })),
     subtitle(year) {
       const { fit } = layoutAt(years.indexOf(year)).from;
-      return `Bubble size = population${fit ? ` · R² ${fit.r2.toFixed(2)}` : ""}`;
+      return `Bubble size = population${fit ? ` · R² ${fit.r2.toFixed(2)}${weighted ? ", weighted by population" : ""}` : ""}`;
     },
     async prepare(w, h, scale) {
       [width, height] = [w, h];
@@ -197,15 +197,17 @@ function bubbleScene(st) {
 
 function rankScene(st) {
   const m = activeMetric;
-  const { mode } = st;
+  const { mode, regionFilter, minPop } = st;
+  const filter = { regionFilter, minPop };
   const [first, last] = yearRange.get(m.dataKey);
-  const years = yearsWithData(first, last, year => rankRows(m, mode, year).length);
-  const opened = windowCountryColors();
+  const years = yearsWithData(first, last, year => rankRows(m, mode, year, filter).length);
+  const most = d3.max(years, year => rankRows(m, mode, year, filter).length);
+  const opened = windowCountryColors(true);
   const margin = { left: 138, right: 62 };
   let layoutAt, width, height, count, rowH, barsW;
 
   const layout = year => {
-    const rows = rankRows(m, mode, year);
+    const rows = rankRows(m, mode, year, filter);
     const world = m.worldLine ? pointAtKey(m.dataKey, level.aggregate, year) : null;
     return {
       year,
@@ -217,14 +219,15 @@ function rankScene(st) {
 
   return {
     years,
-    title: `${mode === "top" ? "Highest" : "Lowest"} ${m.label}`,
+    title: rankTitle(st),
     credit: creditText([m]),
     names: sourceNames([m]),
-    legend: level.groups.map((text, i) => ({ text, color: level.groupColors[i] })),
+    legend: rankLegend(st),
     subtitle: () => m.unit,
     async prepare(w, h) {
       [width, height] = [w, h];
       count = Math.max(5, Math.min(20, Math.floor(h / 19)));
+      count = Math.min(count, most);
       rowH = Math.min(26, h / (count + 0.7)); // with room for the name of the world's line
       barsW = w - margin.left - margin.right;
       layoutAt = layoutsOf(years, layout);
@@ -297,6 +300,107 @@ function rankScene(st) {
           ctx.fillText(`${level.aggregateName} ${m.fmtShort(shown.world)}`, x(world), count * rowH + 10);
         }
       }
+      ctx.restore();
+    }
+  };
+}
+
+function distScene(st) {
+  const m = activeMetric;
+  const { isLog } = st.view;
+  const [first, last] = yearRange.get(m.dataKey);
+  const years = yearsWithData(first, last, year => distRows(m, isLog, year).length);
+  const opened = windowCountryColors(true);
+  let view, axes, layoutAt, width, height;
+
+  const layout = (year, before) => {
+    const rows = distRows(m, isLog, year);
+    const dots = new Map(rows.map(d => [d.iso3, {
+      x: view.xScale(d.value), y: view.yScale(d.region) + distJitter(d.iso3), region: d.region,
+      r: opened.has(d.iso3) ? Math.max(4.5, view.rScale(d.pop)) : view.rScale(d.pop)
+    }]));
+    const named = Array.from(opened.keys()).filter(iso3 => dots.has(iso3));
+    return {
+      dots,
+      names: placeNames(named.map(iso3 => ({ id: iso3, text: shortName(iso3, 16), must: true, ...dots.get(iso3) })), view, before),
+      median: d3.median(rows, d => d.value),
+      medians: new Map(distMedians(rows).map(d => [d.region, view.xScale(d.median)]))
+    };
+  };
+
+  return {
+    years,
+    title: `Distribution · ${m.label}`,
+    credit: creditText([m]),
+    names: sourceNames([m]),
+    legend: level.groups.map((text, i) => ({ text, color: level.groupColors[i] })),
+    subtitle: () => `${m.unit} · bars mark the median of each region`,
+    async prepare(w, h, scale) {
+      [width, height] = [w, h];
+      view = drawDistPlot(m, isLog, w, h);
+      const made = [];
+      years.forEach((year, i) => made.push(layout(year, i ? made[i - 1].names : undefined)));
+      layoutAt = layoutsOf(years, year => made[years.indexOf(year)]);
+      const image = await imageOfSvg(view.svg);
+      axes = document.createElement("canvas");
+      axes.width = Math.round(w * scale);
+      axes.height = Math.round(h * scale);
+      axes.getContext("2d").drawImage(image, 0, 0, axes.width, axes.height);
+    },
+    draw(ctx, position) {
+      const { from, to, f } = layoutAt(position);
+      const shown = f < 0.5 ? from : to;
+      const vertical = (x, y0, y1, lineWidth, dash = []) => {
+        ctx.lineWidth = lineWidth;
+        ctx.setLineDash(dash);
+        ctx.beginPath();
+        ctx.moveTo(x, y0);
+        ctx.lineTo(x, y1);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      };
+      ctx.drawImage(axes, 0, 0, width, height);
+      ctx.save();
+      ctx.translate(view.margin.left, view.margin.top);
+
+      const x = mix(view.xScale(from.median), view.xScale(to.median), f);
+      ctx.strokeStyle = ctx.fillStyle = SCENE_COLORS.ink;
+      ctx.globalAlpha = 0.55;
+      vertical(x, 0, view.innerH, 1, [4, 3]);
+      ctx.globalAlpha = 1;
+      setFont(ctx, 8.5, 700);
+      ctx.textAlign = "center";
+      ctx.fillText(`median ${m.fmtShort(shown.median)}`, Math.max(32, Math.min(view.innerW - 32, x)), -3);
+
+      const dots = Array.from(new Set([...from.dots.keys(), ...to.dots.keys()]), iso3 => {
+        const [a, b] = [from.dots.get(iso3), to.dots.get(iso3)];
+        const [start, end] = [a || { ...b, r: 0 }, b || { ...a, r: 0 }];
+        return { iso3, region: start.region, x: mix(start.x, end.x, f), y: mix(start.y, end.y, f), r: mix(start.r, end.r, f) };
+      }).sort((a, b) => opened.has(a.iso3) - opened.has(b.iso3) || b.r - a.r);
+      dots.forEach(d => {
+        ctx.globalAlpha = opened.has(d.iso3) ? 1 : 0.68;
+        ctx.beginPath();
+        ctx.arc(d.x, d.y, d.r, 0, 7);
+        ctx.fillStyle = level.groupColors[d.region];
+        ctx.fill();
+        ctx.lineWidth = opened.has(d.iso3) ? 2.2 : 0.6;
+        ctx.stroke();
+      });
+      ctx.globalAlpha = 1;
+      shown.medians.forEach((at, region) => {
+        const [a, b] = [from.medians.get(region), to.medians.get(region)];
+        const y = view.yScale(region);
+        vertical(a === undefined || b === undefined ? at : mix(a, b, f), y - 11, y + 11, 2.2);
+      });
+
+      ctx.textAlign = "left";
+      setFont(ctx, 10, 800);
+      dots.filter(d => opened.has(d.iso3)).forEach(d => {
+        const [a, b] = [from.names.get(d.iso3), to.names.get(d.iso3)];
+        const [start, end] = [a || b, b || a];
+        ctx.globalAlpha = mix(a ? 1 : 0, b ? 1 : 0, f);
+        haloText(ctx, shortName(d.iso3, 16), d.x + mix(start.x, end.x, f), d.y + mix(start.y, end.y, f), opened.get(d.iso3));
+      });
       ctx.restore();
     }
   };

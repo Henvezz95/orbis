@@ -20,7 +20,7 @@
   height: 12px;
   margin: 12px auto 8px;
   border: 2px solid var(--border);
-  background: #fff;
+  background: var(--card);
   overflow: hidden;
 }
 
