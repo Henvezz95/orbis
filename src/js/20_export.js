@@ -1,7 +1,7 @@
-// =====================  EXPORT (PNG / CSV)  =====================
+// =====================  EXPORT (PNG / SVG / CSV)  =====================
 const exportMenu = document.createElement("div");
 exportMenu.className = "dl-menu";
-exportMenu.innerHTML = `<button data-f="png">&#9635; PNG image</button><button data-f="video">&#9655; Video or GIF</button><button data-f="csv">&#9636; CSV data</button>`;
+exportMenu.innerHTML = `<button data-f="png">&#9635; PNG image</button><button data-f="svg">&#9671; SVG image</button><button data-f="video">&#9655; Video or GIF</button><button data-f="csv">&#9636; CSV data</button>`;
 document.body.appendChild(exportMenu);
 let exportTarget = null;
 
@@ -19,6 +19,7 @@ exportMenu.addEventListener("click", (e) => {
   if (!b || !exportTarget) return;
   exportMenu.classList.remove("open");
   if (b.dataset.f === "png") exportPng(exportTarget);
+  else if (b.dataset.f === "svg") exportSvg(exportTarget);
   else if (b.dataset.f === "video") openVideo(exportTarget);
   else exportCsv(exportTarget);
 });
@@ -94,38 +95,55 @@ function fitText(ctx, text, maxW) {
   return `${t}…`;
 }
 
-// An SVG chart as an image for a canvas; throws if the browser cannot do it
-async function imageOfSvg(svgEl) {
+// A copy that looks the same outside the page: in an image, and in programs for drawings, which know
+// less of SVG than browsers do
+function standaloneSvg(svgEl) {
   const clone = svgEl.cloneNode(true);
+  const marker = getComputedStyle(document.documentElement).getPropertyValue("--marker").trim() || "#39424e";
   clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
   clone.setAttribute("font-family", EXPORT_FONT);
-  // CSS variables don't resolve inside an <img>: inline the ones charts use
-  const marker = getComputedStyle(document.documentElement).getPropertyValue("--marker").trim() || "#39424e";
-  clone.querySelectorAll("[stroke='var(--marker)']").forEach(n => n.setAttribute("stroke", marker));
-  clone.querySelectorAll("[fill='var(--marker)']").forEach(n => n.setAttribute("fill", marker));
-  const xml = new XMLSerializer().serializeToString(clone);
+  // Crosshairs and surfaces that only react to the pointer
+  clone.querySelectorAll("*").forEach(n => {
+    if (n.style.display === "none" || n.getAttribute("fill") === "transparent") n.remove();
+  });
+  clone.querySelectorAll("*").forEach(n => {
+    n.style.cursor = "";
+    if (!n.getAttribute("style")) n.removeAttribute("style");
+    ["class", "pointer-events", "data-iso"].forEach(name => n.removeAttribute(name));
+    ["fill", "stroke"].forEach(name => { if (n.getAttribute(name) === "var(--marker)") n.setAttribute(name, marker); });
+    if (n.getAttribute("dominant-baseline") === "central") {
+      n.removeAttribute("dominant-baseline");
+      n.setAttribute("dy", "0.35em");
+    }
+    if (n.getAttribute("paint-order") === "stroke") { // the white edge of a text becomes a text of its own, below it
+      n.removeAttribute("paint-order");
+      const edge = n.cloneNode(true);
+      edge.setAttribute("fill", n.getAttribute("stroke"));
+      edge.setAttribute("stroke-linejoin", "round");
+      ["stroke", "stroke-width"].forEach(name => n.removeAttribute(name));
+      n.before(edge);
+    }
+  });
+  return clone;
+}
+
+// An SVG as an image for a canvas; throws if the browser cannot do it
+async function imageOfSvg(svgEl) {
   const img = new Image();
-  img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(xml)}`;
+  img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(new XMLSerializer().serializeToString(standaloneSvg(svgEl)))}`;
   await img.decode();
   return img;
 }
 
-async function exportPng(st) {
-  const svgEl = st.chartBox.querySelector("svg");
-  if (!svgEl) {
+// The chart of a window as a picture of its own, with title, legend and credits: { svg, name, width, height }
+function chartPicture(st) {
+  const chart = st.chartBox.querySelector("svg");
+  if (!chart) {
     showToast("Nothing to export in this window");
-    return;
+    return null;
   }
-  const w = +svgEl.getAttribute("width");
-  const h = +svgEl.getAttribute("height");
-  let img;
-  try {
-    img = await imageOfSvg(svgEl);
-  } catch (_) {
-    showToast("PNG export failed in this browser");
-    return;
-  }
-
+  const w = +chart.getAttribute("width");
+  const h = +chart.getAttribute("height");
   const m = st.metric || activeMetric;
   const isCountry = !st.kind;
   const title = isCountry
@@ -138,60 +156,65 @@ async function exportPng(st) {
     : st.pngLegend();
 
   const pad = 18;
-  const scale = 2;
   const headH = 50;
   const legendH = legend.length ? 18 * Math.ceil(legend.length / 3) + 4 : 0;
-  const W = Math.max(w + pad * 2, 420);
-  const mono = EXPORT_FONT;
-  const brand = "Orbis Terrarum";
-  const creditLines = wrapText(source, Math.floor((W - pad * 2 - 100) / 5.75)); // 5.75 px per letter
-  const footH = 12 + 12 * creditLines.length;
-  const H = headH + h + legendH + footH + pad;
-  const canvas = document.createElement("canvas");
-  canvas.width = W * scale;
-  canvas.height = H * scale;
-  const ctx = canvas.getContext("2d");
-  ctx.scale(scale, scale);
-  ctx.fillStyle = "#fafaf6";
-  ctx.fillRect(0, 0, W, H);
-  ctx.strokeStyle = "#1f242b";
-  ctx.lineWidth = 2;
-  ctx.strokeRect(1, 1, W - 2, H - 2);
-  const fit = (text, maxW) => fitText(ctx, text, maxW);
-  ctx.fillStyle = "#1c2026";
-  ctx.font = `bold 14px ${mono}`;
-  ctx.fillText(fit(title, W - pad * 2), pad, 26);
-  ctx.fillStyle = "#5b636e";
-  ctx.font = `11px ${mono}`;
-  ctx.fillText(fit(subtitle, W - pad * 2), pad, 42);
-  ctx.drawImage(img, pad, headH, w, h);
-  ctx.font = `10.5px ${mono}`;
+  const width = Math.max(w + pad * 2, 420);
+  const creditLines = wrapText(source, Math.floor((width - pad * 2 - 100) / 5.75)); // 5.75 px per letter
+  const height = headH + h + legendH + 12 + 12 * creditLines.length + pad;
+
+  const svg = d3.create("svg").attr("viewBox", `0 0 ${width} ${height}`).attr("width", width).attr("height", height);
+  svg.append("title").text(title);
+  svg.append("rect").attr("x", 1).attr("y", 1).attr("width", width - 2).attr("height", height - 2)
+    .attr("fill", "#fafaf6").attr("stroke", "#1f242b").attr("stroke-width", 2);
+  const ruler = document.createElement("canvas").getContext("2d");
+  const write = (text, x, y, size, color, weight = 400, room = width - pad * 2) => {
+    ruler.font = `${weight} ${size}px ${EXPORT_FONT}`;
+    return svg.append("text").attr("x", x).attr("y", y).attr("font-size", `${size}px`).attr("font-weight", weight).attr("fill", color)
+      .text(fitText(ruler, text, room));
+  };
+  write(title, pad, 26, 14, "#1c2026", 700);
+  write(subtitle, pad, 42, 11, "#5b636e");
+  const plot = svg.append("g").attr("transform", `translate(${pad},${headH})`).node();
+  plot.append(...chart.cloneNode(true).childNodes);
+  const column = (width - pad * 2) / 3;
   legend.forEach((item, i) => {
-    const col = i % 3;
-    const row = Math.floor(i / 3);
-    const lx = pad + col * ((W - pad * 2) / 3);
-    const ly = headH + h + 12 + row * 18;
-    ctx.fillStyle = item.color;
-    ctx.fillRect(lx, ly - 8, 10, 10);
-    ctx.fillStyle = "#1c2026";
-    ctx.fillText(fit(item.text, (W - pad * 2) / 3 - 20), lx + 15, ly + 1);
+    const x = pad + (i % 3) * column;
+    const y = headH + h + 12 + Math.floor(i / 3) * 18;
+    svg.append("rect").attr("x", x).attr("y", y - 8).attr("width", 10).attr("height", 10).attr("fill", item.color);
+    write(item.text, x + 15, y + 1, 10.5, "#1c2026", 400, column - 20);
   });
   // Footer: the full credit on the left, the app name on the right
-  ctx.font = `bold 10px ${mono}`;
-  ctx.fillText(brand, W - pad - ctx.measureText(brand).width, H - 12);
-  ctx.fillStyle = "#5b636e";
-  ctx.font = `9.5px ${mono}`;
-  creditLines.forEach((line, i) => ctx.fillText(line, pad, H - 12 - 12 * (creditLines.length - 1 - i)));
+  write("Orbis Terrarum", width - pad, height - 12, 10, "#1c2026", 700).attr("text-anchor", "end");
+  creditLines.forEach((line, i) => write(line, pad, height - 12 - 12 * (creditLines.length - 1 - i), 9.5, "#5b636e"));
+  return { svg: svg.node(), name: slug(title), width, height };
+}
 
-  canvas.toBlob(blob => {
-    if (!blob) {
-      showToast("PNG export failed in this browser");
-      return;
-    }
-    const name = `${slug(title)}.png`;
-    downloadBlob(blob, name);
-    showToast(`Downloaded ${name}`);
-  }, "image/png");
+function exportSvg(st) {
+  const picture = chartPicture(st);
+  if (!picture) return;
+  const text = `<?xml version="1.0" encoding="UTF-8"?>\n${new XMLSerializer().serializeToString(standaloneSvg(picture.svg))}\n`;
+  downloadBlob(new Blob([text], { type: "image/svg+xml;charset=utf-8" }), `${picture.name}.svg`);
+  showToast(`Downloaded ${picture.name}.svg`);
+}
+
+async function exportPng(st) {
+  const picture = chartPicture(st);
+  if (!picture) return;
+  const scale = 2;
+  const canvas = document.createElement("canvas");
+  canvas.width = picture.width * scale;
+  canvas.height = picture.height * scale;
+  let blob = null;
+  try {
+    canvas.getContext("2d").drawImage(await imageOfSvg(picture.svg), 0, 0, canvas.width, canvas.height);
+    blob = await new Promise(done => canvas.toBlob(done, "image/png"));
+  } catch (_) { /* no blob: said below */ }
+  if (!blob) {
+    showToast("PNG export failed in this browser");
+    return;
+  }
+  downloadBlob(blob, `${picture.name}.png`);
+  showToast(`Downloaded ${picture.name}.png`);
 }
 
 // Small transient notice at the bottom of the screen

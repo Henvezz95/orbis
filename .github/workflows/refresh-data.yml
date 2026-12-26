@@ -42,7 +42,7 @@ jobs:
             echo "No changes in the data"
             exit 0
           fi
-          python scripts/render_media.py
+          python scripts/render_media.py || echo "::warning::The README images could not be updated"
           git add site/og-image.png docs/media/
           git commit -m "Refresh data ($(cat raw/fetched_on.txt))"
           git push

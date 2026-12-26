@@ -1,6 +1,6 @@
 {
   "name": "Orbis Terrarum — World Indicators Atlas",
-  "short_name": "Orbis Terrarum",
+  "short_name": "Orbis",
   "description": "Explore, compare and animate 2,000+ world and regional indicators since 1960 on an interactive 3D globe.",
   "start_url": "./",
   "scope": "./",

@@ -54,7 +54,9 @@ def wait_settled(page, charts=True):
 
 
 def open_view(browser, base_url, view="", *, context_options=None, charts=True):
-    context = browser.new_context(**(context_options or {"viewport": DESKTOP}))
+    context = browser.new_context(
+        reduced_motion="reduce",  # no moving dots on the arcs: the same page always gives the same file
+        **(context_options or {"viewport": DESKTOP}))
     page = context.new_page()
     page.route("**/api.worldbank.org/**", lambda route: route.abort())
     page.goto(base_url + view)

@@ -311,8 +311,8 @@ function fillOptions(st, panel) {
     })));
     panel.append(eventToggles());
   }
-  const downloads = [["PNG image", exportPng], ["CSV data", exportCsv]];
-  if (st.kind) downloads.splice(0, 2, ["Video or GIF", openVideo], ["PNG", exportPng], ["CSV", exportCsv]);
+  const downloads = [["PNG", exportPng], ["SVG", exportSvg], ["CSV", exportCsv]];
+  if (st.kind) downloads.unshift(["Video or GIF", openVideo]);
   panel.append(optionLine("Download", ...downloads.map(([label, run]) => {
     const button = makeEl("button", "ph-toggle", label);
     button.addEventListener("click", () => run(st));

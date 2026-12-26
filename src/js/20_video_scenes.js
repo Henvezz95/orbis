@@ -8,6 +8,7 @@
 const mix = (a, b, f) => a + (b - a) * f;
 const SCENE_COLORS = { ink: "#1f242b", muted: "#5b636e", paper: "#fafaf6", grid: "#c9cec4" };
 const NAMED_BUBBLES = 7; // the places with an open chart, then the largest ones
+const MIN_NAME_YEARS = 4; // a name that fits for less time than this is not shown
 
 function setFont(ctx, size, weight = 400) {
   ctx.font = `${weight} ${size}px ${EXPORT_FONT}`;
@@ -61,13 +62,31 @@ function bubbleScene(st) {
     .slice(0, Math.max(0, NAMED_BUBBLES - opened.size)).forEach(d => names.set(d.iso3, SCENE_COLORS.ink));
   const trails = new Map();
 
-  const layout = year => {
+  const layout = (year, before) => {
     const rows = bubbleRows(view, year);
+    const byId = new Map(rows.map(d => [d.iso3, d]));
+    const named = Array.from(names.keys()).filter(iso3 => byId.has(iso3));
     const { fit, line } = trend ? bubbleTrend(view, rows, regionFocus) : { fit: null };
     return {
       fit, line,
+      names: placeNames(named.map(iso3 => bubbleWithName(view, byId.get(iso3), opened.has(iso3))), view, before),
       bubbles: new Map(rows.map(d => [d.iso3, { x: view.xScale(d.x), y: view.yScale(d.y), r: Math.max(2, view.rScale(d.pop)), region: d.region }]))
     };
+  };
+
+  // Year by year, because where a name goes depends on where it was
+  const makeLayouts = () => {
+    const made = [];
+    years.forEach((year, i) => made.push(layout(year, i ? made[i - 1].names : undefined)));
+    names.forEach((_, iso3) => {
+      if (opened.has(iso3)) return;
+      for (let start = 0, i = 0; i <= made.length; i++) {
+        if (i < made.length && made[i].names.has(iso3)) continue;
+        if (i - start < MIN_NAME_YEARS) made.slice(start, i).forEach(l => l.names.delete(iso3));
+        start = i + 1;
+      }
+    });
+    return new Map(years.map((year, i) => [year, made[i]]));
   };
 
   return {
@@ -83,7 +102,8 @@ function bubbleScene(st) {
     async prepare(w, h, scale) {
       [width, height] = [w, h];
       view = drawBubblePlot(settings, w, h);
-      layoutAt = layoutsOf(years, layout);
+      const layouts = makeLayouts();
+      layoutAt = layoutsOf(years, year => layouts.get(year));
       names.forEach((_, iso3) => trails.set(iso3, opened.has(iso3) ? trailPoints(view, iso3) : []));
       const image = await imageOfSvg(view.svg);
       axes = document.createElement("canvas");
@@ -151,15 +171,23 @@ function bubbleScene(st) {
         ctx.stroke();
       });
 
-      ctx.globalAlpha = 1;
       setFont(ctx, 10, 800);
       names.forEach((color, iso3) => {
         const d = current.get(iso3);
-        if (!d || d.r < 1) return;
-        const name = shortName(iso3, 16);
-        const isRight = d.x + d.r + 3 + ctx.measureText(name).width <= innerW; // else on the left of its bubble
-        ctx.textAlign = isRight ? "left" : "right";
-        haloText(ctx, name, d.x + (isRight ? 1 : -1) * (d.r + 3), d.y + 3.5, color);
+        const [a, b] = [from.names.get(iso3), to.names.get(iso3)];
+        if (!d || !(a || b)) return;
+        const [start, end] = [a || b, b || a];
+        ctx.globalAlpha = mix(a ? 1 : 0, b ? 1 : 0, f);
+        const line = f < 0.5 ? start.line : end.line;
+        if (line) {
+          ctx.strokeStyle = color;
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(d.x + line[0], d.y + line[1]);
+          ctx.lineTo(d.x + line[2], d.y + line[3]);
+          ctx.stroke();
+        }
+        haloText(ctx, shortName(iso3, 16), d.x + mix(start.x, end.x, f), d.y + mix(start.y, end.y, f), color);
       });
       ctx.restore();
     }

@@ -2,6 +2,7 @@
 embedded snapshot; d3 still comes from the CDN."""
 import functools
 import http.server
+import itertools
 import json
 import os
 import re
@@ -9,6 +10,7 @@ import sys
 import threading
 from datetime import date
 from pathlib import Path
+from xml.etree import ElementTree
 
 import pytest
 from playwright.sync_api import sync_playwright
@@ -821,6 +823,57 @@ def test_bubble_chart_as_mp4(open_app):
     name, data = make_video(page, "bubble", "Wide", "10 s")
     assert name.startswith("life-expectancy-vs-gdp-per-capita-") and name.endswith(".mp4")
     assert data[4:8] == b"ftyp" and b"avc1" in data and b"avcC" in data
+
+
+SVG = "{http://www.w3.org/2000/svg}"
+
+
+@pytest.mark.parametrize("view, window, texts", [
+    ("#m=gdppc&w=ITA,KOR", WINDOWS, ["Italy · South Korea — GDP per capita", "South Korea", "Orbis Terrarum"]),
+    ("#m=gdppc&w=ITA,IND&b=lifeexp,gdppc,1,0,1", ".tool-bubble", ["Life exp. vs GDP/capita", "India", "Orbis Terrarum"]),
+    ("#m=lifeexp&k=top", ".tool-rank", ["Highest Life expectancy", "#1", "Orbis Terrarum"]),
+])
+def test_charts_as_svg(open_app, view, window, texts):
+    """The file has to work without the page: no CSS variables, nothing that only reacts to the pointer."""
+    page = open_app(view, charts=False)
+    page.wait_for_selector(f"{window} .popup-chart-box svg")
+    page.wait_for_timeout(1000)
+    page.locator(f"{window} .popup-dl").first.click()
+    with page.expect_download() as download:
+        page.click(".dl-menu [data-f='svg']")
+    assert download.value.suggested_filename.endswith(".svg")
+    content = Path(download.value.path()).read_text(encoding="utf-8")
+    root = ElementTree.fromstring(content.encode())
+    assert root.tag == f"{SVG}svg" and float(root.get("width")) >= 420
+    found = ["".join(node.itertext()) for node in root.iter(f"{SVG}text")]
+    assert not set(texts) - set(found)
+    assert any(text.startswith("Source") for text in found)
+    assert not re.search(r"var\(--|transparent|display: *none|cursor|paint-order|NaN", content)
+
+
+def test_names_beside_bubbles_never_overlap(open_app):
+    page = open_app("#m=gdppc&w=ITA,KOR,CHN,USA,IND&b=lifeexp,gdppc,1,0,1")
+    measure = """svg => {
+        const box = node => { const b = node.getBBox(); return [b.x, b.y, b.x + b.width, b.y + b.height]; };
+        return { plot: box(svg.querySelector("rect[fill='#ffffff']")), names: [...svg.querySelectorAll("text[paint-order]")].map(box) };
+    }"""
+    for year in (1960, 1987, 2009, 2024):
+        set_year(page, year)
+        page.wait_for_timeout(900)
+        found = page.locator(".tool-bubble .popup-chart-box svg").evaluate(measure)
+        assert len(found["names"]) == 5
+        assert all(found["plot"][0] <= box[0] and box[2] <= found["plot"][2] + 1 for box in found["names"])
+        for one, other in itertools.combinations(found["names"], 2):
+            wide, high = (min(one[i + 2], other[i + 2]) - max(one[i], other[i]) for i in (0, 1))
+            assert wide <= 1 or high <= 1, (year, one, other)
+
+
+def test_phones_download_svg(open_app):
+    page = open_app("#m=gdppc&w=ITA", **PHONE)
+    page.locator(f"{WINDOWS} .popup-opts").tap()
+    with page.expect_download() as download:
+        page.tap("#ph-panel button:text-is('SVG')")
+    assert download.value.suggested_filename == "italy-gdp-per-capita.svg"
 
 
 def test_country_charts_have_no_video(open_app):

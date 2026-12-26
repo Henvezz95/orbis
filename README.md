@@ -42,7 +42,7 @@ An interactive 3D globe and atlas of over 2,000 world and subnational indicators
 - **Historical context:** wars, famines, disasters and global shocks are marked on the charts alongside detected single-year anomalies
 
 ### Export & sharing
-- **Images, data & video:** export any chart as PNG or CSV (with full source citations and data notes), and render MP4 or GIF animations of bubble charts and bar chart races directly in the browser — nothing is uploaded
+- **Images, data & video:** export any chart as PNG, SVG or CSV (with full source citations and data notes), and render MP4 or GIF animations of bubble charts and bar chart races directly in the browser — nothing is uploaded
 - **Exact shareable links:** every view (indicator, GDP measure, year, open/docked charts, globe rotation and zoom) is encoded in the URL hash
 
 The name comes from *Theatrum Orbis Terrarum* ("Theatre of the World", 1570), Abraham Ortelius's atlas, considered the first modern atlas.

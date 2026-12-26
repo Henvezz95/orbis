@@ -114,6 +114,7 @@ function renderBubble(st) {
   st.el.querySelector(".bx-x").innerHTML = metricOptionsHTML(st.xKey);
   st.el.querySelector(".bx-measure").style.display = (mX.variants || mY.variants) ? "inline-flex" : "none";
 
+  st.namePlaces = new Map();
   st.view = drawBubblePlot(st, (box.clientWidth || 520) / chartUnit(), (box.clientHeight || 340) / chartUnit());
   box.append(st.view.svg);
   ["x", "y"].forEach(axis => {
@@ -273,18 +274,26 @@ function updateBubbles(st, duration) {
 
   // Labels for countries open in windows (in their series color)
   const labelRows = rows.filter(d => selected.has(d.iso3));
+  const places = st.namePlaces = placeNames(labelRows.map(d => bubbleWithName(v, d, true)), v, st.namePlaces);
+  const nameX = d => v.xScale(d.x) + places.get(d.iso3).x;
+  const nameY = d => v.yScale(d.y) + places.get(d.iso3).y;
+  const lines = v.labelsG.selectAll("line").data(labelRows.filter(d => places.get(d.iso3).line), d => d.iso3);
+  lines.exit().remove();
+  const linesNow = lines.enter().append("line").attr("stroke-width", 1).merge(lines).attr("stroke", d => selected.get(d.iso3));
+  const lineMove = linesNow.transition().duration(duration).ease(playTimer ? d3.easeLinear : d3.easeCubicOut);
+  ["x1", "y1", "x2", "y2"].forEach((name, i) => lineMove.attr(name, d => (i % 2 ? v.yScale(d.y) : v.xScale(d.x)) + places.get(d.iso3).line[i]));
   const lab = v.labelsG.selectAll("text").data(labelRows, d => d.iso3);
   lab.exit().remove();
   lab.enter().append("text")
     .attr("font-size", "10px").attr("font-weight", "800")
     .attr("stroke", "#ffffff").attr("stroke-width", 3).attr("paint-order", "stroke")
-    .attr("x", d => v.xScale(d.x)).attr("y", d => v.yScale(d.y))
+    .attr("x", nameX).attr("y", nameY)
     .merge(lab)
     .attr("fill", d => selected.get(d.iso3))
     .text(d => shortName(d.iso3, 16))
     .transition().duration(duration).ease(playTimer ? d3.easeLinear : d3.easeCubicOut)
-    .attr("x", d => v.xScale(d.x) + Math.max(2, v.rScale(d.pop)) + 3)
-    .attr("y", d => v.yScale(d.y) + 3.5);
+    .attr("x", nameX)
+    .attr("y", nameY);
 
   // Trails (Gapminder style) for countries open in windows: path up to the shown year
   const trails = labelRows.map(d => ({ iso3: d.iso3, color: selected.get(d.iso3), pts: trailPoints(v, d.iso3).filter(p => p[2] <= year) }));
@@ -302,6 +311,57 @@ function updateBubbles(st, duration) {
     dots.enter().append("circle").attr("r", 1.7).merge(dots)
       .attr("cx", p => p[0]).attr("cy", p => p[1]).attr("fill", d.color).attr("opacity", 0.6);
   });
+}
+
+// ----- Names beside bubbles, also in videos (20_video_scenes.js) -----
+const NAME_SIDES = [[1, 0], [-1, 0], [0, -1], [0, 1], [1, -1], [1, 1], [-1, -1], [-1, 1]]; // right, left, above, below, corners
+const NAME_H = 11;
+const nameWidth = text => text.length * 6.1; // 10 px monospace
+
+const bubbleWithName = (v, d, must) => ({
+  id: d.iso3, text: shortName(d.iso3, 16), must, x: v.xScale(d.x), y: v.yScale(d.y), r: Math.max(2, v.rScale(d.pop))
+});
+
+// Finds a place for each name where it covers no other name, the first ones first; further from the bubble, with a
+// line to it, only if there is no room beside it. A name that "must" be there takes the best place even if none is
+// free, the others are left out. "before" is the result for the previous year: a name changes side only if that is
+// worth it. Returns id -> { side, x, y, line }: the start of the text and the ends of the line, as seen from the
+// centre of the bubble.
+function placeNames(bubbles, { innerW, innerH }, before = new Map()) {
+  const plot = [0, 0, innerW, innerH];
+  const shared = (a, b) => Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1]));
+  const options = new Map(bubbles.map(d => {
+    const w = nameWidth(d.text);
+    const old = before.get(d.id);
+    return [d.id, [0, 12, 24, 38].flatMap(far => NAME_SIDES.map(([sx, sy], i) => {
+      const reach = (d.r + 3) * (sx && sy ? 0.75 : 1) + far;
+      const left = d.x + (sx > 0 ? reach : sx < 0 ? -reach - w : -w / 2);
+      const top = d.y + sy * (reach + (sx ? 0 : NAME_H / 2)) - NAME_H / 2;
+      const box = [left, top, left + w, top + NAME_H];
+      const touched = bubbles.filter(o => o !== d
+        && Math.hypot(Math.max(left - o.x, 0, o.x - box[2]), Math.max(top - o.y, 0, o.y - box[3])) < o.r).length;
+      const side = `${sx},${sy},${far}`;
+      const cost = touched * 2 + (old && old.side !== side ? 3 : 0) + i * 0.2 + far * 0.2;
+      return { box, side, far, sx, sy, cost, outside: 1 - shared(box, plot) / (w * NAME_H) };
+    }))];
+  }));
+  const chosen = new Map();
+  for (let round = 0; round < 3; round++) { // after the first round, a name can make room for a later one
+    bubbles.forEach(d => {
+      const others = Array.from(chosen).filter(([id]) => id !== d.id).map(([, o]) => o.box);
+      const hidden = o => o.outside + d3.sum(others, box => shared(o.box, box)) / (nameWidth(d.text) * NAME_H);
+      const best = d3.least(options.get(d.id), o => hidden(o) * 100 + o.cost);
+      if (d.must || hidden(best) < 0.02) chosen.set(d.id, best);
+      else chosen.delete(d.id);
+    });
+  }
+  return new Map(bubbles.filter(d => chosen.has(d.id)).map(d => {
+    const { box, side, far, sx, sy } = chosen.get(d.id);
+    const [x, y] = [box[0] - d.x, box[1] - d.y];
+    const length = Math.hypot(sx, sy);
+    const line = far ? [sx * d.r / length, sy * d.r / length, sx > 0 ? x - 1 : sx < 0 ? x + box[2] - box[0] + 1 : 0, y + (sx ? NAME_H / 2 : sy < 0 ? NAME_H : 0)] : null;
+    return [d.id, { side, x, y: y + 9, line }];
+  }));
 }
 
 // The way of a place through the chart: [x, y, year] for every year with both values

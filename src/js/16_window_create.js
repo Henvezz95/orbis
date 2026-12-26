@@ -16,7 +16,7 @@ function createWindow(countries, pos) {
         <span class="popup-metric"></span>
       </div>
       <div class="popup-actions">
-        <button class="popup-dl" title="Download as PNG image or CSV data">&#10515;</button>
+        <button class="popup-dl" title="Download as PNG or SVG image, or CSV data">&#10515;</button>
         <button class="popup-add" title="Add a ${level.one}${level.isRegions ? "" : " or a group, such as the EU,"} to compare (or Shift+click it on the globe)">+</button>
         <button class="popup-place" title="Place it on half or a quarter of the screen (or drag it to an edge)" aria-label="Layout">${LAYOUT_ICON}</button>
         <button class="popup-opts" title="Chart options" aria-label="Chart options">${OPTIONS_ICON}</button>
