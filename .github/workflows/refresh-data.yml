@@ -42,6 +42,8 @@ jobs:
             echo "No changes in the data"
             exit 0
           fi
+          python scripts/render_media.py
+          git add site/og-image.png docs/media/
           git commit -m "Refresh data ($(cat raw/fetched_on.txt))"
           git push
           # A push made with the workflow token does not start other workflows

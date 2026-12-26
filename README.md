@@ -1,25 +1,53 @@
-# orbis.exe
+# Orbis Terrarum — World Indicators Atlas
 
-An interactive 3D globe of world indicators since 1960. **[Open the app](https://henvezz95.github.io/orbis/)**
+[![Build, test and deploy](https://github.com/Henvezz95/orbis/actions/workflows/deploy.yml/badge.svg)](https://github.com/Henvezz95/orbis/actions/workflows/deploy.yml)
+[![Refresh data](https://github.com/Henvezz95/orbis/actions/workflows/refresh-data.yml/badge.svg)](https://github.com/Henvezz95/orbis/actions/workflows/refresh-data.yml)
+[![Update README media](https://github.com/Henvezz95/orbis/actions/workflows/update-media.yml/badge.svg)](https://github.com/Henvezz95/orbis/actions/workflows/update-media.yml)
 
-![orbis.exe](site/og-image.png)
+An interactive 3D globe and atlas of over 2,000 world and subnational indicators since 1960. **[Open the app →](https://henvezz95.github.io/orbis/)**
 
-- GDP, GDP per capita, fertility, child mortality, life expectancy, HDI and median age, plus about 1,500 World Bank indicators and over 550 from Our World in Data: climate, energy, food and harvests, forests, causes of death, vaccines, democracy, religion, wars and more
-- The (i) under a chart says what an indicator measures, how the figures were made and which errors of the source were left out
-- Public finances from the IMF: debt, deficit, spending, revenue and interest, with recorded years only
-- About 740 states, provinces and regions of 56 countries with 17 OECD indicators, and 300 smaller European regions with 12 from Eurostat, each comparable with its country
-- Two lists organise everything: the places (the world, the world's regions, Europe's regions, one country's regions) and the indicators, grouped by theme. Star the indicators you use; one search finds places and indicators together
-- The indicator and the year stay the same when you change place, for example from the United States to its 51 states
-- Every chart, image and CSV file credits its source, with a link to the publisher
-- Chart windows that dock like on a desktop: half the screen at an edge, a quarter in a corner, all of it at the top; or all charts arranged side by side, with the globe in the remaining space
-- On phones, and tablets under 1000 px of width: a full-screen globe with a resizable sheet of charts (swipe between them, hold one to merge or move it), full screen and home-screen install
-- Compare up to 8 countries, or groups such as the EU, G7, BRICS and ASEAN, with 3D arcs linking each country to its chart
-- Microstates and small islands as dots you can click
-- Gapminder-style bubble chart with trend line and R², and a bar chart race, animated over time
-- Wars, famines and economic crises marked on the charts
-- PNG and CSV export, videos (MP4 or GIF) of the bubble chart and the rankings made in the browser, and links that restore the exact view
+![Orbis Terrarum](site/og-image.png)
 
-The name comes from *Theatrum Orbis Terrarum* (1570), Abraham Ortelius's atlas.
+**Try a live view:**
+[Gapminder bubble chart](https://henvezz95.github.io/orbis/#m=gdppc&w=ITA,KOR,CHN,USA,IND&b=lifeexp,gdppc,1,0,1) ·
+[GDP bar chart race](https://henvezz95.github.io/orbis/#m=gdp&k=top) ·
+[US states GDP/capita](https://henvezz95.github.io/orbis/#m=oe_gdppc&w=US06;US48,US36,USA&r=97,-39,2.8) ·
+[Europe's regions](https://henvezz95.github.io/orbis/#m=eu_gdp&w=ITC4;FR10,DE21,ES51&r=-10,-48,3.2) ·
+[G7 public debt (IMF)](https://henvezz95.github.io/orbis/#m=imf:debt&w=ITA,JPN,USA,FRA,DEU,GBR,CAN) ·
+[EU vs USA vs China vs India (PPP)](https://henvezz95.github.io/orbis/#m=gdp&g=ppp&w=EUU,USA,CHN,IND)
+
+## What it does
+
+### Data & coverage
+- **2,000+ indicators since 1960:** built-in GDP (nominal, real and PPP), GDP per capita, fertility, child mortality, life expectancy, HDI, median age and population, plus ~1,500 World Bank WDI indicators and 550+ charts from Our World in Data (climate, energy, food and harvests, forests, causes of death, vaccines, democracy, religion, wars and more)
+- **Public finances from the IMF:** public debt, deficit, spending, revenue and interest, with recorded years only
+- **Subnational regions:** ~740 states, provinces and regions across 56 countries with 17 OECD indicators, and ~300 smaller European regions with 12 Eurostat indicators — each comparable directly with its country
+- **Countries, microstates and blocs:** compare up to 8 places or groups (EU, Eurozone, G7, BRICS, ASEAN, OECD, NATO, continents, income groups), with microstates and small islands rendered as clickable dots
+
+### Views & charts
+- **Desktop windowing:** floating chart windows with 3D arcs linking each place to its chart, edge/corner docking (half, quarter, full screen), or side-by-side auto-arrangement beside the globe
+- **Gapminder bubble chart & bar chart race:** scatter any two indicators (with population-sized bubbles, trails, trend line and R²) or animate rankings over time
+- **Unified navigation:** two lists organise places and indicators by theme, with starred shortcuts and one search box that finds countries, regions, groups and indicators together; indicator and year stay in sync when switching between a country and its regions
+- **Mobile & tablet layout:** on phones and tablets under 1,000 px wide, a full-screen globe with a resizable bottom sheet of charts (swipe between cards, hold one to merge or reorder) and home-screen install (PWA)
+
+![Animated bubble chart exported as GIF](docs/media/bubble-chart.gif)
+
+| Subnational regions (US states vs USA) | Phone layout |
+| --- | --- |
+| ![Subnational regions view](docs/media/regions.png) | <img src="docs/media/mobile.png" alt="Mobile layout" width="240" /> |
+
+### Data integrity
+- **Transparent provenance:** the `(i)` under a chart explains what the indicator measures, how group or gap-filled figures were computed, which source errors were removed, and what disputed borders mean for the numbers
+- **Recorded years only:** silent UN population projections and IMF forecasts are stripped out rather than plotted as history
+- **Historical context:** wars, famines, disasters and global shocks are marked on the charts alongside detected single-year anomalies
+
+### Export & sharing
+- **Images, data & video:** export any chart as PNG or CSV (with full source citations and data notes), and render MP4 or GIF animations of bubble charts and bar chart races directly in the browser — nothing is uploaded
+- **Exact shareable links:** every view (indicator, GDP measure, year, open/docked charts, globe rotation and zoom) is encoded in the URL hash
+
+The name comes from *Theatrum Orbis Terrarum* ("Theatre of the World", 1570), Abraham Ortelius's atlas, considered the first modern atlas.
+
+---
 
 ## Development
 
@@ -29,9 +57,7 @@ Building needs only Python 3.10+, with no packages to install:
 python scripts/build.py --serve   # http://localhost:8000, rebuilds on change
 ```
 
-The result is `dist/index.html`, a single page with the code and data inside, plus files that are
-downloaded only when needed: one for each list of regions (`regions.json`, `world-regions.json`) and
-one for each further indicator (`world-regions/`, `imf/`). It loads d3, earcut and the country shapes from a CDN. Every push to `main` is tested and deployed to GitHub Pages.
+The result is `dist/index.html`, a single page with the code, embedded country shapes and core data snapshot inside, plus files that are downloaded only when needed: one for each list of regions (`regions.json`, `world-regions.json`) and one for each further indicator (`world-regions/`, `imf/`, `un/`, `groups.json`). External libraries (`d3`, `topojson-client`, plus `earcut` for WebGL and `mp4-muxer` / `gifenc` for video export) are loaded from jsDelivr. Every push to `main` is tested and deployed to GitHub Pages.
 
 | Path | Contents |
 | --- | --- |
@@ -49,11 +75,12 @@ one for each further indicator (`world-regions/`, `imf/`). It loads d3, earcut a
 | `data/world_regions.json`, `data/world_region_map.json` | The world's regions: data and boundaries (generated) |
 | `data/groups.json`, `data/small_places.json` | Groups of countries that can join a comparison, and places shown as dots (edit by hand) |
 | `data/group_values.json`, `data/group_rules.json`, `data/group_ages.json` | Figures of the groups, and how to combine their members (generated) |
-| `data/notes.json` | Notes behind the "i" under a chart: contested, joined or calculated figures (edit by hand, always with a source) |
+| `data/notes.json` | Notes behind the `(i)` under a chart: contested, joined or calculated figures (edit by hand, always with a source) |
 | `data/world_bank_notes.json` | The World Bank's remarks on single countries, for the same notes (generated) |
 | `data/imf.json`, `data/un.json` | Public finances, and what the World Bank does not have, such as the figures for Taiwan (generated) |
 | `data/indicators.json`, `data/owid_catalogue.json` | Data snapshot and chart details (generated) |
-| `scripts/` | Build, download and data preparation |
+| `scripts/` | Build, download, data preparation and media rendering |
+| `site/`, `docs/media/` | PWA icons, Open Graph image (`site/og-image.png`) and README previews (`docs/media/`) |
 
 The JS files share one scope, so there are no imports. To add a built-in indicator, add its
 source in `scripts/fetch_data.py` and `scripts/prepare_data.py`, then an entry with its theme in
@@ -64,8 +91,8 @@ The globe is a canvas (`src/js/07_globe_canvas.js`). While it moves, the graphic
 WebGL (`07_globe_webgl.js`); without WebGL, the canvas does both. On phones, charts more than a screen
 away are redrawn later (`16_window_refresh.js`): redraw charts through `whenNear()`.
 
-GitHub Pages allows about 100 GB of downloads a month, so weight matters. The page is about 0.55 MB
-compressed; larger data belongs in a file of its own, downloaded when someone opens it.
+GitHub Pages allows about 100 GB of downloads a month, so weight matters. The page is about 0.59 MB
+gzipped (~2.0 MB raw); larger data belongs in a file of its own, downloaded when someone opens it.
 
 ### Borders
 
@@ -94,6 +121,17 @@ pip install -r requirements-dev.txt
 playwright install chromium
 pytest
 ```
+
+### README media & Open Graph image
+
+`site/og-image.png` and the previews in `docs/media/` (`regions.png`, `mobile.png`, `bubble-chart.gif`) are generated automatically from the built app using Playwright:
+
+```sh
+python scripts/render_media.py              # regenerate all screenshots and GIF
+python scripts/render_media.py --only og    # or a subset: og, regions, mobile, gif
+```
+
+In CI, `.github/workflows/update-media.yml` regenerates and commits them whenever `src/` or map/event files change on `main`, and `.github/workflows/refresh-data.yml` regenerates them alongside monthly data refreshes.
 
 ### Refreshing the data
 

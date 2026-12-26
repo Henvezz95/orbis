@@ -143,8 +143,8 @@ async function exportPng(st) {
   const legendH = legend.length ? 18 * Math.ceil(legend.length / 3) + 4 : 0;
   const W = Math.max(w + pad * 2, 420);
   const mono = EXPORT_FONT;
-  const brand = "orbis.exe";
-  const creditLines = wrapText(source, Math.floor((W - pad * 2 - 70) / 5.75)); // 5.75 px per letter
+  const brand = "Orbis Terrarum";
+  const creditLines = wrapText(source, Math.floor((W - pad * 2 - 100) / 5.75)); // 5.75 px per letter
   const footH = 12 + 12 * creditLines.length;
   const H = headH + h + legendH + footH + pad;
   const canvas = document.createElement("canvas");

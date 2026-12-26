@@ -350,7 +350,7 @@ async function loadOwid(entry) {
 
 // load() returns downloaded values, open() a finished metric
 const PROVIDERS = {
-  regionFile: { name: "orbis.exe", open: entry => openRegionIndicator(entry) },
+  regionFile: { name: "Orbis Terrarum", open: entry => openRegionIndicator(entry) },
   owid: { name: "Our World in Data", load: loadOwid },
   imf: { name: "the IMF", load: loadImf },
   wb: { name: "World Bank", load: loadWorldBank }

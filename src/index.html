@@ -3,17 +3,17 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>orbis.exe — Orbis Terrarum · World Indicators Atlas (1960–{{LAST_YEAR}})</title>
-  <meta name="description" content="Interactive 3D globe of world indicators since 1960: GDP, fertility, child mortality, life expectancy, HDI, emissions, energy, democracy and ~1,600 more indicators." />
+  <title>Orbis Terrarum — World Indicators Atlas (1960–{{LAST_YEAR}})</title>
+  <meta name="description" content="Interactive 3D globe of 2,000+ world and subnational indicators since 1960 (World Bank, Our World in Data, IMF, UN, OECD, Eurostat). Compare countries, regions and blocs, animate bubble charts and bar chart races, and export PNG, CSV, MP4 or GIF." />
   <meta property="og:type" content="website" />
-  <meta property="og:title" content="orbis.exe — World Indicators Atlas" />
-  <meta property="og:description" content="Explore, compare and animate world indicators since 1960 on an interactive globe." />
+  <meta property="og:title" content="Orbis Terrarum — World Indicators Atlas" />
+  <meta property="og:description" content="Explore, compare and animate 2,000+ world and regional indicators since 1960 on an interactive 3D globe." />
   <meta property="og:url" content="{{SITE_URL}}" />
   <meta property="og:image" content="{{SITE_URL}}og-image.png" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="theme-color" content="#eef0ec" />
   <meta name="mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-title" content="orbis.exe" />
+  <meta name="apple-mobile-web-app-title" content="Orbis Terrarum" />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="apple-touch-icon" href="icon-180.png" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%231f242b'/%3E%3Cg fill='none' stroke='%23fafaf6' stroke-width='2'%3E%3Ccircle cx='16' cy='16' r='10' fill='%23e03c28'/%3E%3Cellipse cx='16' cy='16' rx='4.5' ry='10'/%3E%3Cpath d='M6 16h20'/%3E%3C/g%3E%3C/svg%3E" />
@@ -28,8 +28,8 @@
     <header class="top-bar">
       <div class="brand">
         <span class="brand-dot"></span>
-        <span class="brand-name" title="Orbis terrarum: &ldquo;the circle of the lands&rdquo;, after Abraham Ortelius&rsquo;s Theatrum Orbis Terrarum (1570), considered the first modern atlas">orbis.exe</span>
-        <span class="brand-sub">— Orbis Terrarum · World Indicators Atlas</span>
+        <span class="brand-name" title="Orbis terrarum: &ldquo;the circle of the lands&rdquo;, after Abraham Ortelius&rsquo;s Theatrum Orbis Terrarum (1570), considered the first modern atlas">Orbis Terrarum</span>
+        <span class="brand-sub">— World Indicators Atlas</span>
       </div>
 
       <div class="controls-row">
@@ -214,7 +214,7 @@
           <tr><td>Years</td><td>Recorded years only, no projections or forecasts. Many of the World Bank&rsquo;s population figures after 2023 are UN projections, so most countries end there; those with statistics of their own go on. One exception: GDP per person after 2023 is the World Bank&rsquo;s, and in many countries it divides by the projected population</td></tr>
           <tr><td>Gaps</td><td>The World Bank comes first. Countries and years that it does not have come from the IMF or the UN, if their figures agree with its own in the nearest years; the <i class="notes-btn">i</i> says which. Some gaps stay open, because what other sources have is not good enough: GDP of North Korea, of Cuba after 2020 and of Yemen after 2018, for example</td></tr>
           <tr><td>Errors</td><td>A few values in the downloads from Our World in Data cannot be true, such as 6,990% of people or spending below zero. They are left out, and the <i class="notes-btn">i</i> says which and why. Unusual values that are possible stay. In lists of events, such as earthquakes or satellites, a year without an entry counts as zero</td></tr>
-          <tr><td>Groups</td><td>A published figure comes first: the World Bank&rsquo;s, or one from the IMF or Our World in Data. Without one, orbis.exe combines the members, only for years when all of them have data. A published total is kept when it includes projections for less than 1% of the group&rsquo;s people: this is why the EU goes on after 2023, although Cyprus has only projections. Members are those of today, in every year. BRICS includes Saudi Arabia, as in the group&rsquo;s own list</td></tr>
+          <tr><td>Groups</td><td>A published figure comes first: the World Bank&rsquo;s, or one from the IMF or Our World in Data. Without one, Orbis Terrarum combines the members, only for years when all of them have data. A published total is kept when it includes projections for less than 1% of the group&rsquo;s people: this is why the EU goes on after 2023, although Cyprus has only projections. Members are those of today, in every year. BRICS includes Saudi Arabia, as in the group&rsquo;s own list</td></tr>
           <tr><td>Averages</td><td>Weighted, so that they describe the group as a whole and a large country counts more than a small one. The weight depends on the indicator: life expectancy by population, child mortality by births, public debt by GDP. Median age is worked out from the ages of all the people</td></tr>
           <tr><td>Territories</td><td>Sources count disputed territories in different ways, and sometimes the population and the GDP of one country cover different areas. The figures stay as published, and the notes say what they cover. This applies to China, Cyprus, Georgia, Israel, Moldova, Morocco, Palestine, Russia, Serbia, Sudan, Tanzania and Ukraine, among others</td></tr>
           <tr><td>Small places</td><td>Too small for the map, so they are dots. Vatican City has only its population: the World Bank does not cover it, and for 500 people the UN&rsquo;s other figures rest on assumptions</td></tr>
@@ -230,7 +230,7 @@
           <tr><td>Years</td><td>Today&rsquo;s borders in every year, as in most of the sources: they give Ukraine a population from 1960, long before its independence</td></tr>
         </table>
         <p class="help-about">Every chart, image and CSV file names its source, with a link to the publisher&rsquo;s own page. Snapshot of {{SNAPSHOT_DATE}}, plus live downloads from the World Bank and Our World in Data. These organisations do not endorse this app. The list of wars and crises was compiled by hand and is not complete.</p>
-        <p class="help-about"><b>orbis.exe</b> takes its name from <i>Theatrum Orbis Terrarum</i> (&ldquo;Theatre of the World&rdquo;), Abraham Ortelius&rsquo;s 1570 atlas, considered the first modern atlas. <a href="https://github.com/Henvezz95/orbis" target="_blank" rel="noopener">Source code</a></p>
+        <p class="help-about"><b>Orbis Terrarum</b> takes its name from <i>Theatrum Orbis Terrarum</i> (&ldquo;Theatre of the World&rdquo;), Abraham Ortelius&rsquo;s 1570 atlas, considered the first modern atlas. <a href="https://github.com/Henvezz95/orbis" target="_blank" rel="noopener">Source code</a></p>
       </div>
     </div>
   </div>

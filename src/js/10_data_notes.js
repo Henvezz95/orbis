@@ -67,7 +67,7 @@ function groupRemarks(m, id) {
     return [`The group’s own figure, published by ${origin.by === "World Bank" ? "the World Bank" : origin.by}. The figures of the countries have other sources.`];
   }
   if (origin) {
-    return [`The sources have no figure for this group, so orbis.exe calculates one: ${ruleText(origin.rule, [id], true)}, only for the years when all of them have data.`];
+    return [`The sources have no figure for this group, so Orbis Terrarum calculates one: ${ruleText(origin.rule, [id], true)}, only for the years when all of them have data.`];
   }
   const entry = store.get(m.dataKey).get(id);
   const limit = BUNDLE.lastRecorded[codeOf(m)];

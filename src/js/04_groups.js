@@ -206,7 +206,7 @@ function groupCredits(metrics, ids) {
       if (by) return { short: `${names}: ${by}`, full: `${names}: ${full}` };
       return {
         short: `${names}: ${ruleText(rule, same)}`,
-        full: `${names}: calculated by orbis.exe, ${ruleText(rule, same, true)}, for years when all have data`
+        full: `${names}: calculated by Orbis Terrarum, ${ruleText(rule, same, true)}, for years when all have data`
       };
     });
   });

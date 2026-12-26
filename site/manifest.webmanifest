@@ -1,7 +1,7 @@
 {
-  "name": "orbis.exe — World Indicators Atlas",
-  "short_name": "orbis.exe",
-  "description": "Explore, compare and animate world indicators since 1960 on an interactive globe.",
+  "name": "Orbis Terrarum — World Indicators Atlas",
+  "short_name": "Orbis Terrarum",
+  "description": "Explore, compare and animate 2,000+ world and regional indicators since 1960 on an interactive 3D globe.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
