@@ -248,16 +248,18 @@ def test_regional_values_are_read_strictly():
 
 
 def test_implausible_regional_values_are_dropped():
-    series = {f"A{i:03}": {year: 1.5 for year in range(2000, 2010)} for i in range(300)}
-    series["A000"][2005] = 0.0
+    series = {f"A{i:03}": {year: 1.5 for year in range(2010, 2020)} for i in range(300)}
+    series["A000"][2015] = 0.0
+    series["A003"] = {2000: 1.5, 2001: 1.5}  # too old to compare
     ids, country_of = {code: code for code in series}, {code: "AAA" for code in series}
-    entry = {"key": "eu_fertility", "limits": [0.3, 10], "leave_out": [{"places": "A002", "from": 2008, "why": "a reason"}]}
+    entry = {"key": "eu_fertility", "limits": [0.3, 10], "leave_out": [{"places": "A002", "from": 2018, "why": "a reason"}]}
     content = prepare(entry, series, {}, ids, country_of)
     assert content["series"]["A000"][6] is None and content["series"]["A001"][6] == 1.5
     assert len(content["series"]["A002"]) == 1 + 8
-    assert content["removed"] == [["2005", "The source has 0, which is not plausible", "A000"], ["2008–2009", "a reason", "A002"]]
+    assert content["removed"] == [["2015", "The source has 0, which is not plausible", "A000"], ["2018–2019", "a reason", "A002"]]
+    assert "A003" not in content["series"]
     with pytest.raises(ValueError):
-        prepare(entry, {code: {2000: 0.0} for code in series}, {}, ids, country_of)
+        prepare(entry, {code: {2010: 0.0} for code in series}, {}, ids, country_of)
 
 
 def test_refresh_guard():

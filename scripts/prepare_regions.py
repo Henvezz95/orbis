@@ -12,7 +12,7 @@ from collections import Counter, defaultdict
 from datetime import date
 
 from common import DATA, YEAR_MAX, fetch
-from region_data import (EUROSTAT, FORECAST, Attempts, flag_list, from_first_good_year, load_list, pack, remove_unlisted,
+from region_data import (EUROSTAT, FORECAST, LATEST_FROM, Attempts, flag_list, from_first_good_year, load_list, pack, remove_unlisted,
                          removed_list, rounded_to, without_errors, write_indicator)
 
 API = "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data"
@@ -24,7 +24,7 @@ MIN_REGIONS = 200
 def read_table(table: dict) -> tuple[dict, dict]:
     """({geo: {year: value}}, {geo: {year: flags}}) from a JSON-stat table with one value per place and year."""
     extra = {d: n for d, n in zip(table["id"], table["size"]) if n > 1 and d not in ("geo", "time")}
-    if extra or table["id"][-2:] != ["geo", "time"]:
+    if extra or table["id"].index("geo") > table["id"].index("time"):
         raise ValueError(f"unexpected dimensions {extra or table['id']}")
     places, years = ({position: code for code, position in table["dimension"][d]["category"]["index"].items()}
                      for d in ("geo", "time"))
@@ -77,12 +77,14 @@ def read_indicator(entry: dict) -> tuple[dict, dict, str]:
         values = combine(parts, lambda pair: pair[0] / pair[1] * entry.get("times", 1) if pair[1] else None)
         values = {place: {y: v for y, v in series.items() if v is not None} for place, series in values.items()}
         flags = join_flags(parts)
+    elif "times" in entry:
+        values = {place: {year: value * entry["times"] for year, value in series.items()} for place, series in values.items()}
     return values, flags, updated
 
 
 def prepare(entry: dict, values: dict, flags: dict, ids: dict, country_of: dict) -> dict:
     """The content of the indicator's file: known places, plausible values, from the first year with enough regions."""
-    values = {ids[geo]: series for geo, series in values.items() if geo in ids}
+    values = {ids[geo]: series for geo, series in values.items() if geo in ids and series and max(series) >= LATEST_FROM}
     flags = {ids[geo]: years for geo, years in flags.items() if geo in ids}
     values, removed = without_errors(entry, values, country_of)
     is_region = lambda place: place in country_of

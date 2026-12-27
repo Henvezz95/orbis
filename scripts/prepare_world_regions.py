@@ -16,7 +16,7 @@ from collections import Counter, defaultdict
 from datetime import date
 
 from common import DATA, YEAR_MAX, DownloadError, fetch
-from region_data import (FORECAST, OECD, Attempts, flag_list, load_list, load_series, pack,
+from region_data import (FORECAST, LATEST_FROM, OECD, Attempts, flag_list, load_list, load_series, pack,
                          remove_unlisted, removed_list, report_jumps, rounded_to, unpack, without_errors, write_indicator, years_text)
 
 # The latest version of a table; the two empty places are the reference area and the type of territory.
@@ -32,7 +32,6 @@ CONVERSIONS = [
     {"key": "real", "table": "DSD_REG_ECO@DF_GDP", "select": "GDP._T.Q.USD_PPP_PS"},
     {"key": "ppp", "table": "DSD_REG_ECO@DF_GDP", "select": "GDP._T.V.USD_PPP_PS"}
 ]
-LATEST_FROM = 2010  # series that end earlier are too old to compare with the others
 MIN_REGIONS = 300   # fewer means that something changed at the source
 # The OECD's marks for single figures, in Eurostat's letters
 MARKS = {"B": "b", "D": "d", "U": "u", "E": "e", "I": "e", "P": "p", "F": FORECAST}

@@ -7,6 +7,7 @@ What is wrong goes to "leave_out" in the list of indicators, with the reason. It
   outside    a national figure that is not between those of the country's regions (rates and averages only)
   far away   a country whose regions are all far from those of the other countries
 """
+import itertools
 import json
 import statistics
 import sys
@@ -36,7 +37,7 @@ def review(entry: dict, values: dict, country_of: dict) -> list:
     members = defaultdict(list)
     for place in regions:
         members[country_of[place]].append(place)
-    changes = [abs(series[y] - series[y - 1]) for series in regions.values() for y in series if y - 1 in series]
+    changes = [abs(series[b] - series[a]) for series in regions.values() for a, b in itertools.pairwise(sorted(series))]
     usual = statistics.median(changes) or statistics.mean(changes) or 1e-9
     spread = statistics.pstdev([series[max(series)] for series in regions.values()])
     found = []

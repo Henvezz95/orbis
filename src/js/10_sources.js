@@ -15,7 +15,7 @@ const BUILT_IN_SOURCES = {
 function sourceOf(m) {
   let detail = m.sourceText || BUNDLE.meta.sources[m.dataKey] || "";
   if (m.source) return { ...m.source, detail };
-  const eurostat = detail.match(/^Eurostat, table (\w+)/);
+  const eurostat = detail.match(/^Eurostat, tables? (\w+)/);
   if (eurostat) {
     return { name: "Eurostat", detail, url: `https://ec.europa.eu/eurostat/databrowser/view/${eurostat[1]}/default/table` };
   }

@@ -207,7 +207,7 @@ def region_source(name: str, entry: dict, updated: str) -> str:
     tables = [entry["table"], *([entry["per"]["table"]] if isinstance(entry.get("per"), dict) and "table" in entry["per"] else [])]
     credit = f"; {entry['credit']}" if "credit" in entry else ""
     if name == EUROSTAT:
-        return f"Eurostat, table {' and '.join(tables)} (updated {updated}){credit}"
+        return f"Eurostat, table{'s' if len(tables) > 1 else ''} {' and '.join(tables)} (updated {updated}){credit}"
     return f"OECD ({updated[:4]}), Regions, Cities and Local Areas database, table {tables[0].split(',')[0]} (downloaded {updated}){credit}"
 
 

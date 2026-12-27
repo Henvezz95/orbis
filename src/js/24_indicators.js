@@ -43,10 +43,10 @@ const NAMED_COLORS = {
   bad: d3.interpolateOrRd
 };
 
-// format: "percent", "dollar", "temperature" (a change in °C), "degrees" or "number"
+// format: "percent", "dollar", "euro", "temperature" (a change in °C), "degrees" or "number"
 function inferDisplay(format, values, { warmLimit, isWhole, theme, colors, scale }) {
   const isPct = format === "percent";
-  const isUsd = format === "dollar";
+  const currency = { dollar: "$", euro: "€" }[format];
   const sorted = values.slice().sort(d3.ascending);
   const lo = d3.quantileSorted(sorted, 0.05);
   const hi = d3.quantileSorted(sorted, 0.95);
@@ -80,8 +80,8 @@ function inferDisplay(format, values, { warmLimit, isWhole, theme, colors, scale
 
   const isTemperature = format === "temperature";
   const number = format === "degrees" ? (v => `${v.toFixed(1)} °C`) : isWhole ? wholeNumber : plainNumber;
-  const fmt = isTemperature ? signedDegrees(2) : isUsd ? (v => fmtCompact(v, "$")) : isPct ? (v => `${number(v)}%`) : number;
-  const fmtAxis = isTemperature ? (v => `${axisNumber(v)}°`) : isUsd ? (v => fmtCompactAxis(v, "$")) : isPct ? (v => `${axisNumber(v)}%`) : format === "degrees" ? (v => `${axisNumber(v)}°`) : axisNumber;
+  const fmt = isTemperature ? signedDegrees(2) : currency ? (v => (Math.abs(v) < 1000 ? currency + plainNumber(v) : fmtCompact(v, currency))) : isPct ? (v => `${number(v)}%`) : number;
+  const fmtAxis = isTemperature ? (v => `${axisNumber(v)}°`) : currency ? (v => fmtCompactAxis(v, currency)) : isPct ? (v => `${axisNumber(v)}%`) : format === "degrees" ? (v => `${axisNumber(v)}°`) : axisNumber;
   const maxAbs = d3.max(values, v => Math.abs(v));
   return {
     color,

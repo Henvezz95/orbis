@@ -48,7 +48,7 @@
     "child_mortality": "SH.DYN.MORT$",
     "inflation": "FP.CPI.TOTL.ZG$",
     "budget": "imf:(debt|balance|spending|revenue)$",
-    "region_gdp": "(eu|oe)_gdp",
+    "region_gdp": "(eu|oe)_(gdp|gva|productivity|investment)",
     "eurostat": "eu_",
     "region_ghg": "oe_ghg$"
   },

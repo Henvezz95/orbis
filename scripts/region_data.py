@@ -4,8 +4,8 @@ data/eurostat_indicators.json and data/oecd_indicators.json are written by hand,
   key, table, select   where the figures are: the table, and the selection of its other dimensions
                        (a list of selections is added up)
   minus                another selection that is subtracted (Eurostat only)
-  per, times           divided by another selection ({"table", "select"}, or "population" for a place's
-                       people), and multiplied by this number
+  per                  divided by another selection ({"table", "select"}, or "population" for a place's people)
+  times                multiplied by this number
   limits               [lowest, highest] possible value; others are errors of the source and are left out
   leave_out            [{"places": "IN30 COL*", "from": 2014, "to": 2016, "why": "..."}], other errors;
                        "COL*" is a country with all its regions, "COL+" only its regions. Shown behind the "i"
@@ -30,6 +30,7 @@ EUROSTAT, OECD = "eurostat_indicators.json", "oecd_indicators.json"
 FOLDERS = {EUROSTAT: DATA / "regions", OECD: DATA / "world_regions"}
 MAX_IMPLAUSIBLE = 0.01
 MAX_FAILED = 0.1  # share of the indicators that a refresh may leave as they were
+LATEST_FROM = 2010  # series that end earlier are too old to compare with the others
 MIN_FIRST_YEAR_COVERAGE = 0.4  # start a series once this share of its regions reports
 
 # What the publishers say about single figures: Eurostat's letters, and the OECD's when they mean the same
