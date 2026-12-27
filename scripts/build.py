@@ -303,6 +303,8 @@ def render_page() -> str:
         "{{LAST_YEAR}}": str(built.year - 1),
         "{{SNAPSHOT_DATE}}": f"{built.day} {built:%b %Y}",
         "{{OWID_CHARTS}}": str(len(load_json("owid_catalogue.json"))),
+        "{{EUROSTAT_INDICATORS}}": str(len(load_json("eurostat_indicators.json"))),
+        "{{OECD_INDICATORS}}": str(len(load_json("oecd_indicators.json"))),
         "{{CSS}}": join_sources(SRC / "css", "*.css", 0),
         "{{JS}}": join_sources(SRC / "js", "*.js", 0),
         "{{DATA}}": data,

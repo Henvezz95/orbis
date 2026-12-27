@@ -4,7 +4,7 @@
 [![Refresh data](https://github.com/Henvezz95/orbis/actions/workflows/refresh-data.yml/badge.svg)](https://github.com/Henvezz95/orbis/actions/workflows/refresh-data.yml)
 [![Update README media](https://github.com/Henvezz95/orbis/actions/workflows/update-media.yml/badge.svg)](https://github.com/Henvezz95/orbis/actions/workflows/update-media.yml)
 
-An interactive 3D globe and atlas of over 2,000 world and subnational indicators since 1960. **[Open the app →](https://henvezz95.github.io/orbis/)**
+An interactive 3D globe and atlas of 2,000+ indicators for the world's countries, and almost 200 for the regions inside them. **[Open the app →](https://henvezz95.github.io/orbis/)**
 
 ![Orbis Terrarum](site/og-image.png)
 
@@ -13,6 +13,8 @@ An interactive 3D globe and atlas of over 2,000 world and subnational indicators
 [GDP bar chart race](https://henvezz95.github.io/orbis/#m=gdp&k=top) ·
 [US states GDP/capita](https://henvezz95.github.io/orbis/#m=oe_gdppc&w=US06;US48,US36,USA&r=97,-39,2.8) ·
 [Europe's regions](https://henvezz95.github.io/orbis/#m=eu_gdp&w=ITC4;FR10,DE21,ES51&r=-10,-48,3.2) ·
+[Hot days around the world](https://henvezz95.github.io/orbis/#m=oe_hot_days&w=US48,ITH5,ES61) ·
+[Young adults with a degree in Europe](https://henvezz95.github.io/orbis/#m=eu_degree_young&r=-12,-50,3.2) ·
 [G7 public debt (IMF)](https://henvezz95.github.io/orbis/#m=imf:debt&w=ITA,JPN,USA,FRA,DEU,GBR,CAN) ·
 [EU vs USA vs China vs India (PPP)](https://henvezz95.github.io/orbis/#m=gdp&g=ppp&w=EUU,USA,CHN,IND)
 
@@ -21,7 +23,9 @@ An interactive 3D globe and atlas of over 2,000 world and subnational indicators
 ### Data & coverage
 - **2,000+ indicators since 1960:** built-in GDP (nominal, real and PPP), GDP per capita, fertility, child mortality, life expectancy, HDI, median age and population, plus ~1,500 World Bank WDI indicators and 550+ charts from Our World in Data (climate, energy, food and harvests, forests, causes of death, vaccines, democracy, religion, wars and more)
 - **Public finances from the IMF:** public debt, deficit, spending, revenue and interest, with recorded years only
-- **Subnational regions:** ~740 states, provinces and regions across 56 countries with 17 OECD indicators, and ~300 smaller European regions with 12 Eurostat indicators — each comparable directly with its country
+- **The world's regions:** 76 OECD indicators for ~740 states, provinces and regions in 56 countries: the economy and what each region lives on, work, education, health, population, crime, and a climate section with temperature, hot days, heat stress, rain, soil moisture, fires, emissions, electricity and waste
+- **Europe's regions:** 119 Eurostat indicators for ~300 smaller regions, among them pay and working hours, poverty and housing costs, causes of death, doctors and hospital beds, internet use, crime, cars and flights, tourism, land use and farm animals
+- **One place, three levels:** a region compares directly with others and with its country, and the same indicator stays selected when you go from countries to regions, wherever both have it
 - **Countries, microstates and blocs:** compare up to 8 places or groups (EU, Eurozone, G7, BRICS, ASEAN, OECD, NATO, continents, income groups), with microstates and small islands rendered as clickable dots
 
 ### Views & charts
@@ -39,7 +43,8 @@ An interactive 3D globe and atlas of over 2,000 world and subnational indicators
 | ![Animated bubble chart exported as GIF](docs/media/bubble-chart.gif) | <img src="docs/media/mobile.png" alt="Phone layout" width="300" /> |
 
 ### Data integrity
-- **Transparent provenance:** the `(i)` under a chart explains what the indicator measures, how group or gap-filled figures were computed, which source errors were removed, and what disputed borders mean for the numbers
+- **An `(i)` for every indicator, at every level:** what it measures, where it comes from (with a link to the table), how group or gap-filled figures were computed, and what disputed borders mean for the numbers. For regions it also gives the publisher's remarks on single years, such as a break in the series or an estimate
+- **Errors left out, not hidden:** new data is compared with other sources, with its own country and with the years around it. Regions swapped in a table, figures in the wrong unit or zeros that stand for "missing" are removed, and the `(i)` says which years and why
 - **Recorded years only:** silent UN population projections and IMF forecasts are stripped out rather than plotted as history
 - **Historical context:** wars, famines, disasters and global shocks are marked on the charts alongside detected single-year anomalies
 
@@ -47,7 +52,7 @@ An interactive 3D globe and atlas of over 2,000 world and subnational indicators
 - **Lessons in the app itself:** at the top of Help, a drawn hand shows how to combine charts, add groups such as the EU or ASEAN, open the other charts, move through the years, go from countries to regions, star indicators, and save or share. It uses the real buttons, so it always matches the app; afterwards, keep the result or go back to your own charts
 
 ### Export & sharing
-- **Images, data & video:** save any chart as PNG, JPG or SVG, or its data as CSV, always with its sources, and render MP4 or GIF animations of bubble charts, bar chart races and distributions directly in the browser — nothing is uploaded. Shape (16:9, 4:3, 1:1, 9:16), size up to 4K, light or dark theme and a transparent background are up to you, and the chart is redrawn for them. The map can be saved the same way, or embedded in another site
+- **Images, data & video:** save any chart as PNG, JPG or SVG, or its data as CSV, always with its sources, and render MP4 or GIF animations of bubble charts, bar chart races and distributions directly in the browser — nothing is uploaded. One window for all formats: shape (16:9, 4:3, 1:1, 9:16), size up to 4K, light or dark theme and a transparent background are up to you, and the chart is redrawn for them. The map can be saved the same way, or embedded in another site
 - **Exact shareable links:** every view (indicator, GDP measure, year, open/docked charts, globe rotation and zoom) is encoded in the URL hash
 
 The name comes from *Theatrum Orbis Terrarum* ("Theatre of the World", 1570), Abraham Ortelius's atlas, considered the first modern atlas.
@@ -62,7 +67,7 @@ Building needs only Python 3.10+, with no packages to install:
 python scripts/build.py --serve   # http://localhost:8000, rebuilds on change
 ```
 
-The result is `dist/index.html`, a single page with the code, embedded country shapes and core data snapshot inside, plus files that are downloaded only when needed: the list of indicators (`catalogue.json`), real and PPP GDP (`metrics/`), one for each list of regions (`regions.json`, `world-regions.json`) and one for each further indicator (`regions/`, `world-regions/`, `imf/`, `un/`, `groups.json`). External libraries (`d3`, `topojson-client`, plus `earcut` for WebGL and `mp4-muxer` / `gifenc` for video export) are loaded from jsDelivr. Every push to `main` is tested and deployed to GitHub Pages.
+The result is `dist/index.html`, a single page with the code, embedded country shapes and core data snapshot inside, plus files that are downloaded only when needed: the list of indicators (`catalogue.json`), real and PPP GDP (`metrics/`), one for each map of regions with its main indicators (`regions.json`, `world-regions.json`), one for each other regional indicator (`regions/`, `world-regions/`), and the figures of the IMF, the UN and the groups (`imf/`, `un/`, `groups.json`). External libraries (`d3`, `topojson-client`, plus `earcut` for WebGL and `mp4-muxer` / `gifenc` for video export) are loaded from jsDelivr. Every push to `main` is tested and deployed to GitHub Pages.
 
 | Path | Contents |
 | --- | --- |
@@ -76,8 +81,10 @@ The result is `dist/index.html`, a single page with the code, embedded country s
 | `data/owid_review.csv` | The other charts: which are already in the app under another name, and why the rest is not |
 | `data/region_names.json`, `data/world_region_names.json` | Short names and other search terms for regions (edit by hand) |
 | `data/world_region_shapes.json` | Which map shapes make up each OECD region (edit by hand) |
-| `data/regions.json`, `data/region_map.json` | European regions: data and boundaries (generated) |
-| `data/world_regions.json`, `data/world_region_map.json` | The world's regions: data and boundaries (generated) |
+| `data/eurostat_indicators.json`, `data/oecd_indicators.json` | The regional indicators, one line each: table, checks, errors left out and the text behind the `(i)` (edit by hand) |
+| `data/regions/`, `data/world_regions/` | Their figures, one file per indicator (generated) |
+| `data/regions.json`, `data/region_map.json` | European regions: names and boundaries (generated) |
+| `data/world_regions.json`, `data/world_region_map.json` | The world's regions: names, currency conversions and boundaries (generated) |
 | `data/groups.json`, `data/small_places.json` | Groups of countries that can join a comparison, and places shown as dots (edit by hand) |
 | `data/group_values.json`, `data/group_rules.json`, `data/group_ages.json` | Figures of the groups, and how to combine their members (generated) |
 | `data/notes.json` | Notes behind the `(i)` under a chart: contested, joined or calculated figures (edit by hand, always with a source) |
@@ -89,7 +96,7 @@ The result is `dist/index.html`, a single page with the code, embedded country s
 
 The JS files share one scope, so there are no imports. To add a built-in indicator, add its
 source in `scripts/fetch_data.py` and `scripts/prepare_data.py`, then an entry with its theme in
-`src/js/03_metrics.js`. New data should become a line in one of the two lists
+`src/js/03_metrics.js`. Regional indicators need no code (see [Regional indicators](#regional-indicators)). New data should become a line in one of the two lists
 (`src/js/32_places_and_indicators.js`), not a new button.
 
 The globe is a canvas (`src/js/07_globe_canvas.js`). While it moves, the graphics chip draws it with
@@ -100,8 +107,9 @@ The guide (`src/js/37_guide.js`) is a list of lessons, each with captions and wh
 such as `hand.press(...)`. To add one, write its steps for both layouts and its result in `LESSONS` in
 `tests/test_app.py`: the tests play every lesson to its end, on a computer and on a phone.
 
-GitHub Pages allows about 100 GB of downloads a month, so weight matters. The page is about 0.43 MB
-gzipped (~1.3 MB raw); larger data belongs in a file of its own, downloaded when someone opens it.
+GitHub Pages allows about 100 GB of downloads a month, so weight matters. The page is about 0.42 MB
+gzipped (~1.4 MB raw); the maps of Europe's and the world's regions add 0.14 and 0.28 MB when opened, and each
+regional indicator 10 to 80 KB. Larger data belongs in a file of its own, downloaded when someone opens it.
 The page asks for each file by the fingerprint of its content (`?v=...`), and `site/sw.js` keeps it for
 the next visit: a corrected figure reaches everyone at once, and an unchanged file is not downloaded again.
 
@@ -157,9 +165,31 @@ python scripts/fetch_data.py      # downloads to raw/, takes a few minutes
 python scripts/prepare_data.py    # rewrites data/indicators.json
 python scripts/prepare_groups.py  # the same for groups of countries, rewrites data/group_values.json
 python scripts/prepare_owid.py    # checks every chart, rewrites data/owid_catalogue.json
-python scripts/prepare_regions.py # downloads regional data, rewrites data/regions.json
-python scripts/prepare_world_regions.py # the same from the OECD, rewrites data/world_regions.json
+python scripts/prepare_regions.py # Eurostat's regional indicators, rewrites data/regions/
+python scripts/prepare_world_regions.py # the OECD's, rewrites data/world_regions/
 ```
+
+The last two take names of indicators, to download only those: `python scripts/prepare_regions.py eu_beds`.
+If a table cannot be downloaded or looks wrong, its indicators keep the file they have; if that happens to
+more than a tenth of them, the refresh stops.
+
+### Regional indicators
+
+Every indicator of Europe's regions (Eurostat) and of the world's regions (OECD) is a line in
+`data/eurostat_indicators.json` or `data/oecd_indicators.json`. To add one:
+
+1. Write its line: the table and the selection, the possible values (`limits`), its name, theme, group and
+   unit, and what it measures (`about`, the text behind the `(i)`). `world` and `oecd` name the same indicator
+   for countries and in the other list. All fields are explained at the top of `scripts/region_data.py`.
+2. Download it with `prepare_regions.py` or `prepare_world_regions.py` and its key.
+3. Look for errors: `python scripts/review_regions.py <key>` lists values far from the years around them,
+   whole countries that jump, regions that change places in one year, national figures outside those of their
+   own regions, and countries far from all others. Many are real (a pandemic, a heat wave, a census): check
+   them against another source before leaving anything out.
+4. What is wrong goes to `leave_out`, with the places, the years and the reason, which the app shows.
+
+Its figures get a file of their own, so a new indicator does not make the page heavier. Indicators with fewer than
+200 (Eurostat) or 300 (OECD) regions are refused.
 
 Our World in Data has thousands of charts, many of them a World Bank indicator under another name.
 `scripts/review_owid.py` compares their values with everything in the app and writes what it finds to
@@ -197,8 +227,7 @@ October, and the IMF asks for permission before regular automatic downloads. Aft
 
 `scripts/prepare_region_map.py` is only needed when Eurostat publishes a new NUTS version
 (region boundaries change about every three years), and `scripts/prepare_world_region_map.py` when the
-OECD changes its regions; the second needs shapely and Node.js. Errors found in the OECD tables are
-listed, with the reason, in `scripts/prepare_world_regions.py`.
+OECD changes its regions; the second needs shapely and Node.js.
 
 ## Data and credits
 
@@ -209,8 +238,8 @@ listed, with the reason, in `scripts/prepare_world_regions.py`.
 | [IMF](https://data.imf.org/en/datasets/IMF.RES:WEO) | *World Economic Outlook* and *Public Finances in Modern History* | [Free with attribution](https://www.imf.org/en/about/copyright-and-terms); commercial use needs permission |
 | [UNDP](https://hdr.undp.org) | Human Development Index | [CC BY 3.0 IGO](https://hdr.undp.org/copyright-and-terms-use) |
 | [United Nations](https://population.un.org/wpp/) | World Population Prospects | CC BY 3.0 IGO |
-| [Eurostat](https://ec.europa.eu/eurostat) | European regions | [CC BY 4.0](https://ec.europa.eu/eurostat/help/copyright-notice) |
-| [OECD](https://www.oecd.org/en/topics/regions-cities-and-local-statistics) | The world's regions (*Regions, Cities and Local Areas* database) | [Free to use with attribution](https://www.oecd.org/en/about/terms-conditions.html); adapted, not an official OECD view |
+| [Eurostat](https://ec.europa.eu/eurostat) | Europe's regions: 119 indicators from 64 tables | [CC BY 4.0](https://ec.europa.eu/eurostat/help/copyright-notice) |
+| [OECD](https://www.oecd.org/en/topics/regions-cities-and-local-statistics) | The world's regions: 76 indicators from 36 tables of the *Regions, Cities and Local Areas* database | [Free to use with attribution](https://www.oecd.org/en/about/terms-conditions.html); adapted, not an official OECD view |
 | [World Bank Official Boundaries](https://datacatalog.worldbank.org/search/dataset/0038272/world-bank-official-boundaries) | Countries and disputed areas; adapted | CC BY 4.0 |
 | [Natural Earth](https://www.naturalearthdata.com) | Regions outside Europe, Antarctica, southern Kuril Islands | Public domain |
 | [geoBoundaries](https://www.geoboundaries.org) | Costa Rica, and part of Indonesia (BPS, WFP and OCHA) | Public domain; CC BY 3.0 IGO |
