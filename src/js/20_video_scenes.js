@@ -493,10 +493,9 @@ function drawFrame(ctx, scene, frame, position) {
   });
   setFont(ctx, 9, 700);
   ctx.fillStyle = colors.ink;
-  const brand = "Orbis Terrarum";
-  ctx.fillText(brand, PICTURE_PAD, y + 1);
-  const brandW = ctx.measureText(brand).width;
+  ctx.fillText(BRAND, PICTURE_PAD, y + 1);
+  const brandW = ctx.measureText(BRAND).width;
   ctx.fillStyle = colors.muted;
   setFont(ctx, 9);
-  ctx.fillText("henvezz95.github.io/orbis", PICTURE_PAD + brandW + 10, y + 1);
+  ctx.fillText(REPO_ADDRESS, PICTURE_PAD + brandW + 10, y + 1);
 }

@@ -52,7 +52,7 @@ An interactive 3D globe and atlas of 2,000+ indicators for the world's countries
 - **Lessons in the app itself:** at the top of Help, a drawn hand shows how to combine charts, add groups such as the EU or ASEAN, open the other charts, move through the years, go from countries to regions, star indicators, and save or share. It uses the real buttons, so it always matches the app; afterwards, keep the result or go back to your own charts
 
 ### Export & sharing
-- **Images, data & video:** save any chart as PNG, JPG or SVG, or its data as CSV, always with its sources, and render MP4 or GIF animations of bubble charts, bar chart races and distributions directly in the browser — nothing is uploaded. One window for all formats: shape (16:9, 4:3, 1:1, 9:16), size up to 4K, light or dark theme and a transparent background are up to you, and the chart is redrawn for them. The map can be saved the same way, or embedded in another site
+- **Images, data & video:** save any chart as PNG, JPG or SVG, or its data as CSV, always with its sources, and render MP4 or GIF animations of bubble charts, bar chart races and distributions directly in the browser — nothing is uploaded. One window for all formats: shape (16:9, 4:3, 1:1, 9:16), size up to 4K, light or dark theme and a transparent background are up to you, and the chart is redrawn for them. The map can be saved the same way, or embedded in another site. The same window gives a link that opens only that chart, or only the map
 - **Exact shareable links:** every view (indicator, GDP measure, year, open/docked charts, globe rotation and zoom) is encoded in the URL hash
 
 The name comes from *Theatrum Orbis Terrarum* ("Theatre of the World", 1570), Abraham Ortelius's atlas, considered the first modern atlas.

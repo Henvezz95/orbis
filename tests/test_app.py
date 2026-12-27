@@ -1134,6 +1134,26 @@ def test_pictures_have_the_chosen_shape_and_colours(open_app, view, window):
     assert page.evaluate("document.querySelector('#globe').toDataURL()") == before  # the page is as it was
 
 
+@pytest.mark.parametrize("window, left", [(WINDOWS, [1, 0]), (".tool-bubble", [0, 1]), ("map", [0, 0])], ids=["lines", "bubbles", "map"])
+def test_links_can_open_a_single_chart(open_app, window, left):
+    page = open_app("#m=gdppc&w=ITA,KOR;USA&y=2010&b=lifeexp,gdppc,1,0,1")
+    page.wait_for_selector(".tool-bubble .popup-chart-box circle")
+    page.evaluate("() => { navigator.clipboard.writeText = async text => { window.copied = text; }; }")
+    open_save_window(page, window)
+    page.click(".save-link .save-btn:text-is('Copy link')")
+    link = page.evaluate("window.copied")
+    other = open_app("#" + link.split("#")[1], charts=False)
+    other.wait_for_timeout(1500)
+    assert [other.locator(WINDOWS).count(), other.locator(".tool-bubble").count()] == left
+    assert other.inner_text("#legend-year") == "2010"
+
+
+def test_pictures_name_the_repository(open_app):
+    page = open_app("#m=gdppc&w=ITA")
+    _, svg = save_picture(page, WINDOWS, "SVG")
+    assert "Orbis Terrarum" in svg.decode() and "github.com/Henvezz95/orbis" in svg.decode()
+
+
 def test_tall_rankings_show_more_places(open_app):
     page = open_app("#m=lifeexp&k=top", charts=False)
     page.wait_for_selector(".tool-rank g.rk")
@@ -1159,6 +1179,10 @@ def test_phones_can_share_a_video(open_app):
     page.wait_for_selector(".save-stage canvas")
     page.tap(".save-btn:text-is('Share…')")
     page.wait_for_function("window.shared && window.shared.endsWith('.png')")
+    page.evaluate("() => { navigator.share = async data => { window.link = data.url; }; }")
+    page.tap(".save-btn:text-is('Share link…')")
+    assert "k=top" in page.evaluate("window.link")
+    page.evaluate("() => { navigator.share = async data => { window.shared = data.files[0].name; }; }")
     choose(page, "GIF", "10 s")
     page.tap(".save-btn.main")
     page.wait_for_selector(".save-stage img", timeout=120000)

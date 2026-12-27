@@ -96,7 +96,11 @@ async function openSaveWindow(st) {
   closeBtn.title = "Close";
   head.append(closeBtn);
   const [body, stage, options, actions] = ["body", "stage", "options", "actions"].map(name => makeEl("div", `save-${name}`));
-  body.append(stage, options, actions);
+  const linkButton = makeEl("button", "save-btn", canShareLinks() ? "Share link…" : "Copy link");
+  linkButton.addEventListener("click", () => sharePart(st));
+  const link = makeEl("div", "save-actions save-link", makeEl("span", "save-note", `Or a link that opens only this ${st ? "chart" : "map"} in the app`));
+  link.append(linkButton);
+  body.append(stage, options, actions, link);
   win.append(head, body);
   saveEl.replaceChildren(win);
   saveEl.classList.add("open");

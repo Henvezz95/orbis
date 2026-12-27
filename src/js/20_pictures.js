@@ -96,6 +96,13 @@ function redrawnChart(st, w, h) {
   return { svg: chartBox.querySelector("svg"), copy };
 }
 
+// Below the sources in every picture and video: where they come from
+const BRAND = "Orbis Terrarum";
+const REPO_ADDRESS = "github.com/Henvezz95/orbis";
+const BRAND_H = 15;
+
+const chartTitle = st => (st.kind ? st.pngTitle() : `${st.countries.map(c => countryNames.get(c) || c).join(" · ")} — ${st.metric.label}`);
+
 // The picture of a chart window, or null if it has no data. "shape" is one of SHAPES; without a size
 // it is that of the chart on the page. Transparent: without paper, to put on a coloured slide
 function chartPicture(st, { shape, theme, transparent }) {
@@ -108,10 +115,10 @@ function chartPicture(st, { shape, theme, transparent }) {
     const room = width - pad * 2;
     const ruler = document.createElement("canvas").getContext("2d");
     const m = st.metric || activeMetric;
-    const title = st.kind ? st.pngTitle() : `${st.countries.map(c => countryNames.get(c) || c).join(" · ")} — ${m.label}`;
+    const title = chartTitle(st);
     const legend = st.kind ? st.pngLegend()
       : st.countries.length > 1 ? st.countries.map(c => ({ color: seriesColor(st, c), text: countryNames.get(c) || c })) : [];
-    const letters = Math.floor((room - 100) / 5.75); // 5.75 px each; the name of the app is beside the last line
+    const letters = Math.floor(room / 5.75); // 5.75 px each
     let credit = wrapText(st.kind ? st.pngSource() : creditText([m], st.countries), letters);
     if (shape.w && credit.length > 4) {
       credit = wrapText(st.kind === "bubble" ? sourceNames(bubbleMetrics(st)) : sourceNames([m], st.countries), letters);
@@ -125,7 +132,7 @@ function chartPicture(st, { shape, theme, transparent }) {
       : `${shown.scaleNote ? shown.scaleNote.long : m.unit}${viewYear !== null ? ` · marker at ${viewYear}` : ""}`);
     const subtitleLines = shown => wrapText(textBelow(shown), Math.floor(room / 6.65)).slice(0, 2); // 11 px
     const headH = 19 + 17 * titleLines.length + 14 * subtitleLines(st).length;
-    const footH = (legendRows.length ? 18 * legendRows.length + 4 : 0) + 12 + 12 * credit.length + pad;
+    const footH = (legendRows.length ? 18 * legendRows.length + 4 : 0) + 12 + 12 * credit.length + BRAND_H + pad;
     const chartH = shape.h ? shape.h * size - headH - footH : +onPage.getAttribute("height");
     const height = headH + chartH + footH;
     const { svg: chart, copy } = redrawnChart(st, room, chartH);
@@ -151,9 +158,9 @@ function chartPicture(st, { shape, theme, transparent }) {
       svg.append("rect").attr("x", pad + x).attr("y", y - 8).attr("width", 10).attr("height", 10).attr("fill", legend[i].color);
       write(legend[i].text, pad + x + 15, y + 1, 10.5, "var(--text)", 400, room - 15);
     }));
-    // The full credit on the left, the name of the app on the right
-    write("Orbis Terrarum", width - pad, height - 12, 10, "var(--text)", 700).attr("text-anchor", "end");
-    credit.forEach((line, i) => write(line, pad, height - 12 - 12 * (credit.length - 1 - i), 9.5, "var(--muted)"));
+    credit.forEach((line, i) => write(line, pad, height - 12 - BRAND_H - 12 * (credit.length - 1 - i), 9.5, "var(--muted)"));
+    write(BRAND, pad, height - 12, 10, "var(--text)", 700);
+    write(REPO_ADDRESS, pad + ruler.measureText(BRAND).width + 10, height - 12, 9.5, "var(--muted)");
     return {
       name: slug(title), title, width, height, svg: svg.node(),
       async paint(ctx, scale) {
@@ -187,10 +194,10 @@ function mapPicture({ shape, theme, transparent }) {
   const pad = PICTURE_PAD;
   const width = shape.w || (mapMode === "flat" || phone.on ? 800 : 640);
   const room = width - pad * 2;
-  const credit = wrapText(creditText([m]), Math.floor((room - 100) / 5.75));
+  const credit = wrapText(creditText([m]), Math.floor(room / 5.75));
   const titleLines = wrapText(`${m.label} (${viewYear === null ? "latest" : viewYear})`, Math.floor(room / 8.5)).slice(0, 2);
   const headH = 33 + 17 * titleLines.length;
-  const footH = 46 + 12 * credit.length + 12;
+  const footH = 46 + 12 * credit.length + BRAND_H + 12;
   const place = mapPlace(shape, room, shape.h && shape.h - headH - footH);
   const height = headH + place.h + footH;
   return {
@@ -242,10 +249,9 @@ function mapPicture({ shape, theme, transparent }) {
         write(m.fmtAxis(v), pad + p * barW, y + barH + 12, 9.5, "--muted");
       });
       ctx.textAlign = "left";
-      credit.forEach((line, i) => write(line, pad, height - 12 - 12 * (credit.length - 1 - i), 9.5, "--muted"));
-      ctx.textAlign = "right";
-      write("Orbis Terrarum", width - pad, height - 12, 10, "--text", 700);
-      ctx.textAlign = "left";
+      credit.forEach((line, i) => write(line, pad, height - 12 - BRAND_H - 12 * (credit.length - 1 - i), 9.5, "--muted"));
+      write(BRAND, pad, height - 12, 10, "--text", 700);
+      write(REPO_ADDRESS, pad + ctx.measureText(BRAND).width + 10, height - 12, 9.5, "--muted");
     }
   };
 }
