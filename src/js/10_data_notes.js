@@ -91,8 +91,10 @@ const andYears = years => years.replace(/, ([^,]*)$/, " and $1");
 function regionRemarks(m, id) {
   const isHere = places => places.split(" ").some(place => place === id || place === `${m.countryOf.get(id) || id}*`);
   const marks = m.flags.filter(([, , places]) => isHere(places));
+  const leftOut = (list, minor) => list.filter(([, , places]) => isHere(places)).map(([years, why]) => ({ text: `Left out: ${andYears(years)}. ${why}.`, minor }));
   return [
-    ...m.removedPlaces.filter(([, , places]) => isHere(places)).map(([years, why]) => ({ text: `Left out: ${andYears(years)}. ${why}.` })),
+    ...leftOut(m.removedPlaces, false),
+    ...leftOut(m.notShown, true),
     ...(marks.length ? [{
       text: marks.map(([mark, years]) => REGION_MARKS[mark](andYears(years))).join(" "),
       minor: marks.every(([mark]) => MINOR_MARKS.includes(mark))

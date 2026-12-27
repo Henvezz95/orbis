@@ -15,7 +15,7 @@ from check_refresh import find_problems  # noqa: E402
 from prepare_group_rules import natural_rule  # noqa: E402
 from prepare_groups import combine, projection_limit  # noqa: E402
 from prepare_regions import prepare, read_table  # noqa: E402
-from region_data import EUROSTAT, OECD, flag_list, load_list, load_series, with_corrections  # noqa: E402
+from region_data import ENDS_EARLY, EUROSTAT, FEW_REGIONS, OECD, flag_list, load_list, load_series, with_corrections  # noqa: E402
 from prepare_data import decode, fill_gaps  # noqa: E402
 from prepare_imf import join, last_recorded_year, missing_levels, missing_years, read_coverage, read_weo  # noqa: E402
 from prepare_owid import Unusable, read_columns, without_errors  # noqa: E402
@@ -286,6 +286,9 @@ def test_implausible_regional_values_are_dropped():
     assert len(content["series"]["A002"]) == 1 + 8
     assert content["removed"] == [["2015", "The source has 0, which is not plausible", "A000"], ["2018–2019", "a reason", "A002"]]
     assert "A003" not in content["series"]
+    assert content["not_shown"] == [["2000–2001", ENDS_EARLY, "A003"]]
+    series["A004"][2005] = 1.5  # one region alone does not start the series
+    assert [FEW_REGIONS, "A004"] in [note[1:] for note in prepare(entry, series, {}, ids, country_of)["not_shown"]]
     with pytest.raises(ValueError):
         prepare(entry, {code: {2010: 0.0} for code in series}, {}, ids, country_of)
 
@@ -493,7 +496,7 @@ def test_published_totals_may_include_a_few_projections():
 
 def test_notes_are_about_existing_places_and_indicators():
     notes, remarks, bundle = load("notes.json"), load("world_bank_notes.json"), load("indicators.json")
-    codes = [code for code, *_ in bundle["wdi"]["list"]] + ["medage", "hdi", "imf:debt", *all_series(EUROSTAT), *all_series(OECD)]
+    codes = [code for code, *_ in bundle["wdi"]["list"]] + ["medage", "hdi", "imf:debt", "imf:spending", "imf:revenue", *all_series(EUROSTAT), *all_series(OECD)]
     for topic, pattern in notes["topics"].items():
         assert any(re.match(pattern, code) for code in codes), topic
     regions = {*load("regions.json")["regions"], *load("world_regions.json")["regions"]}

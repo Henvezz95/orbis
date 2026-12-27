@@ -48,6 +48,8 @@
     "child_mortality": "SH.DYN.MORT$",
     "inflation": "FP.CPI.TOTL.ZG$",
     "budget": "imf:(debt|balance|spending|revenue)$",
+    "spending": "imf:(balance|spending)$",
+    "revenue": "imf:revenue$",
     "region_gdp": "(eu|oe)_(gdp|gva|productivity|investment)",
     "eurostat": "eu_",
     "region_ghg": "oe_ghg$"
@@ -178,6 +180,10 @@
       "text": "For single regions this estimate can be far off, mostly where there are large power stations. In 2023 those of West Virginia released 25 tonnes of CO₂ per person according to the United States, and 5 according to this estimate." },
     { "topics": "child_mortality", "sources": "igme",
       "text": "Joined from two sources: the UN (IGME) where it has figures, Gapminder for the years before. The early figures are less certain." },
+    { "place": "GNQ", "topics": "spending", "sources": "imf",
+      "text": "Left out: the years before 1996. The source has spending of up to 595% of GDP then, with a revenue of 20% to 50%, which is not plausible." },
+    { "place": "COL", "topics": "revenue", "sources": "imf",
+      "text": "Left out: the years before 1982. The source has 0.04% of GDP then, and 11% in the next year." },
     { "topics": "budget", "sources": "imf",
       "text": "Joined from two databases of the IMF: the World Economic Outlook and, for earlier years, Public Finances in Modern History. They are joined only where the two agree." }
   ],

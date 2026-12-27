@@ -16,7 +16,7 @@ from collections import Counter, defaultdict
 from datetime import date
 
 from common import DATA, YEAR_MAX, DownloadError, fetch
-from region_data import (FORECAST, LATEST_FROM, OECD, Attempts, flag_list, load_list, load_series, pack,
+from region_data import (ENDS_EARLY, FORECAST, LATEST_FROM, OECD, Attempts, flag_list, load_list, load_series, pack,
                          remove_unlisted, removed_list, report_jumps, rounded_to, unpack, with_corrections, without_errors, write_indicator,
                          years_text)
 
@@ -196,7 +196,7 @@ def name_regions(places: dict) -> dict:
 def prepare(entry: dict, values: dict, flags: dict, country_of: dict, kept: set, population: dict) -> dict:
     """The content of the indicator's file."""
     key = entry["key"]
-    outdated = {place for place, series in values.items() if series and max(series) < LATEST_FROM}
+    outdated = {place: years_text(series) for place, series in values.items() if place in kept and series and max(series) < LATEST_FROM}
     values = {place: {year: value for year, value in series.items() if year >= entry.get("start", START)}
               for place, series in values.items() if place in kept and place not in outdated}
     if entry.get("national_in_shares"):
@@ -224,6 +224,7 @@ def prepare(entry: dict, values: dict, flags: dict, country_of: dict, kept: set,
         "series": {place: pack({year: rounded_to(value / scale, entry.get("digits", 4), entry.get("decimals")) for year, value in series.items()}) for place, series in sorted(values.items())},
         "flags": flag_list(flags, values, country_of),
         "removed": removed_list(removed, values, country_of),
+        "not_shown": removed_list({ENDS_EARLY: outdated}, values, country_of),
         **({"corrected": corrected} if corrected else {})
     }
 

@@ -37,6 +37,9 @@ MAX_IMPLAUSIBLE = 0.01
 MAX_FAILED = 0.1  # share of the indicators that a refresh may leave as they were
 LATEST_FROM = 2010  # series that end earlier are too old to compare with the others
 MIN_FIRST_YEAR_COVERAGE = 0.4  # start a series once this share of its regions reports
+# Not errors, so the "i" stays grey for them
+FEW_REGIONS = "Fewer than four in ten regions have figures for these years"
+ENDS_EARLY = f"There is nothing after {LATEST_FROM - 1} to compare with other places"
 
 # What the publishers say about single figures: Eurostat's letters, and the OECD's when they mean the same
 FLAGS = "bduep"  # break in the series, definition differs, unreliable, estimated, provisional
@@ -147,13 +150,14 @@ def without_errors(entry: dict, values: dict, country_of: dict) -> tuple[dict, d
     return {place: series for place, series in kept.items() if series}, removed
 
 
-def from_first_good_year(values: dict, is_region) -> dict:
-    """Without the first years, when few regions report."""
+def from_first_good_year(values: dict, is_region) -> tuple[dict, dict]:
+    """The values without the first years, when few regions report, and {place: "2001–2003"}: what that leaves out."""
     regions = [series for place, series in values.items() if is_region(place)]
     coverage = Counter(year for series in regions for year in series)
     start = min(year for year, n in coverage.items() if n >= MIN_FIRST_YEAR_COVERAGE * len(regions))
     kept = {place: {year: value for year, value in series.items() if year >= start} for place, series in values.items()}
-    return {place: series for place, series in kept.items() if series}
+    early = {place: years_text(years) for place, series in values.items() if (years := [year for year in series if year < start])}
+    return {place: series for place, series in kept.items() if series}, early
 
 
 def removed_list(removed: dict, values: dict, country_of: dict) -> list:
