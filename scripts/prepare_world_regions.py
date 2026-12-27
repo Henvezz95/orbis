@@ -201,6 +201,9 @@ def prepare(entry: dict, values: dict, flags: dict, country_of: dict, kept: set,
     if entry.get("national_in_shares"):
         values = shares_to_percent(values, country_of)
     values, removed = without_errors(entry, values, country_of)
+    if "regions_only" in entry:
+        for country in set(country_of.values()) & set(values):
+            removed[entry["regions_only"]][country] = years_text(values.pop(country))
     if "national" in entry:
         for country, years in without_odd_totals(entry, values, country_of, population).items():
             print(f"    {key}: national figure of {country} left out for {len(years)} years")

@@ -14,6 +14,7 @@ data/eurostat_indicators.json and data/oecd_indicators.json are written by hand,
   about, notes         what the indicator measures (a text, or a list of paragraphs) and what to know about it,
                        shown behind the "i"
   national             how far a national figure may be from the average of its regions (OECD only)
+  regions_only         why the national figures of the table are not used (OECD only)
   national_in_shares   the source has percentages for regions and shares of one for countries (OECD only)
   credit               added to the source: who made the figures that the publisher uses
   name, theme, group, unit, words, ...   how the app lists it, and which indicator of the countries ("world")
