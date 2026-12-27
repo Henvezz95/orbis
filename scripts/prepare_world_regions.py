@@ -9,6 +9,7 @@ Projections, "not regionalised" remainders and values known to be wrong are left
 import csv
 import io
 import json
+import statistics
 import sys
 import time
 from collections import Counter, defaultdict
@@ -22,7 +23,7 @@ from region_data import (FORECAST, OECD, Attempts, flag_list, load_list, load_se
 # Some tables answer only in the version before the latest one
 API = "https://sdmx.oecd.org/public/rest/data/OECD.CFE.EDS,{table}/A.TL2+CTRY...{selection}"
 QUERY = "?dimensionAtObservation=AllDimensions&format=csvfilewithlabels&startPeriod={start}"
-START = 1995  # earlier years cover few countries, with other borders and definitions
+START = 1995  # earlier years cover few countries, with other borders and definitions, unless an indicator has its own "start"
 PAUSE = 3     # seconds; the OECD limits the number of requests per hour
 
 # GDP at constant prices and at purchasing power parity: the OECD uses one deflator and one PPP per
@@ -46,14 +47,14 @@ def selections_of(entry: dict) -> list:
     return own + ([entry["per"]["select"]] if isinstance(entry.get("per"), dict) else [])
 
 
-def download_table(table: str, selections: list) -> tuple[dict, dict]:
+def download_table(table: str, selections: list, start: int) -> tuple[dict, dict]:
     """{selection: ({place: {year: value}}, {place: {year: flags}})} and {region code: (name, country)}.
 
     One request for all indicators of a table, because the OECD allows few of them.
     """
     parts = [selection.split(".") for selection in selections]
     together = ".".join("" if "" in names else "+".join(sorted(set(names))) for names in zip(*parts))
-    request = lambda name: fetch(API.format(table=name, selection=together) + QUERY.format(start=START), lambda body: b"OBS_VALUE" in body[:3000], attempts=2)
+    request = lambda name: fetch(API.format(table=name, selection=together) + QUERY.format(start=start), lambda body: b"OBS_VALUE" in body[:3000], attempts=2)
     name, _, older = table.partition(",")
     try:
         text = request(name)
@@ -76,7 +77,7 @@ def download_table(table: str, selections: list) -> tuple[dict, dict]:
             if code.endswith("ZZ") or code in LEFT_OUT:
                 continue
             places[code] = (row[column["Reference area"]], row[column["COUNTRY"]])
-        if value in ("", "NaN") or not START <= year <= YEAR_MAX or mark == FORECAST:
+        if value in ("", "NaN") or not start <= year <= YEAR_MAX or mark == FORECAST:
             continue
         for selection, names in zip(selections, parts):
             if any(name and row[i] != name for name, i in zip(names, dimensions)):
@@ -143,6 +144,20 @@ def without_odd_totals(entry: dict, values: dict, country_of: dict, population: 
     return removed
 
 
+def shares_to_percent(values: dict, country_of: dict) -> dict:
+    """National figures that are shares of one, while those of the regions are percentages."""
+    ratios = []
+    for country in set(country_of.values()) & set(values):
+        for year, total in values[country].items():
+            regions = [values[code][year] for code, c in country_of.items() if c == country and year in values.get(code, {})]
+            if total and regions:
+                ratios.append(sum(regions) / len(regions) / total)
+    if not 30 < statistics.median(ratios) < 300:
+        print("    national figures are percentages now: remove national_in_shares")
+        return values
+    return {place: series if place in country_of else {year: value * 100 for year, value in series.items()} for place, series in values.items()}
+
+
 def conversion_factors(nominal: dict, converted: dict, countries: dict) -> dict:
     """{country: {year: converted / nominal}}, after checking that all its regions agree."""
     ratios = defaultdict(list)
@@ -182,7 +197,11 @@ def prepare(entry: dict, values: dict, flags: dict, country_of: dict, kept: set,
     """The content of the indicator's file."""
     key = entry["key"]
     outdated = {place for place, series in values.items() if series and max(series) < LATEST_FROM}
-    values, removed = without_errors(entry, {p: s for p, s in values.items() if p in kept and p not in outdated}, country_of)
+    values = {place: {year: value for year, value in series.items() if year >= entry.get("start", START)}
+              for place, series in values.items() if place in kept and place not in outdated}
+    if entry.get("national_in_shares"):
+        values = shares_to_percent(values, country_of)
+    values, removed = without_errors(entry, values, country_of)
     if "national" in entry:
         for country, years in without_odd_totals(entry, values, country_of, population).items():
             print(f"    {key}: national figure of {country} left out for {len(years)} years")
@@ -198,7 +217,7 @@ def prepare(entry: dict, values: dict, flags: dict, country_of: dict, kept: set,
     report_jumps(key, {p: s for p, s in values.items() if is_region(p)}, entry.get("jump", 0.6))
     scale = entry.get("stored_in", 1)
     return {
-        "series": {place: pack({year: rounded_to(value / scale, entry.get("digits", 4)) for year, value in series.items()}) for place, series in sorted(values.items())},
+        "series": {place: pack({year: rounded_to(value / scale, entry.get("digits", 4), entry.get("decimals")) for year, value in series.items()}) for place, series in sorted(values.items())},
         "flags": flag_list(flags, values, country_of),
         "removed": removed_list(removed, values, country_of)
     }
@@ -209,14 +228,16 @@ def main() -> None:
     indicators = load_list(OECD)
     path = DATA / "world_regions.json"
     entries = [entry for entry in indicators if not wanted or entry["key"] in wanted]
-    tables = defaultdict(list)
+    tables, starts = defaultdict(list), {}
     for entry in entries + ([] if wanted else CONVERSIONS):
-        tables[entry["table"]] += [s for s in selections_of(entry) if s not in tables[entry["table"]]]
+        table = entry["table"]
+        tables[table] += [s for s in selections_of(entry) if s not in tables[table]]
+        starts[table] = min(starts.get(table, 9999), entry.get("start", START))
 
     found, places = {}, {}
     for table, selections in tables.items():
         try:
-            found[table], here = download_table(table, selections)
+            found[table], here = download_table(table, selections, starts[table])
         except DownloadError as err:
             print(f"{table}: {err}")
             continue

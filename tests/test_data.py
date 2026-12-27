@@ -160,7 +160,8 @@ def test_regional_indicators_are_described():
         for entry in entries:
             key = entry["key"]
             assert key.startswith(prefix) and entry["table"], key
-            assert entry["about"].endswith(".") and 20 < len(entry["about"]) < 700, key
+            about = [entry["about"]] if isinstance(entry["about"], str) else entry["about"]
+            assert all(text.endswith(".") and 20 < len(text) < 700 for text in about), key
             assert entry["limits"][0] < entry["limits"][1], key
             assert all(rule["why"] and not rule["why"].endswith(".") for rule in entry.get("leave_out", [])), key
             assert ("name" in entry) != (f'key: "{key}"' in main), key

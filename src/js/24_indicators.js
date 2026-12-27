@@ -36,13 +36,14 @@ const THEME_COLORS = {
 const NAMED_COLORS = {
   heat: t => d3.interpolateRdYlBu(1 - t), // cold blue, warm red
   water: d3.interpolateYlGnBu,
+  cold: d3.interpolateBlues,
   fire: d3.interpolateYlOrRd,
   people: d3.interpolatePurples,
   bad: d3.interpolateOrRd
 };
 
 // format: "percent", "dollar", "temperature" (a change in °C), "degrees" or "number"
-function inferDisplay(format, values, { warmLimit, isWhole, theme, colors }) {
+function inferDisplay(format, values, { warmLimit, isWhole, theme, colors, scale }) {
   const isPct = format === "percent";
   const isUsd = format === "dollar";
   const sorted = values.slice().sort(d3.ascending);
@@ -64,7 +65,7 @@ function inferDisplay(format, values, { warmLimit, isWhole, theme, colors }) {
     const m = Math.max(-lo, hi);
     color = { type: "diverging", domain: [-m, 0, m], interpolator: d3.interpolateRdBu, t0: 0 };
     legendTicks = d3.scaleLinear().domain([-m, m]).ticks(4);
-  } else if (isAmount || (min >= 0 && lo > 0 && hi / lo > 30)) {
+  } else if (scale !== "linear" && (isAmount || (min >= 0 && lo > 0 && hi / lo > 30))) {
     const domain = [isAmount ? low : lo, hi];
     color = { type: "log", domain, interpolator: seqRamp, t0: 0.1 };
     legendTicks = yTicksFor(d3.scaleLog().domain(domain), true).slice(0, 6);

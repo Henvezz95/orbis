@@ -7,6 +7,7 @@
     "eurostat": ["Eurostat", "https://ec.europa.eu/eurostat/databrowser/view/demo_gind/default/table"],
     "ukrstat": ["State Statistics Service of Ukraine", "http://www.ukrstat.gov.ua"],
     "cbs": ["Israel Central Bureau of Statistics", "https://www.cbs.gov.il/he/publications/doclib/2019/2.shnatonpopulation/st_02eng.pdf"],
+    "eia": ["US Energy Information Administration", "https://www.eia.gov/state/seds/sep_fuel/html/pdf/fuel_co2_te.pdf"],
     "ssb": ["Statistics Norway", "https://www.ssb.no/en/statbank/table/09391"],
     "cso": ["Central Statistics Office, Ireland", "https://www.cso.ie/en/media/csoie/methods/nationalincomeandexpenditureannualresults/NIE_2016_FAQS.pdf"],
     "igme": ["Our World in Data", "https://ourworldindata.org/grapher/child-mortality"],
@@ -48,7 +49,8 @@
     "inflation": "FP.CPI.TOTL.ZG$",
     "budget": "imf:(debt|balance|spending|revenue)$",
     "region_gdp": "(eu|oe)_gdp",
-    "eurostat": "eu_"
+    "eurostat": "eu_",
+    "region_ghg": "oe_ghg$"
   },
   "about": {
     "who_estimates": {"text": "WHO estimates: based on death certificates where countries register causes of death well, on statistical models elsewhere.", "sources": "who_ghe"},
@@ -172,6 +174,8 @@
     { "place": "MNE", "topics": "total", "sources": "wb",
       "text": "Joined from two sources: Montenegro’s own statistics, and before 2000 an estimate based on the UN’s growth rates." },
 
+    { "topics": "region_ghg", "sources": "eia",
+      "text": "For single regions this estimate can be far off, mostly where there are large power stations. In 2023 those of West Virginia released 25 tonnes of CO₂ per person according to the United States, and 5 according to this estimate." },
     { "topics": "child_mortality", "sources": "igme",
       "text": "Joined from two sources: the UN (IGME) where it has figures, Gapminder for the years before. The early figures are less certain." },
     { "topics": "budget", "sources": "imf",

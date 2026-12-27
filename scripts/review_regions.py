@@ -56,7 +56,9 @@ def review(entry: dict, values: dict, country_of: dict) -> list:
             normal = statistics.median(abs(step) for step in middle.values())
             for year, step in middle.items():
                 together = sum((s > 0) == (step > 0) for s in steps[year]) / len(steps[year])
-                if abs(step) > max(6 * normal, spread / 1.5) and together > 0.85:
+                before = [abs(regions[p][year - 1]) for p in places if year - 1 in regions[p] and year in regions[p]]
+                size = max(statistics.median(before), spread / 10)  # small figures can double by chance
+                if abs(step) > 6 * normal and together > 0.85 and (abs(step) > spread / 1.5 or abs(step) > size / 3):
                     found.append(f"jump      {country} {year}: {step:+.4g} in most of {len(steps[year])} regions, usually {normal:.3g}")
         still = [year for year, step in steps.items() if len(step) >= 3 and sum(s == 0 for s in step) > 0.8 * len(step)
                  and any(regions[p].get(year) for p in places)]

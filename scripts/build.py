@@ -218,7 +218,7 @@ def region_indicators(name: str) -> dict:
         data = json.loads((FOLDERS[name] / f"{entry['key']}.json").read_text(encoding="utf-8"))
         contents[entry["key"]] = {
             "source": region_source(name, entry, data.pop("updated")),
-            **{field: entry[field] for field in ("about", "notes", "format", "colors", "good") if field in entry},
+            **{field: entry[field] for field in ("about", "notes", "format", "colors", "scale", "good") if field in entry},
             **data,
         }
     return contents

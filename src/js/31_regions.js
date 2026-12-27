@@ -68,7 +68,7 @@ function convertSeries(series, factors, countryOf) {
 }
 
 // file: what scripts/build.py writes for an indicator: its figures, source, definition and marks
-function addRegionMetric(m, { series, source, about, notes = [], flags = [], removed = [], format, colors, good = null }, regionLevel) {
+function addRegionMetric(m, { series, source, about, notes = [], flags = [], removed = [], format, colors, scale, good = null }, regionLevel) {
   if (m.variants) {
     Object.entries(m.variants).forEach(([id, v]) =>
       loadPackedSeries(v.dataKey, id === "nominal" ? series : convertSeries(series, regionLevel.conversions[id], regionLevel.countryOf), v.scale));
@@ -78,7 +78,7 @@ function addRegionMetric(m, { series, source, about, notes = [], flags = [], rem
   if (m.fromList) {
     const entries = Array.from(store.get(m.dataKey).values());
     const latest = entries.filter(e => !AGGREGATES.has(e.iso3)).map(e => e.latest.value);
-    Object.assign(m, inferDisplay(format || (m.unit.startsWith("%") ? "percent" : "number"), latest, { theme: m.theme, colors }));
+    Object.assign(m, inferDisplay(format || (m.unit.startsWith("%") ? "percent" : "number"), latest, { theme: m.theme, colors, scale }));
     m.allowNegative = entries.some(e => e.min.value < 0);
     m.fmtShort = m.fmt;
     m.goodDir = good;

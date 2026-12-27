@@ -7,9 +7,17 @@ data/eurostat_indicators.json and data/oecd_indicators.json are written by hand,
                        people), and multiplied by this number
   limits               [lowest, highest] possible value; others are errors of the source and are left out
   leave_out            [{"places": "IN30 COL*", "from": 2014, "to": 2016, "why": "..."}], other errors;
-                       "COL*" is a country with all its regions. Shown behind the "i"
-  about, notes         what the indicator measures and what to know about it, shown behind the "i"
-  name, theme, group, unit, words, ...   how the app lists it. The main indicators have these in
+                       "COL*" is a country with all its regions, "COL+" only its regions. Shown behind the "i"
+  digits, decimals     how the figures are rounded: significant digits, and at most this many decimals
+  start                first year, if it is not that of the script (OECD only)
+  about, notes         what the indicator measures (a text, or a list of paragraphs) and what to know about it,
+                       shown behind the "i"
+  national             how far a national figure may be from the average of its regions (OECD only)
+  national_in_shares   the source has percentages for regions and shares of one for countries (OECD only)
+  credit               added to the source: who made the figures that the publisher uses
+  name, theme, group, unit, words, ...   how the app lists it, and which indicator of the countries ("world")
+                       or of the other list ("oecd") is the same
+  format, colors, scale, good   how it is drawn, if the values do not tell (src/js/24_indicators.js). The main indicators have these in
                        src/js/30_region_metrics.js instead, with colours chosen by hand
 """
 import json
@@ -46,9 +54,10 @@ def unpack(series: list) -> dict:
     return {first + i: value for i, value in enumerate(values) if value is not None}
 
 
-def rounded_to(value: float, digits: int | None) -> float:
-    """Significant digits; whole numbers above that size."""
+def rounded_to(value: float, digits: int | None, decimals: int | None = None) -> float:
+    """Significant digits; whole numbers above that size. Not more decimals than this, if it is given."""
     rounded = float(f"{value:.{digits}g}") if digits else value
+    rounded = round(rounded, decimals) if decimals is not None else rounded
     return int(rounded) if rounded == int(rounded) else rounded
 
 
@@ -86,7 +95,7 @@ def without_errors(entry: dict, values: dict, country_of: dict) -> tuple[dict, d
     rules = [(set(rule["places"].split()), rule.get("from", 0), rule.get("to", 9999), rule["why"]) for rule in entry.get("leave_out", [])]
     kept, removed, implausible, total = {}, defaultdict(dict), 0, 0
     for place, series in values.items():
-        names = {place, f"{country_of.get(place, place)}*"}
+        names = {place, f"{country_of.get(place, place)}*", *([f"{country_of[place]}+"] if place in country_of else [])}
         total += len(series)
         reasons, kept[place] = defaultdict(list), {}
         for year, value in series.items():

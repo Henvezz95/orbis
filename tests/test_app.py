@@ -515,7 +515,8 @@ def test_world_regions(open_app):
             assert "OECD" in page.inner_text("#legend-source")
             wait_for_globe(page)
             assert page.locator("#globe").evaluate(COUNT_COLOURS) > 50
-    assert len(requests) == 1 + 14 and len(set(requests)) == len(requests)
+    listed = json.loads((ROOT / "data" / "oecd_indicators.json").read_text(encoding="utf-8"))
+    assert len(requests) == 1 + len(listed) - 3 and len(set(requests)) == len(requests)
 
 
 def test_world_regions_gdp_measures(open_app):

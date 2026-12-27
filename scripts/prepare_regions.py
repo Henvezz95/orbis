@@ -87,7 +87,7 @@ def prepare(entry: dict, values: dict, flags: dict, ids: dict, country_of: dict)
         raise ValueError(f"{entry['key']}: only {sum(map(is_region, values))} regions have data")
     values = from_first_good_year(values, is_region)
     return {
-        "series": {place: pack({year: rounded_to(value, entry.get("digits")) for year, value in series.items()}) for place, series in sorted(values.items())},
+        "series": {place: pack({year: rounded_to(value, entry.get("digits"), entry.get("decimals")) for year, value in series.items()}) for place, series in sorted(values.items())},
         "flags": flag_list(flags, values, country_of),
         "removed": removed_list(removed, values, country_of)
     }
