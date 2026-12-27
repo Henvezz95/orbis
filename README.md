@@ -92,6 +92,7 @@ The result is `dist/index.html`, a single page with the code, embedded country s
 | `data/imf.json`, `data/un.json` | Public finances, and what the World Bank does not have, such as the figures for Taiwan (generated) |
 | `data/indicators.json`, `data/owid_catalogue.json` | Data snapshot and chart details (generated) |
 | `scripts/` | Build, download, data preparation and media rendering |
+| `site/lib/` | Copies of the libraries (d3, topojson-client, earcut, mp4-muxer, gifenc), for when jsDelivr does not answer. For a new version, change its number in the code and replace the copy |
 | `site/`, `docs/media/` | Service worker, PWA icons, Open Graph image (`site/og-image.png`) and README previews (`docs/media/`) |
 
 The JS files share one scope, so there are no imports. To add a built-in indicator, add its

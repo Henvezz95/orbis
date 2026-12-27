@@ -1,5 +1,5 @@
 """Browser smoke tests on the built page. The World Bank API is blocked, so they use the
-embedded snapshot; d3 still comes from the CDN."""
+embedded snapshot, and jsDelivr is replaced by the copies of the libraries in site/lib/."""
 import base64
 import functools
 import http.server
@@ -24,6 +24,16 @@ from build import build  # noqa: E402
 WINDOWS = ".popup-win:not(.tool-win)"
 BUNDLED = json.loads((ROOT / "data" / "indicators.json").read_text(encoding="utf-8"))
 OWID_CHARTS = json.loads((ROOT / "data" / "owid_catalogue.json").read_text(encoding="utf-8"))
+
+
+def library_copy(url):
+    """The file in site/lib/ for an address of jsDelivr: .../npm/d3@7.9.2/dist/d3.min.js -> d3-7.9.2.js"""
+    return ROOT / "site" / "lib" / f"{url.split('/npm/')[1].split('/')[0].replace('@', '-')}.js"
+
+
+def fake_jsdelivr(route):
+    """The tests must not depend on another server: once, it failed half of them."""
+    route.fulfill(path=library_copy(route.request.url), content_type="text/javascript", headers={"Access-Control-Allow-Origin": "*"})
 
 
 class QuietHandler(http.server.SimpleHTTPRequestHandler):
@@ -81,6 +91,7 @@ def open_app(browser, page_url):
         page.on("pageerror", lambda e: errors.append(str(e)))
         page.route("**/api.worldbank.org/**", lambda route: route.abort())
         page.route("**/ourworldindata.org/**", fake_owid)
+        page.route("**/cdn.jsdelivr.net/**", fake_jsdelivr)
         if before:
             before(page)
         page.goto(page_url + view)
@@ -132,6 +143,28 @@ def test_default_view(open_app):
     assert page.locator("g.arc").count() == 2
     assert page.inner_text("#legend-title") == "GDP"
     assert "World Indicators Atlas" in page.inner_text(".brand")
+
+
+def test_works_without_jsdelivr(open_app):
+    """With the copies of the libraries on the site: the page, the moving globe and a GIF."""
+    used = []
+    def block(page):
+        page.route("**/cdn.jsdelivr.net/**", lambda route: route.abort())
+        page.on("requestfinished", lambda request: used.append(request.url.split("/lib/")[1]) if "/lib/" in request.url else None)
+    page = open_app("#m=gdppc&w=ITA&k=top", before=block)
+    page.wait_for_selector(".tool-rank .popup-chart-box svg")
+    _, data = make_video(page, "rank", "GIF", "10 s")
+    assert data[:6] == b"GIF89a"
+    assert {name.rsplit("-", 1)[0] for name in used} >= {"d3", "topojson-client", "earcut", "gifenc"}
+
+
+def test_every_library_has_a_copy():
+    code = "".join(path.read_text(encoding="utf-8") for path in [ROOT / "src" / "index.html", *(ROOT / "src" / "js").glob("*.js")])
+    libraries = set(re.findall(r'"(?:https://cdn\.jsdelivr\.net/npm/)?([a-z0-9-]+@[\d.]+/[^"]+)"', code))
+    assert len(libraries) == 5
+    copies = {library_copy(f"/npm/{library}") for library in libraries}
+    assert copies == set((ROOT / "site" / "lib").glob("*.js"))
+    assert all(f"lib/{copy.name}" in code for copy in copies if copy.name.startswith(("d3", "topojson")))
 
 
 def test_every_metric_and_gdp_measure_renders(open_app):
@@ -770,7 +803,7 @@ def test_a_tap_beside_a_small_island_counts(open_app):
 @pytest.mark.parametrize("has_chip", [True, False])
 def test_the_globe_is_always_drawn(open_app, has_chip):
     """In motion by the graphics chip or, without it, by the same canvas as at rest."""
-    block = lambda page: page.route("**/earcut*/**", lambda route: route.abort())
+    block = lambda page: page.route(re.compile("earcut"), lambda route: route.abort())
     page = open_app("#m=gdppc&w=ITA", before=None if has_chip else block)
     x, y = globe_centre(page)
     moving = page.locator("#globe-moving")

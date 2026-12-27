@@ -9,6 +9,11 @@ on:
 permissions:
   contents: read
 
+# A newer version stops the run of an older one, which could otherwise finish later and take its place
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-latest

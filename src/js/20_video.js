@@ -5,8 +5,8 @@
 //     Nothing is uploaded.
 //     The two small libraries that write the files are only downloaded when they are needed.
 // =========================================================================
-const MP4_LIBRARY = "https://cdn.jsdelivr.net/npm/mp4-muxer@5.2.2/build/mp4-muxer.min.mjs";
-const GIF_LIBRARY = "https://cdn.jsdelivr.net/npm/gifenc@1.0.3/dist/gifenc.esm.js";
+const MP4_LIBRARY = "mp4-muxer@5.2.2/build/mp4-muxer.min.mjs";
+const GIF_LIBRARY = "gifenc@1.0.3/dist/gifenc.esm.js";
 
 const MP4_FPS = 30;
 const GIF_DELAY = 80; // milliseconds: 12.5 frames a second keeps the file small
@@ -51,7 +51,7 @@ function repairedHeader(description) {
 async function encodeMp4(canvas, seconds, draw, job) {
   const config = await mp4Settings(canvas.width, canvas.height);
   if (!config) throw new Error("no H.264 encoder");
-  const { Muxer, ArrayBufferTarget } = await import(MP4_LIBRARY);
+  const { Muxer, ArrayBufferTarget } = await loadLibrary(MP4_LIBRARY);
   const muxer = new Muxer({
     target: new ArrayBufferTarget(), fastStart: "in-memory",
     video: { codec: "avc", width: canvas.width, height: canvas.height, frameRate: MP4_FPS }
@@ -88,7 +88,7 @@ async function encodeMp4(canvas, seconds, draw, job) {
 }
 
 async function encodeGif(canvas, seconds, draw, job) {
-  const { GIFEncoder, quantize, applyPalette } = await import(GIF_LIBRARY);
+  const { GIFEncoder, quantize, applyPalette } = await loadLibrary(GIF_LIBRARY);
   const ctx = canvas.getContext("2d");
   const { width, height } = canvas;
   const pixels = () => ctx.getImageData(0, 0, width, height).data;

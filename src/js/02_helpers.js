@@ -4,6 +4,11 @@
 const DEG = Math.PI / 180;
 const byId = id => document.getElementById(id);
 
+// A library for a single feature, such as "gifenc@1.0.3/dist/gifenc.esm.js". Without an answer from
+// jsDelivr, the copy in site/lib/ (d3 and topojson have the same in index.html)
+const loadLibrary = path => import(`https://cdn.jsdelivr.net/npm/${path}`)
+  .catch(() => import(`./lib/${path.split("/")[0].replace("@", "-")}.js`));
+
 // An element with plain text or a child node inside
 function makeEl(tag, className, content = "") {
   const node = document.createElement(tag);
