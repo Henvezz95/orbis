@@ -68,6 +68,9 @@ def join_flags(parts: list) -> dict:
 
 def read_indicator(entry: dict) -> tuple[dict, dict, str]:
     values, flags, updated = download(entry["table"], entry.get("select", ""))
+    if "minus" in entry:
+        parts = [(values, flags), download(entry["table"], entry["minus"])]
+        values, flags = combine(parts, lambda pair: pair[0] - pair[1]), join_flags(parts)
     if "per" in entry:
         other = entry["per"]
         parts = [(values, flags), download(other.get("table", entry["table"]), other.get("select", ""))]

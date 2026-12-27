@@ -3,6 +3,7 @@
 data/eurostat_indicators.json and data/oecd_indicators.json are written by hand, one line per indicator:
   key, table, select   where the figures are: the table, and the selection of its other dimensions
                        (a list of selections is added up)
+  minus                another selection that is subtracted (Eurostat only)
   per, times           divided by another selection ({"table", "select"}, or "population" for a place's
                        people), and multiplied by this number
   limits               [lowest, highest] possible value; others are errors of the source and are left out

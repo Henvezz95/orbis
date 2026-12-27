@@ -420,6 +420,35 @@ def open_every_tab(page, expected):
         yield tabs.nth(i).inner_text()
 
 
+def open_every_indicator(page, publisher):
+    """Choose every indicator of a list of regions, theme by theme."""
+    page.keyboard.press("i")
+    themes = page.locator(".wh-themes button").count()
+    page.locator(".wh-themes button").first.click()  # takes the focus out of the search box
+    page.keyboard.press("Escape")
+    for theme in range(1, themes):  # after the starred ones
+        rows = None
+        i = 0
+        while rows is None or i < rows:
+            page.keyboard.press("i")
+            page.locator(".wh-themes button").nth(theme).click()
+            rows = page.locator(".wh-list .li-row").count()
+            name = page.locator(".wh-list .li-row b").nth(i).inner_text()
+            page.locator(".wh-list .li-row").nth(i).click()
+            page.locator("#legend-title").get_by_text(name, exact=True).wait_for()
+            assert publisher in page.inner_text("#legend-source"), name
+            wait_for_globe(page)
+            assert page.locator("#globe").evaluate(COUNT_COLOURS) > 50, name
+            assert "NaN" not in page.inner_text("body") and "undefined" not in page.inner_text("body"), name
+            i += 1
+
+
+def test_every_indicator_of_europes_regions(open_app):
+    page = open_app("#m=eu_gdp&w=ITH5,ITA")
+    page.wait_for_selector("#globe[data-map=regions]")
+    open_every_indicator(page, "Eurostat")
+
+
 def test_regions_level(open_app):
     page = open_app()
     go_to(page, "Europe")
@@ -501,20 +530,7 @@ def test_world_regions(open_app):
         assert page.locator(f"{WINDOWS}:visible .series-line").count() >= 3, name
         assert "NaN" not in page.inner_text("body") and "undefined" not in page.inner_text("body")
     assert len(requests) == 1 + 5  # three of the eight came with the map
-    for theme in ("Economy", "Work", "Population", "Health", "Education", "Energy", "Society"):
-        page.keyboard.press("i")
-        page.click(f".wh-themes button:has-text('{theme}')")
-        rows = page.locator(".wh-list .li-row").count()
-        page.keyboard.press("Escape")
-        for i in range(rows):
-            page.keyboard.press("i")
-            page.click(f".wh-themes button:has-text('{theme}')")
-            name = page.locator(".wh-list .li-row b").nth(i).inner_text()
-            page.locator(".wh-list .li-row").nth(i).click()
-            page.wait_for_selector(f"#legend-title:text-is('{name}')")
-            assert "OECD" in page.inner_text("#legend-source")
-            wait_for_globe(page)
-            assert page.locator("#globe").evaluate(COUNT_COLOURS) > 50
+    open_every_indicator(page, "OECD")
     listed = json.loads((ROOT / "data" / "oecd_indicators.json").read_text(encoding="utf-8"))
     assert len(requests) == 1 + len(listed) - 3 and len(set(requests)) == len(requests)
 

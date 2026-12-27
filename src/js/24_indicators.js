@@ -38,7 +38,8 @@ const NAMED_COLORS = {
   water: d3.interpolateYlGnBu,
   cold: d3.interpolateBlues,
   fire: d3.interpolateYlOrRd,
-  people: d3.interpolatePurples,
+  plain: d3.interpolateBlues, // neither good nor bad
+  good: d3.interpolateGreens,
   bad: d3.interpolateOrRd
 };
 
