@@ -223,7 +223,7 @@ function setStarred(levelId, keys) {
   if (keys) starred[levelId] = keys;
   else delete starred[levelId];
   try {
-    localStorage.setItem(STAR_STORE, JSON.stringify(starred));
+    if (!lesson) localStorage.setItem(STAR_STORE, JSON.stringify(starred)); // a star of the guide is not one of the user
   } catch (_) {
     // They still apply until the page is closed
   }

@@ -1551,9 +1551,17 @@ LESSONS = {  # what each lesson leaves on screen
     "compare": "w=KOR,ITA",
     "groups": "w=ITA,EUU,ASEAN",
     "charts": "w=ITA&b=fertility,gdppc,1,0,1&k=top&dist=1",
+    "years": "m=gdppc&w=ITA&k=top",
+    "regions": "m=gdppc&w=ITA&",
+    "indicators": "m=imf:debt&w=ITA&",
+    "save": "m=gdppc&w=ITA&k=top",
 }
 SHOWN = """() => [...document.querySelectorAll('.popup-win')].filter(win => win.style.display !== 'none')
     .map(win => [win.className.replace(/ ?(drop-target|merging)/g, ''), win.style.left, win.style.top, win.style.width, win.querySelector('.popup-name').textContent].join())"""
+
+
+def play_faster(page):
+    page.add_init_script("window.lessonPace = 0.35")
 
 
 def start_lesson(page, lesson):
@@ -1569,7 +1577,7 @@ def lesson_is(page, state):
 @pytest.mark.parametrize("lesson", LESSONS)
 def test_lessons_reach_their_end(open_app, lesson, options):
     """A lesson presses the real buttons: if one of them moves or changes, this fails."""
-    page = open_app("#m=lifeexp&w=FRA;USA,CHN&y=2000&k=top", **options)
+    page = open_app("#m=lifeexp&w=FRA;USA,CHN&y=2000&k=top", before=play_faster, **options)
     page.wait_for_selector(".tool-rank g.rk", state="attached")
     before = page.evaluate(SHOWN)
     start_lesson(page, lesson)
@@ -1599,9 +1607,52 @@ def test_a_lesson_can_be_stopped_while_a_chart_is_held(open_app, options, moment
     assert page.locator(".lifting, .lifted, .merging, .drop-target").count() == 0
 
 
+def test_lessons_need_an_upright_phone(open_app):
+    page = open_app("#m=gdp&w=FRA", **{**PHONE, "viewport": {"width": 780, "height": 384}})
+    start_lesson(page, "years")
+    page.wait_for_selector(".toast.show:has-text('upright')")
+    assert page.locator(".guide").is_hidden() and page.locator("#help").is_visible()
+
+
+def test_a_lesson_can_be_stopped_in_the_regions(open_app):
+    page = open_app("#m=gdp&w=FRA;USA", before=play_faster)
+    before, entries = page.evaluate(SHOWN), page.evaluate("history.length")
+    start_lesson(page, "regions")
+    page.wait_for_selector(".stage.regions")
+    page.wait_for_selector(".popup-name:text('Toscana')")
+    page.click(".guide-head .popup-close")
+    page.wait_for_function("location.hash.startsWith('#m=gdp&w=FRA;USA&')")
+    page.wait_for_selector(".stage:not(.regions)")
+    assert page.evaluate(SHOWN) == before
+    assert page.locator(".popup-win").count() == 2 and page.evaluate("history.length") == entries
+
+
+def test_lessons_leave_stars_and_choices_alone(open_app):
+    own = "{'orbis.starred': '{\"countries\":[\"lifeexp\",\"gdppc\"]}', 'orbis.save': '{\"theme\":\"dark\"}'}"
+    stored = "['orbis.starred', 'orbis.save'].map(key => localStorage.getItem(key))"
+
+    def before(page):
+        play_faster(page)
+        page.add_init_script(f"Object.entries({own}).forEach(([key, value]) => localStorage.setItem(key, value))")
+    page = open_app("#m=lifeexp&w=FRA", before=before)
+    mine, tabs = page.evaluate(stored), page.locator(".metric-tab").all_inner_texts()
+    for lesson in ("indicators", "save"):
+        start_lesson(page, lesson)
+        lesson_is(page, "done")
+        assert page.evaluate(stored) == mine
+        page.click(".guide-buttons button:text-is('Back to my charts')")
+        page.wait_for_function("location.hash.startsWith('#m=lifeexp&w=FRA&')")
+        assert page.locator(".metric-tab").all_inner_texts() == tabs
+    # Whoever keeps the view keeps its new star too
+    start_lesson(page, "indicators")
+    lesson_is(page, "done")
+    page.click(".guide-buttons button:text-is('Keep this view')")
+    page.wait_for_function("JSON.parse(localStorage.getItem('orbis.starred')).countries.join() === 'lifeexp,gdppc,imf:debt'")
+
+
 def test_a_lesson_can_be_kept_and_taken_back(open_app):
     """Also from a map of regions, which has no groups of countries."""
-    page = open_app("#m=oe_gdppc&w=US06;US48,US36", charts=False)
+    page = open_app("#m=oe_gdppc&w=US06;US48,US36", charts=False, before=play_faster)
     page.wait_for_selector(".popup-name:text('California')")
     before = page.evaluate(SHOWN)
     start_lesson(page, "groups")

@@ -44,7 +44,7 @@ An interactive 3D globe and atlas of over 2,000 world and subnational indicators
 - **Historical context:** wars, famines, disasters and global shocks are marked on the charts alongside detected single-year anomalies
 
 ### Guide
-- **Lessons in the app itself:** at the top of Help, a drawn hand shows how to combine charts, add groups such as the EU or ASEAN, and open the other charts. It uses the real buttons, so it always matches the app; afterwards, keep the result or go back to your own charts
+- **Lessons in the app itself:** at the top of Help, a drawn hand shows how to combine charts, add groups such as the EU or ASEAN, open the other charts, move through the years, go from countries to regions, star indicators, and save or share. It uses the real buttons, so it always matches the app; afterwards, keep the result or go back to your own charts
 
 ### Export & sharing
 - **Images, data & video:** save any chart as PNG, JPG or SVG, or its data as CSV, always with its sources, and render MP4 or GIF animations of bubble charts, bar chart races and distributions directly in the browser — nothing is uploaded. Shape (16:9, 4:3, 1:1, 9:16), size up to 4K, light or dark theme and a transparent background are up to you, and the chart is redrawn for them. The map can be saved the same way, or embedded in another site
@@ -100,7 +100,7 @@ The guide (`src/js/37_guide.js`) is a list of lessons, each with captions and wh
 such as `hand.press(...)`. To add one, write its steps for both layouts and its result in `LESSONS` in
 `tests/test_app.py`: the tests play every lesson to its end, on a computer and on a phone.
 
-GitHub Pages allows about 100 GB of downloads a month, so weight matters. The page is about 0.41 MB
+GitHub Pages allows about 100 GB of downloads a month, so weight matters. The page is about 0.43 MB
 gzipped (~1.3 MB raw); larger data belongs in a file of its own, downloaded when someone opens it.
 The page asks for each file by the fingerprint of its content (`?v=...`), and `site/sw.js` keeps it for
 the next visit: a corrected figure reaches everyone at once, and an unchanged file is not downloaded again.

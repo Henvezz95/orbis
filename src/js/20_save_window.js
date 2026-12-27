@@ -32,6 +32,7 @@ document.body.appendChild(saveEl);
 let closeSaveWindow = () => {};
 
 function storedChoices() {
+  if (lesson) return {}; // the guide shows it as it is the first time
   try {
     return JSON.parse(localStorage.getItem(SAVE_STORE)) || {};
   } catch (_) {
@@ -73,6 +74,7 @@ async function openSaveWindow(st) {
     length: allYears.length < 25 ? 10 : st.kind === "rank" ? 30 : 20 // bars need more time to be read
   };
   const store = () => {
+    if (lesson) return;
     const { format, picture, pictureShape, videoShape, size, theme, transparent } = choice;
     try {
       localStorage.setItem(SAVE_STORE, JSON.stringify({ format, picture, pictureShape, videoShape, size, theme, transparent }));

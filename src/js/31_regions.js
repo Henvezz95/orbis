@@ -191,8 +191,9 @@ function enterLevel(id, { restoring, arriving, carried }) {
 // indicator: show this one instead of the current one
 async function setLevel(id, { restoring = false, arriving = false, fromHistory = false, indicator = null } = {}) {
   if (level.id === id) return indicator ? showIndicator(indicator) : true;
-  if (levelBusy) return false;
+  if (levelBusy && !restoring) return false;
   stopPlay();
+  const startedBy = restoring ? null : lesson;
   if (!LEVELS[id]) {
     levelBusy = true;
     try {
@@ -209,6 +210,7 @@ async function setLevel(id, { restoring = false, arriving = false, fromHistory =
       levelBusy = false;
     }
   }
+  if (startedBy && startedBy.isOver) return false; // the lesson was stopped during the download
   if (id === "countries" && !loadedMeasures.has(gdpMeasure)) { // chosen for the regions
     levelBusy = true;
     if (!(await loadGdpMeasure(gdpMeasure))) gdpMeasure = "nominal";

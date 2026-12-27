@@ -161,7 +161,7 @@ async function applyView(saved) {
 // (or gesture) returns to the previous one
 function rememberPlace() {
   writeViewHash();
-  if (!hashWritable) return;
+  if (!hashWritable || lesson) return; // the "back" button does not lead into a lesson
   lastHash = null;
   history.pushState(null, "", location.href);
 }
