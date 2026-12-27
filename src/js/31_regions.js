@@ -67,15 +67,27 @@ function convertSeries(series, factors, countryOf) {
   return out;
 }
 
-function addRegionMetric(m, { series, source }, regionLevel) {
+// file: what scripts/build.py writes for an indicator: its figures, source, definition and marks
+function addRegionMetric(m, { series, source, about, notes = [], flags = [], removed = [], format, colors, good = null }, regionLevel) {
   if (m.variants) {
     Object.entries(m.variants).forEach(([id, v]) =>
       loadPackedSeries(v.dataKey, id === "nominal" ? series : convertSeries(series, regionLevel.conversions[id], regionLevel.countryOf), v.scale));
   } else {
     loadPackedSeries(m.dataKey, series, m.scale);
   }
+  if (m.fromList) {
+    const entries = Array.from(store.get(m.dataKey).values());
+    const latest = entries.filter(e => !AGGREGATES.has(e.iso3)).map(e => e.latest.value);
+    Object.assign(m, inferDisplay(format || (m.unit.startsWith("%") ? "percent" : "number"), latest, { theme: m.theme, colors }));
+    m.allowNegative = entries.some(e => e.min.value < 0);
+    m.fmtShort = m.fmt;
+    m.goodDir = good;
+  }
   seriesOf(m).forEach(({ dataKey, color }) => colorScales.set(dataKey, makeColorScale(color)));
-  m.sourceText = source;
+  Object.assign(m, { sourceText: source, about, flags, removedPlaces: removed, countryOf: regionLevel.countryOf });
+  m.notes = notes.map(text => ({ text, sources: [] }));
+  const { detail, url } = sourceOf(m);
+  m.aboutSource = [detail, url];
   m.worldLine = store.get(m.dataKey).has(regionLevel.aggregate);
   m.worldLabel = m.worldLine ? `${regionLevel.aggregateName} average` : "";
   METRIC_BY_KEY.set(m.key, m);
@@ -85,7 +97,7 @@ function addRegionMetric(m, { series, source }, regionLevel) {
 // Indicators that do not come with the map have a small file each
 async function openRegionIndicator(entry) {
   const list = REGION_LISTS.find(l => l.id === entry.level);
-  const file = await fetchBesidePage(list.file.replace(".json", `/${entry.key}.json`), entry.key);
+  const file = await fetchBesidePage(`${list.folder}/${entry.key}.json`, entry.key);
   return addRegionMetric(REGION_METRICS[list.id].find(m => m.key === entry.key), file, LEVELS[list.id]);
 }
 
@@ -96,10 +108,11 @@ function buildRegionLevel(list, file) {
   if (details.aggregate) countryNames.set(details.aggregate, details.aggregateFullName);
   const countryName = new Map(places.map(([id, r]) => [id, countryNames.get(r.country) || r.country]));
   const groupIndex = new Map(details.groupTable.flatMap(([, , codes], i) => codes.split(" ").map(c => [c, i])));
+  registerRegionIndicators(list.id, file.list);
   const metrics = REGION_METRICS[list.id];
 
   const regionLevel = {
-    ...list, ...details, isRegions: true, metrics, built: file.meta.built,
+    ...list, ...details, isRegions: true, metrics, built: file.built,
     one: "region", many: "regions",
     countryOf: new Map(places.map(([id, r]) => [id, r.country])),
     conversions: file.conversions,
@@ -110,11 +123,7 @@ function buildRegionLevel(list, file) {
     groupColors: details.groupTable.map(g => g[1]),
     groupOf: new Map(places.map(([id, r]) => [id, groupIndex.get(r.country)]))
   };
-  Object.entries(file.metrics).forEach(([key, series]) => {
-    const metric = metrics.find(m => m.key === key);
-    if (metric) addRegionMetric(metric, { series, source: file.meta.sources[key] }, regionLevel);
-    else loadPackedSeries(key, series, 1); // only for the size of the bubbles
-  });
+  Object.entries(file.indicators).forEach(([key, content]) => addRegionMetric(metrics.find(m => m.key === key), content, regionLevel));
   regionLevel.map = buildRegionMap(file.map);
   return regionLevel;
 }
@@ -199,7 +208,7 @@ async function setLevel(id, { restoring = false, arriving = false, fromHistory =
     try {
       const list = REGION_LISTS.find(l => l.id === id);
       LEVELS[id] = await withBanner(id, `Loading ${list.inText}…`, async () => {
-        const file = await fetchBesidePage(list.file, id);
+        const file = await fetchBesidePage(`${list.folder}.json`, id);
         await untilShown();
         return buildRegionLevel(list, file);
       });

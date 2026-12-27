@@ -11,7 +11,8 @@ from pathlib import Path
 
 from common import DATA
 
-FILES = ("indicators.json", "group_values.json", "regions.json", "world_regions.json")
+FILES = ("indicators.json", "group_values.json")
+FOLDERS = ("regions", "world_regions")  # one file per indicator
 MAX_LOST_COUNTRIES = 0.03
 MAX_MEDIAN_CHANGE = 0.05  # typical revision of values both versions have
 
@@ -41,11 +42,16 @@ def find_problems(old: dict, new: dict) -> list:
     return problems
 
 
+def read_folder(folder: Path) -> dict:
+    return {"metrics": {path.stem: json.loads(path.read_text(encoding="utf-8"))["series"] for path in sorted(folder.glob("*.json"))}}
+
+
 def main() -> None:
-    problems = []
+    problems, previous = [], Path(sys.argv[1])
     for name in FILES:
-        old, new = (json.loads((folder / name).read_text(encoding="utf-8")) for folder in (Path(sys.argv[1]), DATA))
-        problems += find_problems(old, new)
+        problems += find_problems(*(json.loads((folder / name).read_text(encoding="utf-8")) for folder in (previous, DATA)))
+    for name in FOLDERS:
+        problems += find_problems(read_folder(previous / name), read_folder(DATA / name))
     for problem in problems:
         print(f"::error::{problem}")
     if problems:

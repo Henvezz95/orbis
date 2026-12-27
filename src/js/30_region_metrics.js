@@ -1,8 +1,9 @@
 // =========================================================================
-// INDICATORS FOR REGIONS — same fields as in 03_metrics.js.
-//     Europe (Eurostat): scripts/prepare_regions.py, keys starting with "eu_".
-//     World (OECD): scripts/prepare_world_regions.py, keys starting with "oe_". The ones in
-//     BUNDLE.regionLists.oecd.included come with the map, the others when chosen.
+// INDICATORS FOR REGIONS — the main ones, with colours and scales chosen by hand: same fields as in 03_metrics.js.
+//     All the others are lines in data/eurostat_indicators.json (keys starting with "eu_") and
+//     data/oecd_indicators.json ("oe_"), and are drawn like those of the catalogue (inferDisplay in 24).
+//     The definitions behind the "i" of both kinds are in those two lists.
+//     Two or three come with the map (scripts/build.py), the others when chosen.
 // =========================================================================
 const fmtWhole = d3.format(",.0f");
 const fmtEuro = v => `€${fmtWhole(v)}`;
@@ -250,3 +251,29 @@ REGION_LISTS.forEach(({ id, publisher }) => {
     }, `${m.tab} ${m.unit}`);
   });
 });
+
+// The other indicators of a list of regions, which come with its map or with the catalogue:
+// { key, name, theme, group, unit, regions, years, words, popular, file: [size, fingerprint], world, oecd }
+const knownRegionLists = new Set();
+function registerRegionIndicators(id, rows) {
+  if (knownRegionLists.has(id)) return;
+  knownRegionLists.add(id);
+  const { folder, publisher } = REGION_LISTS.find(list => list.id === id);
+  rows.forEach(row => {
+    BUNDLE.files[`${folder}/${row.key}.json`] = row.file;
+    if (!row.name) return; // one of the main ones, above
+    REGION_METRICS[id].push({
+      key: row.key, dataKey: row.key, theme: row.theme, fromList: true, scale: 1, wbCode: null, footer: "since",
+      tab: row.name, label: row.name, short: row.name.toUpperCase(), cmpShort: row.short || row.name.split(/[\s,]/)[0].toUpperCase(),
+      unit: row.unit, unitShort: shorten(row.unit, 26)
+    });
+    addIndicator({
+      key: row.key, level: id, theme: row.theme, group: row.group, name: row.name, tab: row.name,
+      popular: !!row.popular, provider: "regionFile",
+      note: `${row.unit} · ${row.regions} regions, ${row.years.join("–")} · ${publisher}`
+    }, `${row.group} ${row.words || ""}`);
+    if (row.world || row.oecd || id === "oecd") {
+      COUNTERPARTS.push({ countries: row.world || "", oecd: id === "oecd" ? row.key : row.oecd || "", regions: id === "oecd" ? "" : row.key });
+    }
+  });
+}

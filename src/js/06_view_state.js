@@ -4,8 +4,8 @@
 // Lists of regions, each with its own file, map and indicators. The start of an indicator's
 // key tells which list it belongs to.
 const REGION_LISTS = [
-  { id: "oecd", prefix: "oe_", name: "World’s regions", shortName: "Regions", inText: "the world’s regions", publisher: "OECD", file: "world-regions.json" },
-  { id: "regions", prefix: "eu_", name: "Europe’s regions", shortName: "Europe", inText: "Europe’s regions", publisher: "Eurostat", file: "regions.json" }
+  { id: "oecd", prefix: "oe_", name: "World’s regions", shortName: "Regions", inText: "the world’s regions", publisher: "OECD", folder: "world-regions" },
+  { id: "regions", prefix: "eu_", name: "Europe’s regions", shortName: "Europe", inText: "Europe’s regions", publisher: "Eurostat", folder: "regions" }
 ];
 const levelOfKey = key => (REGION_LISTS.find(list => key.startsWith(list.prefix)) || { id: "countries" }).id;
 

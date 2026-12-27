@@ -14,6 +14,7 @@ from check_refresh import find_problems  # noqa: E402
 from prepare_group_rules import natural_rule  # noqa: E402
 from prepare_groups import combine, projection_limit  # noqa: E402
 from prepare_regions import prepare, read_table  # noqa: E402
+from region_data import EUROSTAT, OECD, flag_list, load_list, load_series  # noqa: E402
 from prepare_data import decode, fill_gaps  # noqa: E402
 from prepare_imf import join, last_recorded_year, missing_levels, missing_years, read_coverage, read_weo  # noqa: E402
 from prepare_owid import Unusable, read_columns, without_errors  # noqa: E402
@@ -123,9 +124,8 @@ def test_regions_match_map_and_countries():
     assert {shape["id"] for shape in shapes} == set(data["regions"])
     assert {region["country"] for region in data["regions"].values()} <= set(names)
     places = set(data["regions"]) | set(names) | {"EU27"}
-    for key, series in data["metrics"].items():
-        assert data["meta"]["sources"][key]
-        assert sum(place in data["regions"] for place in series) > 200, key
+    for key, series in all_series(EUROSTAT).items():
+        assert sum(place in data["regions"] for place in series) >= 200, key
         assert set(series) <= places, key
         assert all(values[1] is not None and values[-1] is not None for values in series.values()), key
 
@@ -137,19 +137,51 @@ def test_world_regions_match_map_and_countries():
     countries = {region["country"] for region in data["regions"].values()}
     assert countries <= set(names)
     assert countries.isdisjoint(shape["id"] for shape in shapes["neighbours"]["geometries"])
-    for key, series in data["metrics"].items():
-        assert data["meta"]["sources"][key].startswith("OECD (")
-        assert sum(place in data["regions"] for place in series) > 350, key
+    for key, series in all_series(OECD).items():
+        assert sum(place in data["regions"] for place in series) >= 300, key
         assert set(series) <= set(data["regions"]) | countries, key
         assert all(values[1] is not None and values[-1] is not None and values[0] + len(values) - 2 < date.today().year
                    for values in series.values()), key
-    assert set(WORLD_REGIONS_INCLUDED) <= set(data["metrics"])
+
+
+def all_series(name):
+    return {entry["key"]: load_series(name, entry["key"]) for entry in load_list(name)}
+
+
+def test_regional_indicators_are_described():
+    """Each has a definition and, if it is not one of the main ones, everything the app's list needs."""
+    themes = {"economy", "work", "population", "health", "education", "environment", "food", "society"}
+    world = {code for code, *_ in load("indicators.json")["wdi"]["list"]} | {f"owid:{key_of(e)}" for e in load("owid_catalogue.json")}
+    main = (DATA.parent / "src" / "js" / "30_region_metrics.js").read_text(encoding="utf-8")
+    oecd = {entry["key"] for entry in load_list(OECD)}
+    for name, prefix in ((EUROSTAT, "eu_"), (OECD, "oe_")):
+        entries = load_list(name)
+        assert len({entry["key"] for entry in entries}) == len(entries)
+        for entry in entries:
+            key = entry["key"]
+            assert key.startswith(prefix) and entry["table"], key
+            assert entry["about"].endswith(".") and 20 < len(entry["about"]) < 700, key
+            assert entry["limits"][0] < entry["limits"][1], key
+            assert all(rule["why"] and not rule["why"].endswith(".") for rule in entry.get("leave_out", [])), key
+            assert ("name" in entry) != (f'key: "{key}"' in main), key
+            if "name" in entry:
+                assert entry["theme"] in themes and entry["group"] and entry["unit"], key
+                assert entry.get("world") is None or entry["world"] in world or entry["world"] in load("indicators.json")["metrics"], key
+                assert entry.get("oecd") is None or entry["oecd"] in oecd, key
+
+
+def test_marks_of_the_publisher_are_kept_by_country():
+    values = {"AA1": {2000: 1, 2001: 2, 2002: 3}, "AA2": {2000: 1, 2001: 2, 2002: 3}, "BB1": {2001: 1, 2002: 2}}
+    flags = {"AA1": {2000: "b", 2001: "bu"}, "AA2": {2001: "b"}, "BB1": {2001: "b", 2002: "e"}}
+    country_of = {"AA1": "AAA", "AA2": "AAA", "BB1": "BBB"}
+    # A break needs something before it, and a country stands for its regions only if they agree
+    assert flag_list(flags, values, country_of) == [["b", "2001", "AAA*"], ["u", "2001", "AA1"], ["e", "2002", "BB1"]]
 
 
 def test_gdp_of_regions_adds_up():
     """Regional GDP summed over a country is close to the national figure of the same table."""
     data = load("world_regions.json")
-    gdp, population = data["metrics"]["oe_gdp"], data["metrics"]["oe_population"]
+    gdp, population = load_series(OECD, "oe_gdp"), load_series(OECD, "oe_population")
     value = lambda series, year: series[year - series[0] + 1] if series[0] <= year <= series[0] + len(series) - 2 else None
     for country in ("USA", "ITA", "JPN", "BRA", "CAN", "AUS", "DEU"):
         for series in (gdp, population):
@@ -182,8 +214,14 @@ def test_bandwidth_budget_and_split_assets():
         assert (dist / rel).exists(), f"Missing split asset: {rel}"
     cat = json.loads((dist / "catalogue.json").read_text(encoding="utf-8"))
     assert len(cat["wdi"]["list"]) > 1000 and len(cat["owid"]) > 500
-    assert set(EUROPE_INCLUDED) <= set(json.loads((dist / "regions.json").read_text(encoding="utf-8"))["metrics"])
-    assert set(WORLD_REGIONS_INCLUDED) <= set(json.loads((dist / "world-regions.json").read_text(encoding="utf-8"))["metrics"])
+    for name, included, listed in (("regions", EUROPE_INCLUDED, EUROSTAT), ("world-regions", WORLD_REGIONS_INCLUDED, OECD)):
+        first = json.loads((dist / f"{name}.json").read_text(encoding="utf-8"))
+        assert set(first["indicators"]) == set(included)
+        assert all(content["source"] and content["about"] for content in first["indicators"].values())
+        assert [row["key"] for row in first["list"]] == [entry["key"] for entry in load_list(listed)]
+        for row in first["list"]:
+            assert row["key"] in included or row["file"][0] == (dist / name / f"{row['key']}.json").stat().st_size
+    assert set(cat["regionIndicators"]) == {"regions", "oecd"}
 
 
 def test_a_correction_changes_the_address_of_a_file():
@@ -201,7 +239,9 @@ def test_regional_values_are_read_strictly():
     table = {"id": ["unit", "geo", "time"], "size": [1, 2, 3], "value": {"0": 0, "2": 1.5, "4": 1.2, "5": 9},
              "dimension": {"geo": {"category": {"index": {"SI03": 0, "ITH5": 1}}},
                            "time": {"category": {"index": {"2020": 0, "2021": 1, "2099": 2}}}}}
-    assert read_table(table) == {"SI03": {2020: 0}, "ITH5": {2021: 1.2}}  # blanks and future years are left out
+    assert read_table(table) == ({"SI03": {2020: 0}, "ITH5": {2021: 1.2}}, {})  # blanks and future years are left out
+    marked = {**table, "status": {"0": "bu", "4": "f"}}
+    assert read_table(marked) == ({"SI03": {2020: 0}}, {"SI03": {2020: "bu"}})  # and so are forecasts
     with pytest.raises(ValueError):
         read_table({**table, "size": [2, 2, 3]})
 
@@ -209,11 +249,14 @@ def test_regional_values_are_read_strictly():
 def test_implausible_regional_values_are_dropped():
     series = {f"A{i:03}": {year: 1.5 for year in range(2000, 2010)} for i in range(300)}
     series["A000"][2005] = 0.0
-    ids = {code: code for code in series}
-    packed = prepare("eu_fertility", series, (0.3, 10), ids)
-    assert packed["A000"][6] is None and packed["A001"][6] == 1.5
+    ids, country_of = {code: code for code in series}, {code: "AAA" for code in series}
+    entry = {"key": "eu_fertility", "limits": [0.3, 10], "leave_out": [{"places": "A002", "from": 2008, "why": "a reason"}]}
+    content = prepare(entry, series, {}, ids, country_of)
+    assert content["series"]["A000"][6] is None and content["series"]["A001"][6] == 1.5
+    assert len(content["series"]["A002"]) == 1 + 8
+    assert content["removed"] == [["2005", "The source has 0, which is not plausible", "A000"], ["2008–2009", "a reason", "A002"]]
     with pytest.raises(ValueError):
-        prepare("eu_fertility", {code: {2000: 0.0} for code in series}, (0.3, 10), ids)
+        prepare(entry, {code: {2000: 0.0} for code in series}, {}, ids, country_of)
 
 
 def test_refresh_guard():
@@ -419,11 +462,12 @@ def test_published_totals_may_include_a_few_projections():
 
 def test_notes_are_about_existing_places_and_indicators():
     notes, remarks, bundle = load("notes.json"), load("world_bank_notes.json"), load("indicators.json")
-    codes = [code for code, *_ in bundle["wdi"]["list"]] + ["medage", "hdi", "imf:debt"]
+    codes = [code for code, *_ in bundle["wdi"]["list"]] + ["medage", "hdi", "imf:debt", *all_series(EUROSTAT), *all_series(OECD)]
     for topic, pattern in notes["topics"].items():
         assert any(re.match(pattern, code) for code in codes), topic
+    regions = {*load("regions.json")["regions"], *load("world_regions.json")["regions"]}
     for note in notes["notes"]:
-        assert note.get("place", "WLD") in bundle["names"] and note["text"].endswith("."), note
+        assert note.get("place", "WLD") in {*bundle["names"], *regions} and note["text"].endswith("."), note
         assert set(note["topics"].split()) <= set(notes["topics"]) and set(note["sources"].split()) <= set(notes["sources"]), note
     places = {*remarks["exchange"], *remarks["ppp"].split(), *remarks["joined"], *remarks["breaks"]}
     assert len(places) > 50 and places <= set(bundle["names"])

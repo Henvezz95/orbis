@@ -1322,6 +1322,27 @@ def test_notes_explain_contested_and_calculated_figures(open_app):
     assert "# Cyprus: The whole island" in csv and "# European Union: Published by the World Bank" in csv
 
 
+def test_notes_on_regions(open_app):
+    """The definition, the publisher's marks, what was left out, and notes on the country of a region."""
+    page = open_app("#m=eu_unemployment&w=ITH5,ITC4,ITA;FRA")
+    windows, notes = page.locator(".popup-win"), page.locator(".notes-menu")
+    windows.nth(0).locator(".notes-btn").click()
+    text = notes.inner_text()
+    assert "People aged 15–74 who have no job" in text and "Eurostat, table lfst_r_lfu3rt (updated 20" in text
+    assert notes.locator("a").first.get_attribute("href").endswith("/lfst_r_lfu3rt/default/table")
+    assert "Lombardia, Italy\n" in text and text.count("Break in the series in") == 2  # once for places that share it
+    page.keyboard.press("Escape")
+    windows.nth(1).locator(".notes-btn").click()
+    assert "Left out: 2012. The source has 25.1%" in notes.inner_text()
+    page.keyboard.press("Escape")
+
+    page.goto("about:blank")
+    page = open_app("#m=oe_gdppc&w=IE05,IE06;US06")
+    page.locator(".popup-win").nth(0).locator(".notes-btn").click()
+    assert page.locator(".notes-menu").inner_text().count("multinational companies") == 1
+    assert "quiet" in page.locator(".popup-win").nth(1).locator(".notes-btn").get_attribute("class")
+
+
 def test_notes_on_phones(open_app):
     page = open_app("#m=gdppc&w=ASEAN,IRL", **PHONE)
     page.wait_for_function("document.querySelectorAll('.cmp-row .vl em').length >= 2 && !document.querySelector('.cmp-list').innerText.includes('no data')")

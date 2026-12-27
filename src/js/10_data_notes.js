@@ -77,16 +77,55 @@ function groupRemarks(m, id) {
   return [`Published by the World Bank. After ${limit[0]} it includes UN projections for ${places.map(placeName).join(", ")}: ${fmtTrim(+(share * 100).toPrecision(1))}% of the people in the group.`];
 }
 
-// [{ place: id or null, text, sources: [[name, url], ...] }]
+// What Eurostat and the OECD mark in the figures of a region or its country
+const REGION_MARKS = {
+  b: years => `Break in the series in ${years}: the figures before and after are not fully comparable.`,
+  d: years => `Another definition than elsewhere in ${years}.`,
+  u: years => `Less reliable in ${years}, usually because the survey reached few people.`,
+  e: years => `Estimated in ${years}.`,
+  p: years => `Still provisional in ${years}.`
+};
+const MINOR_MARKS = "ep"; // the "i" stays grey for these
+const andYears = years => years.replace(/, ([^,]*)$/, " and $1");
+
+function regionRemarks(m, id) {
+  const isHere = places => places.split(" ").some(place => place === id || place === `${m.countryOf.get(id) || id}*`);
+  const marks = m.flags.filter(([, , places]) => isHere(places));
+  return [
+    ...m.removedPlaces.filter(([, , places]) => isHere(places)).map(([years, why]) => ({ text: `Left out: ${andYears(years)}. ${why}.` })),
+    ...(marks.length ? [{
+      text: marks.map(([mark, years]) => REGION_MARKS[mark](andYears(years))).join(" "),
+      minor: marks.every(([mark]) => MINOR_MARKS.includes(mark))
+    }] : [])
+  ];
+}
+
+// The same remark for several places is written once
+function regionNotes(m, ids) {
+  if (!m.flags) return [];
+  const byText = new Map();
+  ids.forEach(id => regionRemarks(m, id).forEach(({ text, minor }) => {
+    if (!byText.has(text)) byText.set(text, { places: [], text, minor, sources: [] });
+    byText.get(text).places.push(id);
+  }));
+  return Array.from(byText.values());
+}
+
+const noteTitle = note => (note.places || (note.place ? [note.place] : [])).map(placeName).join(", ");
+
+// [{ place or places, text, sources: [[name, url], ...], minor }]
 function dataNotes(m, ids) {
   const code = codeOf(m);
+  // Some notes on a country also explain the figures of its regions
+  const isAbout = (note, id) => note.place === id || (note.regions && level.isRegions && level.countryOf.get(id) === note.place);
+  const written = id => DATA_NOTES.filter(note => note.matches.test(code) && ids.find(other => isAbout(note, other)) === id);
   const aboutPlaces = ids.flatMap(id => (GROUPS.has(id)
     ? groupRemarks(m, id).map(text => ({ place: id, text, sources: [] }))
     : [...fillNotesFor(m, id),
-      ...DATA_NOTES.filter(note => note.place === id && note.matches.test(code)),
+      ...written(id),
       ...(m.removed && m.removed.has(id) ? [{ place: id, text: m.removed.get(id), sources: [] }] : []),
       ...worldBankRemarks(code, id).map(text => ({ place: id, text, sources: WORLD_BANK_SOURCE }))]));
-  return [...aboutPlaces, ...DATA_NOTES.filter(note => !note.place && note.matches.test(code)), ...(m.notes || [])];
+  return [...aboutPlaces, ...regionNotes(m, ids), ...DATA_NOTES.filter(note => !note.place && note.matches.test(code)), ...(m.notes || [])];
 }
 
 const borderNotes = ids => ids.filter(id => BORDER_NOTES.has(id)).map(id => BORDER_NOTES.get(id));
@@ -119,7 +158,7 @@ function addNotes(panel, notes, generalTitle) {
   let place;
   notes.forEach(note => {
     const block = makeEl("div", "data-note");
-    const title = note.place ? placeName(note.place) : generalTitle;
+    const title = noteTitle(note) || generalTitle;
     if (title !== place) block.append(makeEl("b", "", title));
     place = title;
     block.append(makeEl("p", "", note.text));
