@@ -10,6 +10,7 @@ import pytest
 
 DATA = Path(__file__).resolve().parent.parent / "data"
 sys.path.insert(0, str(DATA.parent / "scripts"))
+from audit_regions import PPP, Data, same_steps  # noqa: E402
 from check_refresh import find_problems  # noqa: E402
 from prepare_group_rules import natural_rule  # noqa: E402
 from prepare_groups import combine, projection_limit  # noqa: E402
@@ -195,6 +196,21 @@ def test_conversions_must_agree_within_a_country():
     assert conversion_factors(nominal, {"A1": {2000: 15.0}, "A2": {2000: 30.0}}, countries) == {"AAA": {2000: 1.5}}
     with pytest.raises(ValueError):
         conversion_factors(nominal, {"A1": {2000: 15.0}, "A2": {2000: 32.0}}, countries)
+
+
+def test_regional_income_and_gdp_agree_between_the_sources():
+    """Both come from the same accounts: every region is as far from the other source as all others are."""
+    data = Data()
+    for ours, theirs in (("eu_income", "oe_income"), ("eu_gdp", "oe_gdppc"), ("eu_gdp_pps", PPP)):
+        a, b = data.series[ours], data.series[theirs]
+        ratios = {place: b[place][2022] / a[place][2022] for place in a if 2022 in a[place] and 2022 in b.get(place, {})}
+        usual = sorted(ratios.values())[len(ratios) // 2]
+        assert len(ratios) > 150 and not {place for place, ratio in ratios.items() if abs(ratio / usual - 1) > 0.15}, ours
+
+
+def test_projections_are_recognised():
+    assert same_steps({2000 + i: 70 + 0.21 * i for i in range(10)}) == (9, 2000, 2009)
+    assert same_steps({2000: 70.0, 2001: 70.4, 2002: 70.3, 2003: 70.9, 2004: 70.2})[0] < 2
 
 
 def test_regions_in_both_lists_are_found_once():

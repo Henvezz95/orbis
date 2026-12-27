@@ -186,7 +186,11 @@ Every indicator of Europe's regions (Eurostat) and of the world's regions (OECD)
    whole countries that jump, regions that change places in one year, national figures outside those of their
    own regions, and countries far from all others. Many are real (a pandemic, a heat wave, a census): check
    them against another source before leaving anything out.
-4. What is wrong goes to `leave_out`, with the places, the years and the reason, which the app shows.
+4. Compare it with the others: `python scripts/audit_regions.py` tests all regional data together. It looks for
+   regions with other figures at Eurostat than at the OECD, figures that do not add up, indicators that go
+   together everywhere but in one country, a year out of line in a whole country, straight lines (projections),
+   countries without a trace of the pandemic, and digits that look made up by hand (last digits, Benford's law).
+5. What is wrong goes to `leave_out`, with the places, the years and the reason, which the app shows.
 
 Its figures get a file of their own, so a new indicator does not make the page heavier. Indicators with fewer than
 200 (Eurostat) or 300 (OECD) regions are refused.

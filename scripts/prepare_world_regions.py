@@ -32,6 +32,9 @@ CONVERSIONS = [
     {"key": "real", "table": "DSD_REG_ECO@DF_GDP", "select": "GDP._T.Q.USD_PPP_PS"},
     {"key": "ppp", "table": "DSD_REG_ECO@DF_GDP", "select": "GDP._T.V.USD_PPP_PS"}
 ]
+# Since Bulgaria changed to the euro in 2026, the table divides its euros by prices in leva: half of the right
+# figures. When scripts/audit_regions.py no longer lists it under "sources", remove it here and in the list
+NOT_CONVERTED = {"BGR"}
 MIN_REGIONS = 300   # fewer means that something changed at the source
 # The OECD's marks for single figures, in Eurostat's letters
 MARKS = {"B": "b", "D": "d", "U": "u", "E": "e", "I": "e", "P": "p", "F": FORECAST}
@@ -266,7 +269,8 @@ def main() -> None:
             converted = found[conversion["table"]][conversion["select"]][0]
             table = conversion_factors(nominal, converted, country_of)
             factors[conversion["key"]] = {country: pack({year: rounded_to(value, 6) for year, value in years.items()})
-                                          for country, years in sorted(table.items()) if country in per_country}
+                                          for country, years in sorted(table.items())
+                                          if country in per_country and country not in NOT_CONVERTED}
     today, attempts = date.today().isoformat(), Attempts()
 
     def refresh(entry: dict) -> None:
