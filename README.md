@@ -191,6 +191,9 @@ Every indicator of Europe's regions (Eurostat) and of the world's regions (OECD)
    together everywhere but in one country, a year out of line in a whole country, straight lines (projections),
    countries without a trace of the pandemic, and digits that look made up by hand (last digits, Benford's law).
 5. What is wrong goes to `leave_out`, with the places, the years and the reason, which the app shows.
+   An error with a known cause and an exact remedy can go to `correct` instead, with the number to multiply by.
+   Today that is only Bulgaria's real and PPP GDP and its productivity, which the OECD's tables halve since the
+   change to the euro. Each refresh checks if the source still has the error, and stops correcting it if not.
 
 Its figures get a file of their own, so a new indicator does not make the page heavier. Indicators with fewer than
 200 (Eurostat) or 300 (OECD) regions are refused.

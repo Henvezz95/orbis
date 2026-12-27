@@ -13,7 +13,7 @@ from datetime import date
 
 from common import DATA, YEAR_MAX, fetch
 from region_data import (EUROSTAT, FORECAST, LATEST_FROM, Attempts, flag_list, from_first_good_year, load_list, pack, remove_unlisted,
-                         removed_list, rounded_to, without_errors, write_indicator)
+                         removed_list, rounded_to, with_corrections, without_errors, write_indicator)
 
 API = "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data"
 EU = "EU27"
@@ -86,6 +86,7 @@ def prepare(entry: dict, values: dict, flags: dict, ids: dict, country_of: dict)
     """The content of the indicator's file: known places, plausible values, from the first year with enough regions."""
     values = {ids[geo]: series for geo, series in values.items() if geo in ids and series and max(series) >= LATEST_FROM}
     flags = {ids[geo]: years for geo, years in flags.items() if geo in ids}
+    values, corrected = with_corrections(entry.get("correct", []), values, country_of)
     values, removed = without_errors(entry, values, country_of)
     is_region = lambda place: place in country_of
     if sum(map(is_region, values)) < MIN_REGIONS:
@@ -94,7 +95,8 @@ def prepare(entry: dict, values: dict, flags: dict, ids: dict, country_of: dict)
     return {
         "series": {place: pack({year: rounded_to(value, entry.get("digits"), entry.get("decimals")) for year, value in series.items()}) for place, series in sorted(values.items())},
         "flags": flag_list(flags, values, country_of),
-        "removed": removed_list(removed, values, country_of)
+        "removed": removed_list(removed, values, country_of),
+        **({"corrected": corrected} if corrected else {})
     }
 
 

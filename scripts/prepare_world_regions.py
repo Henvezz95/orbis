@@ -17,7 +17,8 @@ from datetime import date
 
 from common import DATA, YEAR_MAX, DownloadError, fetch
 from region_data import (FORECAST, LATEST_FROM, OECD, Attempts, flag_list, load_list, load_series, pack,
-                         remove_unlisted, removed_list, report_jumps, rounded_to, unpack, without_errors, write_indicator, years_text)
+                         remove_unlisted, removed_list, report_jumps, rounded_to, unpack, with_corrections, without_errors, write_indicator,
+                         years_text)
 
 # The latest version of a table; the two empty places are the reference area and the type of territory.
 # Some tables answer only in the version before the latest one
@@ -32,9 +33,6 @@ CONVERSIONS = [
     {"key": "real", "table": "DSD_REG_ECO@DF_GDP", "select": "GDP._T.Q.USD_PPP_PS"},
     {"key": "ppp", "table": "DSD_REG_ECO@DF_GDP", "select": "GDP._T.V.USD_PPP_PS"}
 ]
-# Since Bulgaria changed to the euro in 2026, the table divides its euros by prices in leva: half of the right
-# figures. When scripts/audit_regions.py no longer lists it under "sources", remove it here and in the list
-NOT_CONVERTED = {"BGR"}
 MIN_REGIONS = 300   # fewer means that something changed at the source
 # The OECD's marks for single figures, in Eurostat's letters
 MARKS = {"B": "b", "D": "d", "U": "u", "E": "e", "I": "e", "P": "p", "F": FORECAST}
@@ -203,6 +201,7 @@ def prepare(entry: dict, values: dict, flags: dict, country_of: dict, kept: set,
               for place, series in values.items() if place in kept and place not in outdated}
     if entry.get("national_in_shares"):
         values = shares_to_percent(values, country_of)
+    values, corrected = with_corrections(entry.get("correct", []), values, country_of)
     values, removed = without_errors(entry, values, country_of)
     if "regions_only" in entry:
         for country in set(country_of.values()) & set(values):
@@ -224,7 +223,8 @@ def prepare(entry: dict, values: dict, flags: dict, country_of: dict, kept: set,
     return {
         "series": {place: pack({year: rounded_to(value / scale, entry.get("digits", 4), entry.get("decimals")) for year, value in series.items()}) for place, series in sorted(values.items())},
         "flags": flag_list(flags, values, country_of),
-        "removed": removed_list(removed, values, country_of)
+        "removed": removed_list(removed, values, country_of),
+        **({"corrected": corrected} if corrected else {})
     }
 
 
@@ -268,9 +268,9 @@ def main() -> None:
         for conversion in CONVERSIONS:
             converted = found[conversion["table"]][conversion["select"]][0]
             table = conversion_factors(nominal, converted, country_of)
+            table, corrected = with_corrections(gdp.get("correct_conversions", []), table, {})
             factors[conversion["key"]] = {country: pack({year: rounded_to(value, 6) for year, value in years.items()})
-                                          for country, years in sorted(table.items())
-                                          if country in per_country and country not in NOT_CONVERTED}
+                                          for country, years in sorted(table.items()) if country in per_country}
     today, attempts = date.today().isoformat(), Attempts()
 
     def refresh(entry: dict) -> None:
@@ -284,7 +284,7 @@ def main() -> None:
     attempts.finish()
     remove_unlisted(OECD)
     if not wanted:
-        out = {"built": today, "regions": regions, "conversions": factors}
+        out = {"built": today, "regions": regions, "conversions": factors, "corrected": corrected}
         path.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
         print(f"{len(regions)} regions in {len(per_country)} countries")
 

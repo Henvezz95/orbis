@@ -100,6 +100,14 @@ function regionRemarks(m, id) {
   ];
 }
 
+// Figures that are not as the source has them: always shown, but the "i" is red only if they are in the chart
+function correctionNotes(m, ids) {
+  return (m.corrections || []).map(([years, why, places]) => {
+    const place = places.split(" ")[0].replace(/[*+]$/, "");
+    return { place, text: `Corrected: ${andYears(years)}. ${why}.`, minor: !ids.some(id => (m.countryOf.get(id) || id) === place), sources: [] };
+  });
+}
+
 // The same remark for several places is written once
 function regionNotes(m, ids) {
   if (!m.flags) return [];
@@ -125,7 +133,7 @@ function dataNotes(m, ids) {
       ...written(id),
       ...(m.removed && m.removed.has(id) ? [{ place: id, text: m.removed.get(id), sources: [] }] : []),
       ...worldBankRemarks(code, id).map(text => ({ place: id, text, sources: WORLD_BANK_SOURCE }))]));
-  return [...aboutPlaces, ...regionNotes(m, ids), ...DATA_NOTES.filter(note => !note.place && note.matches.test(code)), ...(m.notes || [])];
+  return [...aboutPlaces, ...correctionNotes(m, ids), ...regionNotes(m, ids), ...DATA_NOTES.filter(note => !note.place && note.matches.test(code)), ...(m.notes || [])];
 }
 
 const borderNotes = ids => ids.filter(id => BORDER_NOTES.has(id)).map(id => BORDER_NOTES.get(id));

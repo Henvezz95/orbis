@@ -9,6 +9,10 @@ data/eurostat_indicators.json and data/oecd_indicators.json are written by hand,
   limits               [lowest, highest] possible value; others are errors of the source and are left out
   leave_out            [{"places": "IN30 COL*", "from": 2014, "to": 2016, "why": "..."}], other errors;
                        "COL*" is a country with all its regions, "COL+" only its regions. Shown behind the "i"
+  correct              [{"places": "BGR*", "times": 2, "while": ["BGR", 2022, 35000], "why": "..."}], errors with a
+                       known cause: multiplied by this number, as long as the figure of that place and year is
+                       below the last number, which means that the source still has the error. Also behind the "i"
+  correct_conversions  the same for the factors that turn nominal GDP into real and PPP figures (OECD only)
   digits, decimals     how the figures are rounded: significant digits, and at most this many decimals
   start                first year, if it is not that of the script (OECD only)
   about, notes         what the indicator measures (a text, or a list of paragraphs) and what to know about it,
@@ -92,13 +96,35 @@ def by_country(facts: dict, places, country_of: dict) -> list:
     return [[years, " ".join(where)] for years, where in sorted(found.items())]
 
 
+def names_of(place: str, country_of: dict) -> set:
+    """How a rule can name a place: "ITC4", "ITA*" (the country and its regions) or "ITA+" (only its regions)."""
+    return {place, f"{country_of.get(place, place)}*", *([f"{country_of[place]}+"] if place in country_of else [])}
+
+
+def with_corrections(rules: list, values: dict, country_of: dict) -> tuple[dict, list]:
+    """The values with the corrections of these rules, and [[years, why, places]] for the "i"."""
+    values, notes = dict(values), []
+    for rule in rules:
+        witness, year, below = rule["while"]
+        if year not in values.get(witness, {}):
+            raise ValueError(f"no figure of {witness} in {year}, which tells if the source still has an error")
+        if values[witness][year] >= below:
+            print(f"    {rule['places']}: the source has corrected its error, so remove the rule from the list")
+            continue
+        wrong = [place for place in values if names_of(place, country_of) & set(rule["places"].split())]
+        notes.append([years_text({year for place in wrong for year in values[place]}), rule["why"], rule["places"]])
+        for place in wrong:
+            values[place] = {year: value * rule["times"] for year, value in values[place].items()}
+    return values, notes
+
+
 def without_errors(entry: dict, values: dict, country_of: dict) -> tuple[dict, dict]:
     """The values that are kept, and why others are not: {reason: {place: "2014, 2016–2018"}}."""
     low, high = entry["limits"]
     rules = [(set(rule["places"].split()), rule.get("from", 0), rule.get("to", 9999), rule["why"]) for rule in entry.get("leave_out", [])]
     kept, removed, implausible, total = {}, defaultdict(dict), 0, 0
     for place, series in values.items():
-        names = {place, f"{country_of.get(place, place)}*", *([f"{country_of[place]}+"] if place in country_of else [])}
+        names = names_of(place, country_of)
         total += len(series)
         reasons, kept[place] = defaultdict(list), {}
         for year, value in series.items():

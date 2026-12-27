@@ -15,7 +15,7 @@ from check_refresh import find_problems  # noqa: E402
 from prepare_group_rules import natural_rule  # noqa: E402
 from prepare_groups import combine, projection_limit  # noqa: E402
 from prepare_regions import prepare, read_table  # noqa: E402
-from region_data import EUROSTAT, OECD, flag_list, load_list, load_series  # noqa: E402
+from region_data import EUROSTAT, OECD, flag_list, load_list, load_series, with_corrections  # noqa: E402
 from prepare_data import decode, fill_gaps  # noqa: E402
 from prepare_imf import join, last_recorded_year, missing_levels, missing_years, read_coverage, read_weo  # noqa: E402
 from prepare_owid import Unusable, read_columns, without_errors  # noqa: E402
@@ -206,6 +206,18 @@ def test_regional_income_and_gdp_agree_between_the_sources():
         ratios = {place: b[place][2022] / a[place][2022] for place in a if 2022 in a[place] and 2022 in b.get(place, {})}
         usual = sorted(ratios.values())[len(ratios) // 2]
         assert len(ratios) > 150 and not {place for place, ratio in ratios.items() if abs(ratio / usual - 1) > 0.15}, ours
+
+
+def test_corrections_stop_when_the_source_is_right():
+    rule = {"places": "BGR*", "times": 2, "while": ["BGR", 2022, 100], "why": "Half"}
+    countries = {"BG41": "BGR", "RO32": "ROU"}
+    wrong = {"BGR": {2021: 50, 2022: 60}, "BG41": {2022: 90}, "RO32": {2022: 90}}
+    values, notes = with_corrections([rule], wrong, countries)
+    assert values == {"BGR": {2021: 100, 2022: 120}, "BG41": {2022: 180}, "RO32": {2022: 90}}
+    assert notes == [["2021–2022", "Half", "BGR*"]]
+    assert with_corrections([rule], values, countries) == (values, [])
+    with pytest.raises(ValueError):  # nothing shows whether the error is still there
+        with_corrections([rule], {"BG41": {2022: 90}}, countries)
 
 
 def test_projections_are_recognised():
