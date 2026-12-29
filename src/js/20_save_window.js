@@ -57,7 +57,7 @@ async function openSaveWindow(st) {
   const makeScene = theme => ({ bubble: bubbleScene, rank: rankScene, dist: distScene }[st.kind](st, theme));
   const allYears = st && st.kind && st.view ? makeScene("light").years : [];
   const hasMp4 = allYears.length > 1 && !!await mp4Settings(1080, 1920);
-  const formats = FORMATS.filter(f => (f.isVideo ? allYears.length > 1 && (f.id === "gif" || hasMp4) : f.id !== "svg" || st));
+  const formats = FORMATS.filter(f => !f.isVideo || (allYears.length > 1 && (f.id === "gif" || hasMp4)));
 
   const pick = (options, ...wanted) => wanted.find(id => options.some(o => o.id === id)) || options[0].id;
   const stored = storedChoices();
@@ -382,7 +382,8 @@ async function openSaveWindow(st) {
 // The file of a picture; "side" is the number of pixels of its shorter side
 async function pictureBlob(picture, format, type, side, theme) {
   if (format === "svg") {
-    const text = `<?xml version="1.0" encoding="UTF-8"?>\n${new XMLSerializer().serializeToString(standaloneSvg(picture.svg, theme))}\n`;
+    const svg = picture.svg ? standaloneSvg(picture.svg, theme) : await mapSvg(picture);
+    const text = `<?xml version="1.0" encoding="UTF-8"?>\n${new XMLSerializer().serializeToString(svg)}\n`;
     return new Blob([text], { type });
   }
   const scale = side / Math.min(picture.width, picture.height);

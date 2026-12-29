@@ -1,7 +1,7 @@
 // =========================================================================
 // PICTURES — a chart window or the map as a picture of its own, with title, legend and credits
 //     Everything is drawn again for the chosen shape and theme, never stretched. A picture is
-//     { name, title, width, height, svg, paint(ctx, scale) }; the map has no svg, it is drawn on a canvas.
+//     { name, title, width, height, svg, paint(ctx, scale) }; the map has no svg: 20_map_svg.js makes it.
 //     Used by the save window (20_save_window.js); the frames of videos are in 20_video_scenes.js.
 // =========================================================================
 const EXPORT_FONT = "Menlo, Consolas, 'DejaVu Sans Mono', monospace";

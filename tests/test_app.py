@@ -1096,6 +1096,28 @@ def test_charts_as_svg(open_app, view, window, texts):
     assert not re.search(r"var\(--|transparent|display: *none|cursor|paint-order|NaN", content)
 
 
+@pytest.mark.parametrize("view, choices", [
+    ("#m=gdppc", ["As shown", "Light"]),
+    ("#m=gdppc&proj=flat", ["16:9", "Dark"]),
+    ("#m=oe_gdppc&r=97,-39,2.8", ["1:1", "Light"]),
+])
+def test_map_as_svg(open_app, view, choices):
+    """Shapes, not a picture of them, in a file that works without the page."""
+    page = open_app(view, charts=False)
+    wait_for_globe(page)
+    name, content = save_picture(page, "map", "SVG", *choices)
+    assert re.fullmatch(r"map-gdp-per-capita-.+\.svg", name)
+    root = ElementTree.fromstring(content)
+    assert len(list(root.iter(f"{SVG}path"))) > 100 and not list(root.iter(f"{SVG}image"))
+    texts = svg_names(content)
+    assert {"Orbis Terrarum", "github.com/Henvezz95/orbis", "no data"} <= set(texts)
+    assert any(text.startswith("Source") for text in texts)
+    content = content.decode()
+    assert not re.search(r"var\(--|rgba?\(|NaN|undefined|null", content)
+    ids = [node.get("id") for node in root.iter() if node.get("id")]
+    assert len(ids) == len(set(ids)) and set(re.findall(r"url\(#([^)]+)\)", content)) <= set(ids)
+
+
 def test_names_beside_bubbles_never_overlap(open_app):
     page = open_app("#m=gdppc&w=ITA,KOR,CHN,USA,IND&b=lifeexp,gdppc,1,0,1")
     measure = """svg => {
@@ -1201,7 +1223,7 @@ def test_only_charts_through_the_years_have_videos(open_app):
     assert formats() == ["PNG", "JPG", "SVG"]
     page.keyboard.press("Escape")
     open_save_window(page, "map")
-    assert formats() == ["PNG", "JPG"]
+    assert formats() == ["PNG", "JPG", "SVG"]
 
 
 def test_phones_can_share_a_video(open_app):
