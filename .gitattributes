@@ -1,0 +1,5 @@
+# Text files use LF everywhere, on Windows too
+* text=auto eol=lf
+
+*.png binary
+*.gif binary
