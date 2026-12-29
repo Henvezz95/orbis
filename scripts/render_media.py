@@ -108,18 +108,14 @@ def render_gif(browser, base_url):
     try:
         page.wait_for_selector(".tool-bubble .popup-chart-box svg")
         page.locator(".tool-bubble .popup-dl").click()
-        page.click(".dl-menu [data-f='video']")
-        page.wait_for_selector(".video-stage canvas")
-        # If the browser lacks H.264 encoding, GIF is already the only format (shown as text, not a button)
-        gif_btn = page.locator(".video-options button:text-is('GIF')")
-        if gif_btn.count() > 0:
-            gif_btn.click()
-        page.click(".video-options button:text-is('Square')")
-        page.click(".video-options button:text-is('10 s')")
-        page.click(".video-btn.main")
-        page.wait_for_selector(".video-stage img", timeout=120000)
+        page.click(".dl-menu [data-f='picture']")
+        page.wait_for_selector(".save-stage canvas")
+        for choice in ("GIF", "1:1", "10 s"):
+            page.click(f".save-options button:text-is('{choice}')")
+        page.click(".save-btn.main")
+        page.wait_for_selector(".save-stage img", timeout=120000)
         with page.expect_download() as download:
-            page.click(".video-btn:text-is('Save')")
+            page.click(".save-btn:text-is('Save')")
         out = MEDIA / "bubble-chart.gif"
         out.parent.mkdir(parents=True, exist_ok=True)
         out.write_bytes(Path(download.value.path()).read_bytes())

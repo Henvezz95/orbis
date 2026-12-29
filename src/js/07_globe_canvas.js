@@ -76,11 +76,14 @@ function withoutEdges(line) {
 // ---- What the projection currently shows ----
 function currentView() {
   const [cx, cy] = projection.translate();
-  const { clientWidth: w, clientHeight: h } = globeCanvas;
+  return viewOf({ w: globeCanvas.clientWidth, h: globeCanvas.clientHeight, cx, cy, k: projection.scale() });
+}
+
+// The same side of the globe in another place or size
+function viewOf({ w, h, cx, cy, k }) {
   const corner = Math.max(...[0, w].flatMap(x => [0, h].map(y => Math.hypot(x - cx, y - cy))));
   const [lon, lat] = projection.rotate().map(angle => -angle * DEG);
   const [sinLon, cosLon, sinLat, cosLat] = [Math.sin(lon), Math.cos(lon), Math.sin(lat), Math.cos(lat)];
-  const k = projection.scale();
   return {
     w, h, cx, cy, k,
     reach: Math.asin(Math.min(1, corner / k)), // how far from the middle the screen shows
@@ -444,6 +447,30 @@ function drawGlobe(view, isMoving) {
   globeCtx.strokeStyle = themeColor("--border");
   globeCtx.lineWidth = 2;
   globeCtx.stroke();
+}
+
+// The map as the page shows it, on another canvas and in another theme: for pictures. "place" is where the
+// middle of the globe or flat map goes and how large it is: { w, h, cx, cy, k }
+function paintMapOn(ctx, theme, place) {
+  const [screenCtx, wasHovered] = [globeCtx, hovered];
+  globeCtx = ctx;
+  hovered = null;
+  try {
+    inTheme(theme, () => {
+      colorPlaces();
+      if (mapMode === "flat") {
+        flatProjection.scale(place.k).translate([place.cx, place.cy]);
+        drawFlatMap(place);
+      } else {
+        drawGlobe(viewOf(place), false);
+      }
+    });
+  } finally {
+    globeCtx = screenCtx;
+    hovered = wasHovered;
+    colorPlaces();
+    syncFlatProjection();
+  }
 }
 
 function motionResolution() {

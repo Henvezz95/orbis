@@ -28,12 +28,13 @@ function openBubbleChart(opts = {}) {
     trend: opts.trend !== undefined ? opts.trend : true,
     weighted: !!opts.weighted,
     regionFocus: null,
+    draw: renderBubble,
     render: () => renderBubble(st),
     onYear: () => updateBubbles(st, playTimer ? 300 : 450),
     onMetric: () => renderBubble(st),
     onSelection: () => updateBubbles(st, 0),
     csv: () => bubbleCsv(st),
-    pngTitle: () => st.nameEl.textContent,
+    pngTitle: () => [st.yKey, st.xKey].map(key => METRIC_BY_KEY.get(key).label).join(" vs "),
     pngSubtitle: () => `${bubbleYear(st)} · bubble size = population · colors = ${level.groupNote}${st.trend && st.fit ? ` · R² ${st.fit.r2.toFixed(2)}, n = ${st.fit.n}${st.weighted ? ", weighted by population" : ""}` : ""}`,
     pngSource: () => creditText(bubbleMetrics(st)),
     pngLegend: () => level.groups.map((r, i) => ({ color: level.groupColors[i], text: r }))
@@ -124,7 +125,7 @@ function renderBubble(st) {
   st.el.querySelector(".bx-measure").style.display = (mX.variants || mY.variants) ? "inline-flex" : "none";
 
   st.namePlaces = new Map();
-  st.view = drawBubblePlot(st, (box.clientWidth || 520) / chartUnit(), (box.clientHeight || 340) / chartUnit());
+  st.view = drawBubblePlot(st, ...chartRoom(st, 520, 340));
   box.append(st.view.svg);
   ["x", "y"].forEach(axis => {
     const button = st.el.querySelector(`.bx-${axis}log`);

@@ -32,10 +32,21 @@ const THEME_COLORS = {
   society: d3.interpolateViridis
 };
 
-// format: "percent", "dollar", "temperature" (a change in °C) or "number"
-function inferDisplay(format, values, { warmLimit, isWhole, theme }) {
+// By name in the lists of indicators for regions ("colors"), where the colour of the theme would mislead
+const NAMED_COLORS = {
+  heat: t => d3.interpolateRdYlBu(1 - t), // cold blue, warm red
+  water: d3.interpolateYlGnBu,
+  cold: d3.interpolateBlues,
+  fire: d3.interpolateYlOrRd,
+  plain: d3.interpolateBlues, // neither good nor bad
+  good: d3.interpolateGreens,
+  bad: d3.interpolateOrRd
+};
+
+// format: "percent", "dollar", "euro", "temperature" (a change in °C), "degrees" or "number"
+function inferDisplay(format, values, { warmLimit, isWhole, theme, colors, scale }) {
   const isPct = format === "percent";
-  const isUsd = format === "dollar";
+  const currency = { dollar: "$", euro: "€" }[format];
   const sorted = values.slice().sort(d3.ascending);
   const lo = d3.quantileSorted(sorted, 0.05);
   const hi = d3.quantileSorted(sorted, 0.95);
@@ -44,18 +55,18 @@ function inferDisplay(format, values, { warmLimit, isWhole, theme }) {
   const above0 = sorted.filter(v => v > 0);
   const [low, middle] = [0.1, 0.5].map(p => d3.quantileSorted(above0, p));
   const isAmount = !isPct && min === 0 && above0.length > 20 && hi / low > 1000 && hi / middle > 10;
-  const seqRamp = THEME_COLORS[theme] || d3.interpolatePuBuGn;
+  const seqRamp = NAMED_COLORS[colors] || THEME_COLORS[theme] || d3.interpolatePuBuGn;
 
   let color;
   let legendTicks;
   if (warmLimit) {
     color = { type: "diverging", domain: [-warmLimit, 0, warmLimit], interpolator: t => d3.interpolateRdBu(1 - t), t0: 0 };
     legendTicks = d3.scaleLinear().domain([-warmLimit, warmLimit]).ticks(4);
-  } else if (lo < 0 && hi > 0) {
+  } else if (lo < 0 && hi > 0 && !colors) {
     const m = Math.max(-lo, hi);
     color = { type: "diverging", domain: [-m, 0, m], interpolator: d3.interpolateRdBu, t0: 0 };
     legendTicks = d3.scaleLinear().domain([-m, m]).ticks(4);
-  } else if (isAmount || (min >= 0 && lo > 0 && hi / lo > 30)) {
+  } else if (scale !== "linear" && (isAmount || (min >= 0 && lo > 0 && hi / lo > 30))) {
     const domain = [isAmount ? low : lo, hi];
     color = { type: "log", domain, interpolator: seqRamp, t0: 0.1 };
     legendTicks = yTicksFor(d3.scaleLog().domain(domain), true).slice(0, 6);
@@ -63,14 +74,14 @@ function inferDisplay(format, values, { warmLimit, isWhole, theme }) {
     const max = sorted[sorted.length - 1];
     // Mostly identical values (often zeros): fall back to the full range
     const d = lo !== hi ? [lo, hi] : min !== max ? [min, max] : [min, min + 1];
-    color = { type: "linear", domain: d, interpolator: seqRamp, t0: 0.1 };
+    color = { type: "linear", domain: d, interpolator: seqRamp, t0: colors === "heat" ? 0 : 0.1 };
     legendTicks = d3.scaleLinear().domain(d).ticks(4);
   }
 
   const isTemperature = format === "temperature";
-  const number = isWhole ? wholeNumber : plainNumber;
-  const fmt = isTemperature ? signedDegrees(2) : isUsd ? (v => fmtCompact(v, "$")) : isPct ? (v => `${number(v)}%`) : number;
-  const fmtAxis = isTemperature ? (v => `${axisNumber(v)}°`) : isUsd ? (v => fmtCompactAxis(v, "$")) : isPct ? (v => `${axisNumber(v)}%`) : axisNumber;
+  const number = format === "degrees" ? (v => `${v.toFixed(1)} °C`) : isWhole ? wholeNumber : plainNumber;
+  const fmt = isTemperature ? signedDegrees(2) : currency ? (v => (Math.abs(v) < 1000 ? currency + plainNumber(v) : fmtCompact(v, currency))) : isPct ? (v => `${number(v)}%`) : number;
+  const fmtAxis = isTemperature ? (v => `${axisNumber(v)}°`) : currency ? (v => fmtCompactAxis(v, currency)) : isPct ? (v => `${axisNumber(v)}%`) : format === "degrees" ? (v => `${axisNumber(v)}°`) : axisNumber;
   const maxAbs = d3.max(values, v => Math.abs(v));
   return {
     color,
@@ -223,7 +234,7 @@ function setStarred(levelId, keys) {
   if (keys) starred[levelId] = keys;
   else delete starred[levelId];
   try {
-    localStorage.setItem(STAR_STORE, JSON.stringify(starred));
+    if (!lesson) localStorage.setItem(STAR_STORE, JSON.stringify(starred)); // a star of the guide is not one of the user
   } catch (_) {
     // They still apply until the page is closed
   }

@@ -5,7 +5,7 @@
 //     tablet. As soon as it stops, 07_globe_canvas.js draws the final, sharper picture; it
 //     also draws the moving globe where WebGL is missing or not ready yet.
 // =========================================================================
-const EARCUT_URL = "https://cdn.jsdelivr.net/npm/earcut@3.0.1/src/earcut.js"; // cuts polygons into triangles
+const EARCUT = "earcut@3.0.1/src/earcut.js"; // cuts polygons into triangles
 const LARGEST_TRIANGLE = 8 * DEG; // larger ones would cut through the sphere
 const glCanvas = byId("globe-moving");
 let globeGl = null; // set by startWebGl()
@@ -406,7 +406,7 @@ function createGlobeGl(earcut) {
 // After the first picture is on screen. Without it, the canvas draws everything.
 async function startWebGl() {
   try {
-    const { default: earcut } = await import(EARCUT_URL);
+    const { default: earcut } = await loadLibrary(EARCUT);
     const start = () => {
       globeGl = createGlobeGl(earcut);
       if (globeGl) globeGl.prepare(currentMap());

@@ -140,7 +140,7 @@ byId("ph-menu").addEventListener("click", () => openPhonePanel("menu", "top righ
     panelRow("Reset the globe", "", resetCamera)
   );
   if (sheetCards().length) panel.append(panelRow("Close all charts", "", closeAllWindows));
-  panel.append(panelRow("Help and sources", "", openHelp));
+  panel.append(panelRow("Help and sources", "Short demos, all gestures, where the data comes from", openHelp));
 }));
 
 // ---- Add a chart ----
@@ -346,8 +346,7 @@ function fillOptions(st, panel) {
     })));
     panel.append(eventToggles());
   }
-  const downloads = [["PNG", exportPng], ["SVG", exportSvg], ["CSV", exportCsv]];
-  if (st.kind) downloads.unshift(["Video or GIF", openVideo]);
+  const downloads = [[pictureWord(st), openSaveWindow], ["CSV data", exportCsv]];
   panel.append(optionLine("Download", ...downloads.map(([label, run]) => {
     const button = makeEl("button", "ph-toggle", label);
     button.addEventListener("click", () => run(st));

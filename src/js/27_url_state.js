@@ -4,16 +4,19 @@
 //      (countries, ";" between windows) · b bubble chart · k rankings ·
 //      d docked windows (12) · r globe lon,lat,zoom · ev events flags · arcs
 // =========================================================================
-function serializeView() {
+// "only" is a single chart window, or null for the map alone; without it, everything on the page
+function serializeView(only) {
+  const isPart = only !== undefined;
+  const [charts, tools] = [openWindows, toolWindows].map(all => Array.from(all.values()).filter(st => !isPart || st === only));
   const parts = [];
   const put = (k, v) => parts.push(`${k}=${encodeURIComponent(String(v)).replace(/%2C/g, ",").replace(/%3B/g, ";").replace(/%3A/g, ":")}`);
-  put("m", activeMetric.key);
+  put("m", ((only && only.metric) || activeMetric).key);
   if (gdpMeasure !== "nominal") put("g", gdpMeasure);
   if (viewYear !== null) put("y", viewYear);
-  put("w", Array.from(openWindows.values()).map(st => st.countries.join(",")).join(";"));
-  const winModes = Array.from(openWindows.values()).map(st => (st.modes[st.metric.key] ? chartModeOf(st) : ""));
+  put("w", charts.map(st => st.countries.join(",")).join(";"));
+  const winModes = charts.map(st => (st.modes[st.metric.key] ? chartModeOf(st) : ""));
   if (winModes.some(Boolean)) put("wm", winModes.join(","));
-  toolWindows.forEach(st => {
+  tools.forEach(st => {
     if (st.kind === "bubble") put("b", [st.yKey, st.xKey, st.xLog ? 1 : 0, st.yLog ? 1 : 0, st.trend ? 1 : 0, ...(st.weighted ? [1] : [])].join(","));
     if (st.kind === "rank") {
       put("k", st.mode);
@@ -21,14 +24,14 @@ function serializeView() {
     }
     if (st.kind === "dist") put("dist", "1");
   });
-  if (serializeDocks()) put("d", serializeDocks());
+  if (!isPart && serializeDocks()) put("d", serializeDocks());
   const [lon, lat] = projection.rotate();
   const normLon = ((lon % 360) + 540) % 360 - 180;
   put("r", `${normLon.toFixed(1)},${lat.toFixed(1)},${(projection.scale() / baseScale).toFixed(2)}`);
   if (mapMode === "flat") put("proj", "flat");
   if (!eventsGlobal || !eventsLocal) put("ev", `${eventsGlobal ? 1 : 0}${eventsLocal ? 1 : 0}`);
   if (!arcsEnabled) put("arcs", 0);
-  if (document.body.classList.contains("embed")) put("embed", "1");
+  if (!isPart && document.body.classList.contains("embed")) put("embed", "1");
   return parts.join("&");
 }
 
@@ -161,7 +164,7 @@ async function applyView(saved) {
 // (or gesture) returns to the previous one
 function rememberPlace() {
   writeViewHash();
-  if (!hashWritable) return;
+  if (!hashWritable || lesson) return; // the "back" button does not lead into a lesson
   lastHash = null;
   history.pushState(null, "", location.href);
 }
@@ -172,20 +175,40 @@ window.addEventListener("popstate", () => {
 
 async function copyViewLink() {
   writeViewHash();
-  const url = location.href;
-  let ok = false;
+  const ok = await copyText(location.href);
+  showToast(ok ? "Link copied: it reopens this exact view" : "Couldn’t copy: the link is in the address bar");
+}
+
+// A link to a single chart, or to the map alone (null): with the menu of the device on phones, else copied
+const canShareLinks = () => phone.on && !!navigator.share;
+async function sharePart(st) {
+  const url = `${location.href.split(/[?#]/)[0]}#${serializeView(st)}`;
+  if (canShareLinks()) {
+    try {
+      await navigator.share({ title: `${st ? chartTitle(st) : activeMetric.label} — ${BRAND}`, url });
+      return;
+    } catch (e) {
+      if (e.name === "AbortError") return; // closed without choosing
+    }
+  }
+  const ok = await copyText(url);
+  showToast(ok ? `Link copied: it opens only this ${st ? "chart" : "map"}` : "Couldn’t copy the link in this browser");
+}
+
+async function copyText(text) {
   try {
-    await navigator.clipboard.writeText(url);
-    ok = true;
+    await navigator.clipboard.writeText(text);
+    return true;
   } catch (_) {
     const ta = document.createElement("textarea");
-    ta.value = url;
+    ta.value = text;
     ta.style.position = "fixed";
     ta.style.opacity = "0";
     document.body.appendChild(ta);
     ta.select();
-    try { ok = document.execCommand("copy"); } catch (__) { ok = false; }
+    let ok = false;
+    try { ok = document.execCommand("copy"); } catch (__) { /* not copied */ }
     ta.remove();
+    return ok;
   }
-  showToast(ok ? "Link copied: it reopens this exact view" : "Couldn't copy: the link is in the address bar");
 }

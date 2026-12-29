@@ -250,9 +250,9 @@ function renderPopup(state, animate) {
   state.el.classList.toggle("has-measure", !!m.variants);
   buildIndicatorCells(state);
   showSources(state.sourceEl, [m], false, state.countries);
-  const hasNotes = dataNotes(m, state.countries).length > 0 || borderNotes(state.countries).length > 0;
-  state.notesBtn.hidden = !hasNotes && !definitionOf(m).length;
-  state.notesBtn.classList.toggle("quiet", !hasNotes);
+  const notes = [...dataNotes(m, state.countries), ...borderNotes(state.countries)];
+  state.notesBtn.hidden = !notes.length && !definitionOf(m).length;
+  state.notesBtn.classList.toggle("quiet", notes.every(note => note.minor));
   if (notesButton === state.notesBtn) closeDataNotes(); // it was about the previous chart
   const only = multi ? null : state.countries[0];
   const regions = only && regionsText(only);

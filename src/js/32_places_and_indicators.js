@@ -261,10 +261,14 @@ function fillIndicatorList(panel, { query, choose, title }) {
       return;
     }
     const entries = own.filter(d => d.theme === theme);
-    const popular = entries.filter(d => d.popular);
+    const popular = entries.filter(d => (level.isRegions ? !d.group : d.popular)); // in the lists of regions, the main ones have no group
     list.append(...section(level.isRegions ? THEMES.find(t => t.id === theme).name : "Popular", popular));
     const groups = d3.groups(entries.filter(d => !popular.includes(d)), d => d.group)
       .sort((a, b) => GROUP_ORDER.indexOf(a[0]) - GROUP_ORDER.indexOf(b[0]));
+    if (level.isRegions) { // few enough to show them all
+      groups.forEach(([group, members]) => list.append(...section(group, members)));
+      return;
+    }
     if (groups.length) list.append(makeEl("div", "li-head", "All, by subject"));
     groups.forEach(([group, members]) => list.append(...foldedGroup(group, members)));
   };

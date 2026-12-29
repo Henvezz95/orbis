@@ -391,6 +391,7 @@ function registerCatalogue(cat) {
   Object.entries(cat.regionPlaces || {}).forEach(([id, places]) => {
     if (BUNDLE.regionLists[id]) BUNDLE.regionLists[id].places = places;
   });
+  Object.entries(cat.regionIndicators).forEach(([id, rows]) => registerRegionIndicators(id, rows));
   GROUP_ORDER = [...new Set([...cat.owid.map(owidGroup), ...WB_FAMILIES.map(([, , group]) => group)])];
 
   const builtInCodes = new Map(METRICS.flatMap(m => seriesOf(m).filter(v => v.wbCode).map(v => [v.wbCode, m.key])));

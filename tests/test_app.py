@@ -1,5 +1,6 @@
 """Browser smoke tests on the built page. The World Bank API is blocked, so they use the
-embedded snapshot; d3 still comes from the CDN."""
+embedded snapshot, and jsDelivr is replaced by the copies of the libraries in site/lib/."""
+import base64
 import functools
 import http.server
 import itertools
@@ -23,6 +24,16 @@ from build import build  # noqa: E402
 WINDOWS = ".popup-win:not(.tool-win)"
 BUNDLED = json.loads((ROOT / "data" / "indicators.json").read_text(encoding="utf-8"))
 OWID_CHARTS = json.loads((ROOT / "data" / "owid_catalogue.json").read_text(encoding="utf-8"))
+
+
+def library_copy(url):
+    """The file in site/lib/ for an address of jsDelivr: .../npm/d3@7.9.2/dist/d3.min.js -> d3-7.9.2.js"""
+    return ROOT / "site" / "lib" / f"{url.split('/npm/')[1].split('/')[0].replace('@', '-')}.js"
+
+
+def fake_jsdelivr(route):
+    """The tests must not depend on another server: once, it failed half of them."""
+    route.fulfill(path=library_copy(route.request.url), content_type="text/javascript", headers={"Access-Control-Allow-Origin": "*"})
 
 
 class QuietHandler(http.server.SimpleHTTPRequestHandler):
@@ -80,6 +91,7 @@ def open_app(browser, page_url):
         page.on("pageerror", lambda e: errors.append(str(e)))
         page.route("**/api.worldbank.org/**", lambda route: route.abort())
         page.route("**/ourworldindata.org/**", fake_owid)
+        page.route("**/cdn.jsdelivr.net/**", fake_jsdelivr)
         if before:
             before(page)
         page.goto(page_url + view)
@@ -131,6 +143,28 @@ def test_default_view(open_app):
     assert page.locator("g.arc").count() == 2
     assert page.inner_text("#legend-title") == "GDP"
     assert "World Indicators Atlas" in page.inner_text(".brand")
+
+
+def test_works_without_jsdelivr(open_app):
+    """With the copies of the libraries on the site: the page, the moving globe and a GIF."""
+    used = []
+    def block(page):
+        page.route("**/cdn.jsdelivr.net/**", lambda route: route.abort())
+        page.on("requestfinished", lambda request: used.append(request.url.split("/lib/")[1]) if "/lib/" in request.url else None)
+    page = open_app("#m=gdppc&w=ITA&k=top", before=block)
+    page.wait_for_selector(".tool-rank .popup-chart-box svg")
+    _, data = make_video(page, "rank", "GIF", "10 s")
+    assert data[:6] == b"GIF89a"
+    assert {name.rsplit("-", 1)[0] for name in used} >= {"d3", "topojson-client", "earcut", "gifenc"}
+
+
+def test_every_library_has_a_copy():
+    code = "".join(path.read_text(encoding="utf-8") for path in [ROOT / "src" / "index.html", *(ROOT / "src" / "js").glob("*.js")])
+    libraries = set(re.findall(r'"(?:https://cdn\.jsdelivr\.net/npm/)?([a-z0-9-]+@[\d.]+/[^"]+)"', code))
+    assert len(libraries) == 5
+    copies = {library_copy(f"/npm/{library}") for library in libraries}
+    assert copies == set((ROOT / "site" / "lib").glob("*.js"))
+    assert all(f"lib/{copy.name}" in code for copy in copies if copy.name.startswith(("d3", "topojson")))
 
 
 def test_every_metric_and_gdp_measure_renders(open_app):
@@ -419,6 +453,35 @@ def open_every_tab(page, expected):
         yield tabs.nth(i).inner_text()
 
 
+def open_every_indicator(page, publisher):
+    """Choose every indicator of a list of regions, theme by theme."""
+    page.keyboard.press("i")
+    themes = page.locator(".wh-themes button").count()
+    page.locator(".wh-themes button").first.click()  # takes the focus out of the search box
+    page.keyboard.press("Escape")
+    for theme in range(1, themes):  # after the starred ones
+        rows = None
+        i = 0
+        while rows is None or i < rows:
+            page.keyboard.press("i")
+            page.locator(".wh-themes button").nth(theme).click()
+            rows = page.locator(".wh-list .li-row").count()
+            name = page.locator(".wh-list .li-row b").nth(i).inner_text()
+            page.locator(".wh-list .li-row").nth(i).click()
+            page.locator("#legend-title").get_by_text(name, exact=True).wait_for()
+            assert publisher in page.inner_text("#legend-source"), name
+            wait_for_globe(page)
+            assert page.locator("#globe").evaluate(COUNT_COLOURS) > 50, name
+            assert "NaN" not in page.inner_text("body") and "undefined" not in page.inner_text("body"), name
+            i += 1
+
+
+def test_every_indicator_of_europes_regions(open_app):
+    page = open_app("#m=eu_gdp&w=ITH5,ITA")
+    page.wait_for_selector("#globe[data-map=regions]")
+    open_every_indicator(page, "Eurostat")
+
+
 def test_regions_level(open_app):
     page = open_app()
     go_to(page, "Europe")
@@ -500,21 +563,9 @@ def test_world_regions(open_app):
         assert page.locator(f"{WINDOWS}:visible .series-line").count() >= 3, name
         assert "NaN" not in page.inner_text("body") and "undefined" not in page.inner_text("body")
     assert len(requests) == 1 + 5  # three of the eight came with the map
-    for theme in ("Economy", "Work", "Population", "Health", "Education", "Energy", "Society"):
-        page.keyboard.press("i")
-        page.click(f".wh-themes button:has-text('{theme}')")
-        rows = page.locator(".wh-list .li-row").count()
-        page.keyboard.press("Escape")
-        for i in range(rows):
-            page.keyboard.press("i")
-            page.click(f".wh-themes button:has-text('{theme}')")
-            name = page.locator(".wh-list .li-row b").nth(i).inner_text()
-            page.locator(".wh-list .li-row").nth(i).click()
-            page.wait_for_selector(f"#legend-title:text-is('{name}')")
-            assert "OECD" in page.inner_text("#legend-source")
-            wait_for_globe(page)
-            assert page.locator("#globe").evaluate(COUNT_COLOURS) > 50
-    assert len(requests) == 1 + 14 and len(set(requests)) == len(requests)
+    open_every_indicator(page, "OECD")
+    listed = json.loads((ROOT / "data" / "oecd_indicators.json").read_text(encoding="utf-8"))
+    assert len(requests) == 1 + len(listed) - 3 and len(set(requests)) == len(requests)
 
 
 def test_world_regions_gdp_measures(open_app):
@@ -752,7 +803,7 @@ def test_a_tap_beside_a_small_island_counts(open_app):
 @pytest.mark.parametrize("has_chip", [True, False])
 def test_the_globe_is_always_drawn(open_app, has_chip):
     """In motion by the graphics chip or, without it, by the same canvas as at rest."""
-    block = lambda page: page.route("**/earcut*/**", lambda route: route.abort())
+    block = lambda page: page.route(re.compile("earcut"), lambda route: route.abort())
     page = open_app("#m=gdppc&w=ITA", before=None if has_chip else block)
     x, y = globe_centre(page)
     moving = page.locator("#globe-moving")
@@ -851,18 +902,45 @@ def test_inflation_gaps_come_from_the_imf(open_app):
     assert "5.00%" in page.locator(WINDOWS, has_text="Italy").first.inner_text()
 
 
-def make_video(page, kind, *choices):
-    """Opens the video window of a chart, picks the choices and returns the finished file."""
-    page.wait_for_selector(f".tool-{kind} .popup-chart-box svg")
-    page.locator(f".tool-{kind} .popup-dl").click()
-    page.click(".dl-menu [data-f='video']")
-    page.wait_for_selector(".video-stage canvas")
+def choose(page, *choices):
     for choice in choices:
-        page.click(f".video-options button:text-is('{choice}')")
-    page.click(".video-btn.main")
-    page.wait_for_selector(".video-stage video, .video-stage img", timeout=120000)
+        page.click(f".save-options button:text-is('{choice}')")
+
+
+def open_save_window(page, window, *choices):
+    """The save window of a chart, or of the map, with these choices made and the preview ready."""
+    if window == "map":
+        page.click("#btn-view")
+        page.click("[data-action='saveMap']")
+    else:
+        page.locator(f"{window} .popup-dl").first.click()
+        page.click(".dl-menu [data-f='picture']")
+    page.wait_for_selector(".save-stage canvas")
+    choose(page, *choices)
+
+
+def save_picture(page, window, *choices, close=True):
+    """Name and content of the file with these choices; the first one is the format."""
+    open_save_window(page, window, *choices)
+    shapes = {"As shown": "shown", "16:9": "wide", "4:3": "classic", "1:1": "square", "9:16": "tall"}
+    expected = [shapes[c] for c in choices if c in shapes] + [c.lower() for c in choices if c in ("Light", "Dark")]
+    page.wait_for_function("words => words.every(word => (document.querySelector('.save-stage').dataset.shows || '').split(' ').includes(word))",
+                           arg=[choices[0].lower(), *expected])
     with page.expect_download() as download:
-        page.click(".video-btn:text-is('Save')")
+        page.click(f".save-btn:text-is('Save {choices[0]}')")
+    if close:
+        page.keyboard.press("Escape")
+    return download.value.suggested_filename, Path(download.value.path()).read_bytes()
+
+
+def make_video(page, kind, *choices):
+    """Opens the save window of a chart, picks the choices and returns the finished video."""
+    page.wait_for_selector(f".tool-{kind} .popup-chart-box svg")
+    open_save_window(page, f".tool-{kind}", *choices)
+    page.click(".save-btn.main")
+    page.wait_for_selector(".save-stage video, .save-stage img", timeout=120000)
+    with page.expect_download() as download:
+        page.click(".save-btn:text-is('Save')")
     return download.value.suggested_filename, Path(download.value.path()).read_bytes()
 
 
@@ -958,14 +1036,13 @@ def test_visitors_get_corrected_files(open_app):
 def test_rankings_as_gif(open_app):
     page = open_app("#m=gdppc&w=ITA&k=top")
     page.wait_for_selector(".tool-rank .popup-chart-box svg")
-    page.locator(".tool-rank .popup-dl").click()
-    page.click(".dl-menu [data-f='video']")
+    open_save_window(page, ".tool-rank", "GIF")
     page.select_option("[aria-label='First year']", "2023")
     page.select_option("[aria-label='Last year']", "2010")  # before the first one, which must move
     assert page.input_value("[aria-label='First year']") == "2009"
     page.keyboard.press("Escape")
-    assert page.locator(".video-overlay").is_hidden()
-    name, data = make_video(page, "rank", "GIF", "Square", "10 s")
+    assert page.locator(".save-overlay").is_hidden()
+    name, data = make_video(page, "rank", "GIF", "1:1", "10 s")
     assert name.startswith("highest-gdp-per-capita-19") and name.endswith(".gif")
     assert data[:6] == b"GIF89a" and [int.from_bytes(data[i:i + 2], "little") for i in (6, 8)] == [540, 540]
     assert len(re.findall(rb"\x21\xf9\x04.\x08\x00", data, re.S)) == 125  # 10 seconds of frames of 0.08
@@ -977,7 +1054,7 @@ def test_bubble_chart_as_mp4(open_app):
         { codec: "avc1.42e028", width: 1920, height: 1080, avc: { format: "avc" } })).supported""")
     if not can_encode:
         pytest.skip("no H.264 encoder in this browser")
-    name, data = make_video(page, "bubble", "Wide", "10 s")
+    name, data = make_video(page, "bubble", "MP4", "16:9", "10 s")
     assert name.startswith("life-expectancy-vs-gdp-per-capita-") and name.endswith(".mp4")
     assert data[4:8] == b"ftyp" and b"avc1" in data and b"avcC" in data
 
@@ -986,20 +1063,22 @@ SVG = "{http://www.w3.org/2000/svg}"
 
 
 def download_svg(page, window):
-    page.locator(f"{window} .popup-dl").first.click()
-    with page.expect_download() as download:
-        page.click(".dl-menu [data-f='svg']")
-    return download.value.suggested_filename, Path(download.value.path()).read_text(encoding="utf-8")
+    name, content = save_picture(page, window, "SVG", "As shown", "Light")
+    return name, content.decode()
+
+
+def svg_names(content):
+    return ["".join(node.itertext()) for node in ElementTree.fromstring(content).iter(f"{SVG}text")]
 
 
 def svg_texts(page, window):
     name, content = download_svg(page, window)
-    return name, ["".join(node.itertext()) for node in ElementTree.fromstring(content.encode()).iter(f"{SVG}text")]
+    return name, svg_names(content.encode())
 
 
 @pytest.mark.parametrize("view, window, texts", [
     ("#m=gdppc&w=ITA,KOR", WINDOWS, ["Italy · South Korea — GDP per capita", "South Korea", "Orbis Terrarum"]),
-    ("#m=gdppc&w=ITA,IND&b=lifeexp,gdppc,1,0,1", ".tool-bubble", ["Life exp. vs GDP/capita", "India", "Orbis Terrarum"]),
+    ("#m=gdppc&w=ITA,IND&b=lifeexp,gdppc,1,0,1", ".tool-bubble", ["Life expectancy vs GDP per capita", "India", "Orbis Terrarum"]),
     ("#m=lifeexp&k=top", ".tool-rank", ["Highest Life expectancy", "#1", "Orbis Terrarum"]),
 ])
 def test_charts_as_svg(open_app, view, window, texts):
@@ -1055,30 +1134,113 @@ def test_names_beside_bubbles_never_overlap(open_app):
             assert wide <= 1 or high <= 1, (year, one, other)
 
 
-def test_phones_download_svg(open_app):
+def test_phones_save_a_picture(open_app):
     page = open_app("#m=gdppc&w=ITA", **PHONE)
     page.locator(f"{WINDOWS} .popup-opts").tap()
+    page.tap("#ph-panel button:text-is('Image')")
+    page.wait_for_selector(".save-stage canvas")
+    choose(page, "SVG")
     with page.expect_download() as download:
-        page.tap("#ph-panel button:text-is('SVG')")
+        page.tap(".save-btn:text-is('Save SVG')")
     assert download.value.suggested_filename == "italy-gdp-per-capita.svg"
 
 
-def test_country_charts_have_no_video(open_app):
+def picture_of(page, data, kind):
+    """Size, colour of the paper beside the corner and transparency there, as a browser reads the file."""
+    return page.evaluate("""async ([data, type]) => {
+        const image = await createImageBitmap(new Blob([Uint8Array.from(atob(data), c => c.charCodeAt(0))], { type }));
+        const canvas = Object.assign(document.createElement("canvas"), { width: image.width, height: image.height });
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(image, 0, 0);
+        return [image.width, image.height, ...ctx.getImageData(20, 20, 1, 1).data];
+    }""", [base64.b64encode(data).decode(), kind])
+
+
+@pytest.mark.parametrize("view, window", [
+    ("#m=gdppc&w=ITA,KOR&y=2010", WINDOWS),
+    ("#m=gdppc&w=ITA&b=lifeexp,gdppc,1,0,1", ".tool-bubble"),
+    ("#m=gdppc&w=ITA&k=top", ".tool-rank"),
+    ("#m=gdppc&w=ITA&dist=1", ".tool-dist"),
+    ("#m=gdppc&w=ITA", "map"),
+    ("#m=gdppc&w=ITA&proj=flat", "map"),
+], ids=["lines", "bubbles", "rankings", "distribution", "globe", "flat map"])
+def test_pictures_have_the_chosen_shape_and_colours(open_app, view, window):
+    page = open_app(view)
+    page.wait_for_timeout(1000)
+    before = page.evaluate("document.querySelector('#globe').toDataURL()")
+    name, png = save_picture(page, window, "PNG", "16:9", "Dark")
+    assert name.endswith(".png") and png[:4] == b"\x89PNG"
+    assert picture_of(page, png, "image/png") == [1920, 1080, 27, 33, 42, 255]
+    # The choices are remembered; a square one, larger, with the paper of the light theme
+    open_save_window(page, window)
+    assert page.locator(".save-options button.active").all_inner_texts()[:3] == ["PNG", "16:9", "Dark"]
+    page.keyboard.press("Escape")
+    open_save_window(page, window, "JPG", "1:1", "Light")
+    page.select_option(".save-size select", label="1440 × 1440 px")
+    with page.expect_download() as download:
+        page.click(".save-btn:text-is('Save JPG')")
+    width, height, *paper = picture_of(page, Path(download.value.path()).read_bytes(), "image/jpeg")
+    assert [width, height] == [1440, 1440] and all(abs(a - b) < 4 for a, b in zip(paper, [250, 250, 246, 255]))
+    page.keyboard.press("Escape")
+    _, png = save_picture(page, window, "PNG", "As shown", "Transparent")
+    assert picture_of(page, png, "image/png")[5] == 0
+    page.wait_for_timeout(500)
+    assert page.evaluate("document.querySelector('#globe').toDataURL()") == before  # the page is as it was
+
+
+@pytest.mark.parametrize("window, left", [(WINDOWS, [1, 0]), (".tool-bubble", [0, 1]), ("map", [0, 0])], ids=["lines", "bubbles", "map"])
+def test_links_can_open_a_single_chart(open_app, window, left):
+    page = open_app("#m=gdppc&w=ITA,KOR;USA&y=2010&b=lifeexp,gdppc,1,0,1")
+    page.wait_for_selector(".tool-bubble .popup-chart-box circle")
+    page.evaluate("() => { navigator.clipboard.writeText = async text => { window.copied = text; }; }")
+    open_save_window(page, window)
+    page.click(".save-link .save-btn:text-is('Copy link')")
+    link = page.evaluate("window.copied")
+    other = open_app("#" + link.split("#")[1], charts=False)
+    other.wait_for_timeout(1500)
+    assert [other.locator(WINDOWS).count(), other.locator(".tool-bubble").count()] == left
+    assert other.inner_text("#legend-year") == "2010"
+
+
+def test_pictures_name_the_repository(open_app):
     page = open_app("#m=gdppc&w=ITA")
-    page.locator(f"{WINDOWS} .popup-dl").click()
-    assert page.locator(".dl-menu [data-f='png']").is_visible() and page.locator(".dl-menu [data-f='video']").is_hidden()
+    _, svg = save_picture(page, WINDOWS, "SVG")
+    assert "Orbis Terrarum" in svg.decode() and "github.com/Henvezz95/orbis" in svg.decode()
+
+
+def test_tall_rankings_show_more_places(open_app):
+    page = open_app("#m=lifeexp&k=top", charts=False)
+    page.wait_for_selector(".tool-rank g.rk")
+    places = lambda *choices: len([text for text in svg_names(save_picture(page, ".tool-rank", "SVG", *choices)[1]) if text.startswith("#")])
+    assert places("9:16") > places("1:1") >= places("16:9") >= 12
+
+
+def test_only_charts_through_the_years_have_videos(open_app):
+    page = open_app("#m=gdppc&w=ITA")
+    formats = lambda: page.locator(".save-options .ph-line").first.locator("button").all_inner_texts()
+    open_save_window(page, WINDOWS)
+    assert formats() == ["PNG", "JPG", "SVG"]
+    page.keyboard.press("Escape")
+    open_save_window(page, "map")
+    assert formats() == ["PNG", "JPG"]
 
 
 def test_phones_can_share_a_video(open_app):
     page = open_app("#m=gdppc&k=top", charts=False, **PHONE)
     page.evaluate("() => { navigator.canShare = () => true; navigator.share = async data => { window.shared = data.files[0].name; }; }")
     page.locator(".tool-rank .popup-opts").tap()
-    page.tap("#ph-panel button:text-is('Video or GIF')")
-    page.tap(".video-options button:text-is('GIF')")
-    page.tap(".video-options button:text-is('10 s')")
-    page.tap(".video-btn.main")
-    page.wait_for_selector(".video-stage img", timeout=120000)
-    page.tap(".video-btn:text-is('Share…')")
+    page.tap("#ph-panel button:text-is('Image or video')")
+    page.wait_for_selector(".save-stage canvas")
+    page.tap(".save-btn:text-is('Share…')")
+    page.wait_for_function("window.shared && window.shared.endsWith('.png')")
+    page.evaluate("() => { navigator.share = async data => { window.link = data.url; }; }")
+    page.tap(".save-btn:text-is('Share link…')")
+    assert "k=top" in page.evaluate("window.link")
+    page.evaluate("() => { navigator.share = async data => { window.shared = data.files[0].name; }; }")
+    choose(page, "GIF", "10 s")
+    page.tap(".save-btn.main")
+    page.wait_for_selector(".save-stage img", timeout=120000)
+    page.tap(".save-btn:text-is('Share…')")
     page.wait_for_function("window.shared && window.shared.endsWith('.gif')")
 
 
@@ -1253,6 +1415,27 @@ def test_notes_explain_contested_and_calculated_figures(open_app):
         page.click(".dl-menu >> text=CSV data")
     csv = Path(download.value.path()).read_text(encoding="utf-8")
     assert "# Cyprus: The whole island" in csv and "# European Union: Published by the World Bank" in csv
+
+
+def test_notes_on_regions(open_app):
+    """The definition, the publisher's marks, what was left out, and notes on the country of a region."""
+    page = open_app("#m=eu_unemployment&w=ITH5,ITC4,ITA;FRA")
+    windows, notes = page.locator(".popup-win"), page.locator(".notes-menu")
+    windows.nth(0).locator(".notes-btn").click()
+    text = notes.inner_text()
+    assert "People aged 15–74 who have no job" in text and "Eurostat, table lfst_r_lfu3rt (updated 20" in text
+    assert notes.locator("a").first.get_attribute("href").endswith("/lfst_r_lfu3rt/default/table")
+    assert "Lombardia, Italy\n" in text and text.count("Break in the series in") == 2  # once for places that share it
+    page.keyboard.press("Escape")
+    windows.nth(1).locator(".notes-btn").click()
+    assert "Left out: 2012. The source has 25.1%" in notes.inner_text()
+    page.keyboard.press("Escape")
+
+    page.goto("about:blank")
+    page = open_app("#m=oe_gdppc&w=IE05,IE06;US06")
+    page.locator(".popup-win").nth(0).locator(".notes-btn").click()
+    assert page.locator(".notes-menu").inner_text().count("multinational companies") == 1
+    assert "quiet" in page.locator(".popup-win").nth(1).locator(".notes-btn").get_attribute("class")
 
 
 def test_notes_on_phones(open_app):
@@ -1478,3 +1661,131 @@ def test_running_totals_stay_in_years_without_a_new_value(open_app):
     for year, value in ((2005, "1"), (2019, "0"), (2021, "2")):
         set_year(page, year)
         assert page.inner_text(".stat-big") == value
+
+
+LESSONS = {  # what each lesson leaves on screen
+    "compare": "w=KOR,ITA",
+    "groups": "w=ITA,EUU,ASEAN",
+    "charts": "w=ITA&b=fertility,gdppc,1,0,1&k=top&dist=1",
+    "years": "m=gdppc&w=ITA&k=top",
+    "regions": "m=gdppc&w=ITA&",
+    "indicators": "m=imf:debt&w=ITA&",
+    "save": "m=gdppc&w=ITA&k=top",
+}
+SHOWN = """() => [...document.querySelectorAll('.popup-win')].filter(win => win.style.display !== 'none')
+    .map(win => [win.className.replace(/ ?(drop-target|merging)/g, ''), win.style.left, win.style.top, win.style.width, win.querySelector('.popup-name').textContent].join())"""
+
+
+def play_faster(page):
+    page.add_init_script("window.lessonPace = 0.35")
+
+
+def start_lesson(page, lesson):
+    page.evaluate("document.querySelector('#help').classList.add('open')")
+    page.click(f"#guide-list [data-lesson={lesson}]")
+
+
+def lesson_is(page, state):
+    page.wait_for_selector(f".guide[data-state='{state}']", state="attached", timeout=60000)
+
+
+@pytest.mark.parametrize("options", [{}, PHONE], ids=["desktop", "phone"])
+@pytest.mark.parametrize("lesson", LESSONS)
+def test_lessons_reach_their_end(open_app, lesson, options):
+    """A lesson presses the real buttons: if one of them moves or changes, this fails."""
+    page = open_app("#m=lifeexp&w=FRA;USA,CHN&y=2000&k=top", before=play_faster, **options)
+    page.wait_for_selector(".tool-rank g.rk", state="attached")
+    before = page.evaluate(SHOWN)
+    start_lesson(page, lesson)
+    lesson_is(page, "done")
+    page.wait_for_function("view => decodeURIComponent(location.hash).includes(view)", arg=LESSONS[lesson])
+    # The charts of before come back where they were, with their indicator and year
+    page.click(".guide-buttons button:text-is('Back to my charts')")
+    page.wait_for_function("location.hash.startsWith('#m=lifeexp&y=2000&w=FRA;USA,CHN&k=top')")
+    assert page.evaluate(SHOWN) == before
+
+
+def test_there_is_a_lesson_for_every_entry(open_app):
+    page = open_app()
+    assert page.locator("#guide-list [data-lesson]").evaluate_all("rows => rows.map(row => row.dataset.lesson)") == list(LESSONS)
+
+
+@pytest.mark.parametrize("options, moment", [({}, 2600), (PHONE, 2900)], ids=["desktop", "phone"])
+def test_a_lesson_can_be_stopped_while_a_chart_is_held(open_app, options, moment):
+    page = open_app("#m=gdp&w=FRA;USA", **options)
+    before = page.evaluate(SHOWN)
+    start_lesson(page, "compare")
+    page.wait_for_timeout(moment)
+    page.keyboard.press("Escape")
+    lesson_is(page, "")
+    page.wait_for_function("location.hash.startsWith('#m=gdp&w=FRA;USA&')")
+    assert page.evaluate(SHOWN) == before
+    assert page.locator(".lifting, .lifted, .merging, .drop-target").count() == 0
+
+
+def test_lessons_need_an_upright_phone(open_app):
+    page = open_app("#m=gdp&w=FRA", **{**PHONE, "viewport": {"width": 780, "height": 384}})
+    start_lesson(page, "years")
+    page.wait_for_selector(".toast.show:has-text('upright')")
+    assert page.locator(".guide").is_hidden() and page.locator("#help").is_visible()
+
+
+def test_a_lesson_can_be_stopped_in_the_regions(open_app):
+    page = open_app("#m=gdp&w=FRA;USA", before=play_faster)
+    before, entries = page.evaluate(SHOWN), page.evaluate("history.length")
+    start_lesson(page, "regions")
+    page.wait_for_selector(".stage.regions")
+    page.wait_for_selector(".popup-name:text('Toscana')")
+    page.click(".guide-head .popup-close")
+    page.wait_for_function("location.hash.startsWith('#m=gdp&w=FRA;USA&')")
+    page.wait_for_selector(".stage:not(.regions)")
+    assert page.evaluate(SHOWN) == before
+    assert page.locator(".popup-win").count() == 2 and page.evaluate("history.length") == entries
+
+
+def test_lessons_leave_stars_and_choices_alone(open_app):
+    own = "{'orbis.starred': '{\"countries\":[\"lifeexp\",\"gdppc\"]}', 'orbis.save': '{\"theme\":\"dark\"}'}"
+    stored = "['orbis.starred', 'orbis.save'].map(key => localStorage.getItem(key))"
+
+    def before(page):
+        play_faster(page)
+        page.add_init_script(f"Object.entries({own}).forEach(([key, value]) => localStorage.setItem(key, value))")
+    page = open_app("#m=lifeexp&w=FRA", before=before)
+    mine, tabs = page.evaluate(stored), page.locator(".metric-tab").all_inner_texts()
+    for lesson in ("indicators", "save"):
+        start_lesson(page, lesson)
+        lesson_is(page, "done")
+        assert page.evaluate(stored) == mine
+        page.click(".guide-buttons button:text-is('Back to my charts')")
+        page.wait_for_function("location.hash.startsWith('#m=lifeexp&w=FRA&')")
+        assert page.locator(".metric-tab").all_inner_texts() == tabs
+    # Whoever keeps the view keeps its new star too
+    start_lesson(page, "indicators")
+    lesson_is(page, "done")
+    page.click(".guide-buttons button:text-is('Keep this view')")
+    page.wait_for_function("JSON.parse(localStorage.getItem('orbis.starred')).countries.join() === 'lifeexp,gdppc,imf:debt'")
+
+
+def test_a_lesson_can_be_kept_and_taken_back(open_app):
+    """Also from a map of regions, which has no groups of countries."""
+    page = open_app("#m=oe_gdppc&w=US06;US48,US36", charts=False, before=play_faster)
+    page.wait_for_selector(".popup-name:text('California')")
+    before = page.evaluate(SHOWN)
+    start_lesson(page, "groups")
+    lesson_is(page, "done")
+    page.click(".guide-buttons button:text-is('Keep this view')")
+    page.wait_for_selector(".guide", state="hidden")
+    [shown] = page.evaluate(SHOWN)
+    assert shown.endswith("Italy · European Union · ASEAN")
+    page.click(".toast button:text-is('Bring them back')")
+    page.wait_for_function("location.hash.startsWith('#m=oe_gdppc&w=US06;US48,US36')")
+    assert page.evaluate(SHOWN) == before
+
+
+def test_new_visitors_are_offered_the_guide_until_they_close_it(open_app):
+    page = open_app(before=lambda page: page.add_init_script("Object.defineProperty(navigator, 'webdriver', { get: () => false })"))
+    page.click(".guide-hint.show [aria-label='Close']")
+    page.reload()
+    page.wait_for_selector(".series-line")
+    page.wait_for_timeout(3000)
+    assert page.locator(".guide-hint.show").count() == 0

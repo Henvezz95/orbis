@@ -7,6 +7,8 @@
     "eurostat": ["Eurostat", "https://ec.europa.eu/eurostat/databrowser/view/demo_gind/default/table"],
     "ukrstat": ["State Statistics Service of Ukraine", "http://www.ukrstat.gov.ua"],
     "cbs": ["Israel Central Bureau of Statistics", "https://www.cbs.gov.il/he/publications/doclib/2019/2.shnatonpopulation/st_02eng.pdf"],
+    "eia": ["US Energy Information Administration", "https://www.eia.gov/state/seds/sep_fuel/html/pdf/fuel_co2_te.pdf"],
+    "ssb": ["Statistics Norway", "https://www.ssb.no/en/statbank/table/09391"],
     "cso": ["Central Statistics Office, Ireland", "https://www.cso.ie/en/media/csoie/methods/nationalincomeandexpenditureannualresults/NIE_2016_FAQS.pdf"],
     "igme": ["Our World in Data", "https://ourworldindata.org/grapher/child-mortality"],
     "imf": ["IMF", "https://data.imf.org/en/datasets/IMF.RES:WEO"],
@@ -45,7 +47,12 @@
     "any": ".",
     "child_mortality": "SH.DYN.MORT$",
     "inflation": "FP.CPI.TOTL.ZG$",
-    "budget": "imf:(debt|balance|spending|revenue)$"
+    "budget": "imf:(debt|balance|spending|revenue)$",
+    "spending": "imf:(balance|spending)$",
+    "revenue": "imf:revenue$",
+    "region_gdp": "(eu|oe)_(gdp|gva|productivity|investment)",
+    "eurostat": "eu_",
+    "region_ghg": "oe_ghg$"
   },
   "about": {
     "who_estimates": {"text": "WHO estimates: based on death certificates where countries register causes of death well, on statistical models elsewhere.", "sources": "who_ghe"},
@@ -156,7 +163,11 @@
 
     { "place": "DEU", "topics": "gdp", "sources": "wb",
       "text": "Before 1991 this is calculated: the World Bank goes back from the first figure for unified Germany with the growth rates of West Germany." },
-    { "place": "IRL", "topics": "gdp", "sources": "wb cso",
+    { "place": "NOR", "topics": "region_gdp", "sources": "ssb",
+      "text": "Includes the oil and gas from the sea, which the statistics assign to no region: this is why the country can be above all its regions." },
+    { "place": "CY00", "topics": "eurostat", "sources": "eurostat",
+      "text": "Only the part controlled by the Government of Cyprus." },
+    { "place": "IRL", "topics": "gdp region_gdp", "regions": true, "sources": "wb cso",
       "text": "Raised by multinational companies that moved their assets to Ireland: in 2015 alone, real GDP grew by a quarter. For this reason Ireland’s statistics office also publishes a “modified” national income (GNI*)." },
     { "place": "VEN", "topics": "gdp", "sources": "wb",
       "text": "From Venezuela’s central bank until 2014. From 2015 these are estimates, derived from the IMF’s." },
@@ -165,8 +176,14 @@
     { "place": "MNE", "topics": "total", "sources": "wb",
       "text": "Joined from two sources: Montenegro’s own statistics, and before 2000 an estimate based on the UN’s growth rates." },
 
+    { "topics": "region_ghg", "sources": "eia",
+      "text": "For single regions this estimate can be far off, mostly where there are large power stations. In 2023 those of West Virginia released 25 tonnes of CO₂ per person according to the United States, and 5 according to this estimate." },
     { "topics": "child_mortality", "sources": "igme",
       "text": "Joined from two sources: the UN (IGME) where it has figures, Gapminder for the years before. The early figures are less certain." },
+    { "place": "GNQ", "topics": "spending", "sources": "imf",
+      "text": "Left out: the years before 1996. The source has spending of up to 595% of GDP then, with a revenue of 20% to 50%, which is not plausible." },
+    { "place": "COL", "topics": "revenue", "sources": "imf",
+      "text": "Left out: the years before 1982. The source has 0.04% of GDP then, and 11% in the next year." },
     { "topics": "budget", "sources": "imf",
       "text": "Joined from two databases of the IMF: the World Economic Outlook and, for earlier years, Public Finances in Modern History. They are joined only where the two agree." }
   ],

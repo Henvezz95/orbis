@@ -1,5 +1,5 @@
 /* Dark theme: only the colours change, so every rule elsewhere uses the names of 01_base.css.
-   Pictures and videos made from charts are always light (20_export.js) */
+   Pictures and videos have a theme of their own (20_save_window.js) */
 :root[data-theme="dark"] {
   color-scheme: dark;
   --bg: #12161c;

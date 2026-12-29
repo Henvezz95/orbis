@@ -66,8 +66,8 @@ function placeGlobe({ cx, cy, scale }) {
 const fitGlobe = () => placeGlobe(globeFrame());
 
 // The colour of every place, and the outline of those shown in a window with the colour of
-// their series (the front window wins)
-function updateCountryFills() {
+// their series (the front window wins); returns the outlines: id -> colour
+function colorPlaces() {
   const outline = new Map();
   const shown = Array.from(openWindows.values())
     .sort((a, b) => (+a.el.style.zIndex || 0) - (+b.el.style.zIndex || 0))
@@ -82,8 +82,13 @@ function updateCountryFills() {
       shape.fill = getCountryFill(shape.id);
       shape.outline = outline.get(shape.id) || null;
     });
-    scheduleRepaint();
   }
+  return outline;
+}
+
+function updateCountryFills() {
+  const outline = colorPlaces();
+  if (currentMap()) scheduleRepaint();
   const signature = Array.from(outline.entries()).map(e => e.join(":")).sort().join("|");
   if (signature !== lastSelectionSignature) {
     lastSelectionSignature = signature;

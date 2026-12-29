@@ -1,16 +1,17 @@
-// =====================  EXPORT (PNG / SVG / CSV)  =====================
+// =====================  DOWNLOADS  =====================
+// The menu of a chart window: pictures and videos in a window of their own (20_save_window.js), data at once
 const exportMenu = document.createElement("div");
 exportMenu.className = "dl-menu";
-exportMenu.innerHTML = `<button data-f="png">&#9635; PNG image</button><button data-f="svg">&#9671; SVG image</button><button data-f="video">&#9655; Video or GIF</button><button data-f="csv">&#9636; CSV data</button>`;
+exportMenu.innerHTML = `<button data-f="picture"></button><button data-f="csv">&#9636; CSV data</button>`;
 document.body.appendChild(exportMenu);
 let exportTarget = null;
 
 function openExportMenu(st, btn) {
   const r = btn.getBoundingClientRect();
   exportTarget = st;
-  exportMenu.querySelector("[data-f='video']").hidden = !st.kind; // only charts that play through the years
+  exportMenu.querySelector("[data-f='picture']").textContent = `\u25A3 ${pictureWord(st)}…`;
   exportMenu.style.top = `${r.bottom + 4}px`;
-  exportMenu.style.left = `${Math.max(6, Math.min(window.innerWidth - 150, r.right - 140))}px`;
+  exportMenu.style.left = `${Math.max(6, Math.min(window.innerWidth - 176, r.right - 166))}px`;
   exportMenu.classList.add("open");
 }
 
@@ -18,10 +19,8 @@ exportMenu.addEventListener("click", (e) => {
   const b = e.target.closest("button");
   if (!b || !exportTarget) return;
   exportMenu.classList.remove("open");
-  if (b.dataset.f === "png") exportPng(exportTarget);
-  else if (b.dataset.f === "svg") exportSvg(exportTarget);
-  else if (b.dataset.f === "video") openVideo(exportTarget);
-  else exportCsv(exportTarget);
+  if (b.dataset.f === "csv") exportCsv(exportTarget);
+  else openSaveWindow(exportTarget);
 });
 document.addEventListener("pointerdown", (e) => {
   if (!e.target.closest(".dl-menu, .popup-dl")) exportMenu.classList.remove("open");
@@ -70,7 +69,7 @@ function exportCsv(st) {
   const metrics = st.kind === "bubble" ? bubbleMetrics(st) : [st.metric || activeMetric];
   const meta = metrics.map(m => `# ${m.label} — ${m.unit}. ${creditText([m], st.countries)}\n`).join("");
   const notes = st.kind ? [] : dataNotes(metrics[0], st.countries);
-  const remarks = notes.map(note => `# ${note.place ? placeName(note.place) : "Note"}: ${note.text}\n`).join("");
+  const remarks = notes.map(note => `# ${noteTitle(note) || "Note"}: ${note.text}\n`).join("");
   const text = meta + remarks + [data.header, ...data.lines].map(row => row.map(csvCell).join(",")).join("\n") + "\n";
   downloadBlob(new Blob([text], { type: "text/csv;charset=utf-8" }), `${slug(data.name)}.csv`);
   showToast(`Downloaded ${slug(data.name)}.csv`);

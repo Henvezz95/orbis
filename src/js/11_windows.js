@@ -14,9 +14,9 @@ let cascadeIndex = 0;
 let chartUid = 0;
 let windowUid = 0;
 
-function seriesColor(state, iso3, forPicture = false) {
+function seriesColor(state, iso3) {
   const color = state.colorOf.get(iso3) || SERIES_COLORS[0];
-  return isDark() && !forPicture ? SERIES_COLORS_DARK[SERIES_COLORS.indexOf(color)] : color;
+  return isDark() ? SERIES_COLORS_DARK[SERIES_COLORS.indexOf(color)] : color;
 }
 
 function assignColor(state, iso3) {

@@ -7,11 +7,11 @@ const toolWindows = new Map(); // id -> state
 const regionColor = iso3 => (level.groupOf.has(iso3) ? level.groupColors[level.groupOf.get(iso3)] : "#9aa1a9");
 
 // Countries shown in country windows, with their series color (front window wins)
-function windowCountryColors(forPicture = false) {
+function windowCountryColors() {
   const out = new Map();
   Array.from(openWindows.values())
     .sort((a, b) => (+a.el.style.zIndex || 0) - (+b.el.style.zIndex || 0))
-    .forEach(st => st.countries.forEach(iso3 => out.set(iso3, seriesColor(st, iso3, forPicture))));
+    .forEach(st => st.countries.forEach(iso3 => out.set(iso3, seriesColor(st, iso3))));
   return out;
 }
 

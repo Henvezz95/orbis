@@ -20,6 +20,8 @@ import time
 from datetime import date
 from pathlib import Path
 
+from region_data import EUROSTAT, FOLDERS, OECD, load_list, unpack
+
 ROOT = Path(__file__).resolve().parent.parent
 SRC, DATA, SITE, DIST = ROOT / "src", ROOT / "data", ROOT / "site", ROOT / "dist"
 SITE_URL = "https://henvezz95.github.io/orbis/"
@@ -27,6 +29,11 @@ SITE_URL = "https://henvezz95.github.io/orbis/"
 # Only the lightweight core metrics come with each regional map; the rest download when chosen.
 WORLD_REGIONS_INCLUDED = ("oe_gdp", "oe_gdppc", "oe_population")
 EUROPE_INCLUDED = ("eu_gdp", "eu_population")
+# The two lists of regions: level in the app, its places and map in data/, its indicators, and its files in dist/
+REGION_LEVELS = (
+    ("regions", "regions.json", "region_map.json", EUROSTAT, "regions", EUROPE_INCLUDED),
+    ("oecd", "world_regions.json", "world_region_map.json", OECD, "world-regions", WORLD_REGIONS_INCLUDED),
+)
 
 # Secondary GDP variants are fetched on demand when switching to Real or PPP.
 GDP_VARIANT_FILES = {
@@ -180,8 +187,12 @@ def build_bundle() -> dict:
 def data_files() -> dict:
     """{name: [bytes, fingerprint]} of the files beside the page. The size is for the progress bar; the
     fingerprint is part of the address, so visitors get a new copy when the content changes, and only then."""
-    return {path.relative_to(DIST).as_posix(): [path.stat().st_size, hashlib.sha256(path.read_bytes()).hexdigest()[:8]]
-            for path in sorted(DIST.rglob("*.json"))}
+    folders = {DIST / folder for *_, folder, _ in REGION_LEVELS}  # in the lists of indicators instead (region_rows)
+    return {path.relative_to(DIST).as_posix(): fingerprint(path) for path in sorted(DIST.rglob("*.json")) if path.parent not in folders}
+
+
+def fingerprint(path: Path) -> list:
+    return [path.stat().st_size, hashlib.sha256(path.read_bytes()).hexdigest()[:8]]
 
 
 def write_gdp_variants() -> None:
@@ -191,7 +202,46 @@ def write_gdp_variants() -> None:
         write_json(DIST / "metrics" / f"{name}.json", {key: metrics[key] for key in keys if key in metrics})
 
 
-def write_catalogue() -> None:
+def region_source(name: str, entry: dict, updated: str) -> str:
+    """The full credit of a regional indicator; src/js/10_sources.js finds the address of the table in it."""
+    tables = [entry["table"], *([entry["per"]["table"]] if isinstance(entry.get("per"), dict) and "table" in entry["per"] else [])]
+    credit = f"; {entry['credit']}" if "credit" in entry else ""
+    if name == EUROSTAT:
+        return f"Eurostat, table{'s' if len(tables) > 1 else ''} {' and '.join(tables)} (updated {updated}){credit}"
+    return f"OECD ({updated[:4]}), Regions, Cities and Local Areas database, table {tables[0].split(',')[0]} (downloaded {updated}){credit}"
+
+
+def region_indicators(name: str) -> dict:
+    """{indicator: content of its file}: the figures, their source, what they measure and how to show them."""
+    contents = {}
+    for entry in load_list(name):
+        data = json.loads((FOLDERS[name] / f"{entry['key']}.json").read_text(encoding="utf-8"))
+        contents[entry["key"]] = {
+            "source": region_source(name, entry, data.pop("updated")),
+            **{field: entry[field] for field in ("about", "notes", "format", "colors", "scale", "good") if field in entry},
+            **data,
+        }
+    return contents
+
+
+def region_rows(name: str, folder: str, contents: dict, places: dict) -> list:
+    """One line per indicator for the app's list, with the size and fingerprint of its file."""
+    rows = []
+    for entry in load_list(name):
+        row = {"key": entry["key"]}
+        path = DIST / folder / f"{entry['key']}.json"
+        if path.exists():
+            row["file"] = fingerprint(path)
+        if "name" in entry:  # the main ones are described in src/js/30_region_metrics.js
+            own = [series for place, series in contents[entry["key"]]["series"].items() if place in places["regions"]]
+            years = [year for series in own for year in unpack(series)]
+            row.update({field: entry[field] for field in ("name", "theme", "group", "unit", "short", "words", "popular", "world", "oecd") if field in entry},
+                       regions=len(own), years=[min(years), max(years)])
+        rows.append(row)
+    return rows
+
+
+def write_catalogue(region_lists: dict) -> None:
     """Externalize searchable indicator metadata and regional place names into dist/catalogue.json."""
     indicators = load_json("indicators.json")
     write_json(DIST / "catalogue.json", {
@@ -200,27 +250,25 @@ def write_catalogue() -> None:
         "imf": imf_coverage(),
         "unGaps": list(load_json("un.json")["gaps"]),
         "regionPlaces": region_places(),
+        "regionIndicators": region_lists,
     })
 
 
-def write_regions() -> None:
-    """The lists of regions: compact initial map file plus one small file per extra indicator."""
-    for filename, map_name, folder, included in (
-        ("regions.json", "region_map.json", "regions", EUROPE_INCLUDED),
-        ("world_regions.json", "world_region_map.json", "world-regions", WORLD_REGIONS_INCLUDED),
-    ):
-        data = load_json(filename)
-        metrics, sources = data.pop("metrics"), data["meta"].pop("sources")
-        out_name = "regions.json" if folder == "regions" else "world-regions.json"
-        write_json(DIST / out_name, {
-            **data,
-            "meta": {**data["meta"], "sources": {key: sources[key] for key in included if key in sources}},
-            "metrics": {key: metrics[key] for key in included if key in metrics},
-            "map": load_json(map_name),
-        })
-        for key in metrics:
+def write_regions() -> dict:
+    """The lists of regions: one file with the map and what is on screen first, and a small one per further
+    indicator. Returns the lists of indicators, which go to that file and to the catalogue."""
+    lists = {}
+    for level, places_name, map_name, name, folder, included in REGION_LEVELS:
+        places = load_json(places_name)
+        contents = region_indicators(name)
+        for key, content in contents.items():
             if key not in included:
-                write_json(DIST / folder / f"{key}.json", {"source": sources[key], "series": metrics[key]})
+                write_json(DIST / folder / f"{key}.json", content)
+        lists[level] = region_rows(name, folder, contents, places)
+        write_json(DIST / f"{folder}.json", {
+            **places, "list": lists[level], "indicators": {key: contents[key] for key in included}, "map": load_json(map_name),
+        })
+    return lists
 
 
 def write_imf_and_un() -> None:
@@ -255,6 +303,8 @@ def render_page() -> str:
         "{{LAST_YEAR}}": str(built.year - 1),
         "{{SNAPSHOT_DATE}}": f"{built.day} {built:%b %Y}",
         "{{OWID_CHARTS}}": str(len(load_json("owid_catalogue.json"))),
+        "{{EUROSTAT_INDICATORS}}": str(len(load_json("eurostat_indicators.json"))),
+        "{{OECD_INDICATORS}}": str(len(load_json("oecd_indicators.json"))),
         "{{CSS}}": join_sources(SRC / "css", "*.css", 0),
         "{{JS}}": join_sources(SRC / "js", "*.js", 0),
         "{{DATA}}": data,
@@ -275,8 +325,7 @@ def build() -> Path:
             shutil.rmtree(folder)
     out = DIST / "index.html"
     write_gdp_variants()
-    write_catalogue()
-    write_regions()
+    write_catalogue(write_regions())
     write_imf_and_un()
     write_groups()
     out.write_text(render_page(), encoding="utf-8")

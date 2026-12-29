@@ -260,7 +260,7 @@ document.addEventListener("keydown", e => {
     exportMenu.classList.remove("open");
     layoutMenu.classList.remove("open");
     closeDataNotes();
-    closeVideo();
+    closeSaveWindow();
     clearLegendFilter();
     return;
   }

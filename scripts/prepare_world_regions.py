@@ -1,4 +1,6 @@
-"""Download regional statistics from the OECD and write data/world_regions.json.
+"""Download regional statistics from the OECD: data/world_regions.json and a file per indicator in data/world_regions/.
+
+Usage: python scripts/prepare_world_regions.py [indicator ...]     (all of data/oecd_indicators.json without any)
 
 Covers the OECD's large regions (states, provinces, groups of prefectures, ...) of member and
 partner countries, plus the national totals from the same tables. Empty cells stay missing.
@@ -7,110 +9,123 @@ Projections, "not regionalised" remainders and values known to be wrong are left
 import csv
 import io
 import json
+import statistics
+import sys
 import time
 from collections import Counter, defaultdict
 from datetime import date
 
-from common import DATA, YEAR_MAX, fetch
-from prepare_regions import pack
+from common import DATA, YEAR_MAX, DownloadError, fetch
+from region_data import (ENDS_EARLY, FORECAST, LATEST_FROM, OECD, Attempts, flag_list, load_list, load_series, pack,
+                         remove_unlisted, removed_list, report_jumps, rounded_to, unpack, with_corrections, without_errors, write_indicator,
+                         years_text)
 
-# The latest version of a table; the two empty places are the reference area and the type of territory
+# The latest version of a table; the two empty places are the reference area and the type of territory.
+# Some tables answer only in the version before the latest one
 API = "https://sdmx.oecd.org/public/rest/data/OECD.CFE.EDS,{table}/A.TL2+CTRY...{selection}"
-QUERY = "?dimensionAtObservation=AllDimensions&format=csvfilewithlabels"
-START = 1995  # earlier years cover few countries, with other borders and definitions
+QUERY = "?dimensionAtObservation=AllDimensions&format=csvfilewithlabels&startPeriod={start}"
+START = 1995  # earlier years cover few countries, with other borders and definitions, unless an indicator has its own "start"
+PAUSE = 3     # seconds; the OECD limits the number of requests per hour
 
-# key: (table, selection of its remaining dimensions, plausible range,
-#       how far a national figure may be from the average of its regions)
-INDICATORS = {
-    "oe_gdppc": ("DSD_REG_ECO@DF_GDP", "GDP._T.V.USD_PS", (50, 400_000), None),
-    "oe_gdp": ("DSD_REG_ECO@DF_GDP", "GDP._T.V.USD", (1e6, 1e14), None),
-    "oe_income": ("DSD_REG_ECO@DF_INC", "B6N._T.V.USD_PPP_PS", (300, 200_000), 0.25),
-    "oe_unemployment": ("DSD_REG_LAB@DF_RATES", "UNE_RATE.Y_GT15._T.PT_LF_SUB", (0.1, 75), 0.25),
-    "oe_degree": ("DSD_REG_EDU@DF_ATTAIN", ".Y25T64._T.ISCED11_5T8.MEAN.", (1, 95), 0.15),
-    "oe_patents": ("DSD_REG_INNOV@DF_PAT", ".PRIORITY.PCT_PAT.INVENTOR._T._Z._Z._Z.10P6HB", (0, 3000), 0.3),
-    "oe_population": ("DSD_REG_DEMO@DF_DENSITY", "POP._T._T.PS", (1000, 2e9), None),
-    "oe_density": ("DSD_REG_DEMO@DF_DENSITY", "POP._T._T.PS_KM2", (0.01, 50_000), None),
-    "oe_elderly": ("DSD_REG_DEMO@DF_POP_BROAD", "POP.Y_GE65._T.PT_POP", (0.5, 50), 0.1),
-    "oe_fertility": ("DSD_REG_DEMO@DF_FERTILITY", "FERT_RATIO._T.F.BR_L_W", (0.5, 5), 0.1),
-    "oe_life": ("DSD_REG_DEMO@DF_LIFE_EXP", "LFEXP.Y0._T.Y", (40, 95), 0.03),
-    "oe_infant": ("DSD_REG_HEALTH@DF_STATUS", "MORT_INFANT.Y_LT1._T.DT_10P3BR_L", (0, 150), 0.25),
-    "oe_homicides": ("DSD_REG_SOC@DF_SAFETY", "HOMIC._T._T.CS_10P5PS", (0, 250), 0.25),
-    "oe_broadband": ("DSD_REG_SOC@DF_BROADBAND", "BB_ACC._Z._Z.PT_HH", (0.1, 100), 0.25),
-    "oe_turnout": ("DSD_REG_SOC@DF_VOTER", "VOTERS_RATE._T._T.PT_POP_SUB", (5, 100), 0.25),
-    "oe_pm25": ("DSD_REG_HEALTH@DF_RISK", "PM25_POP_EXP._Z._Z.MCG_M3", (0.5, 200), 0.25),
-    "oe_ghg": ("DSD_REG_CLIM@DF_GHG", "GHG_REG_TOTAL.....T_CO2E", (100, 1e11), None),
-}
 # GDP at constant prices and at purchasing power parity: the OECD uses one deflator and one PPP per
 # country and year, so the nominal figures and these factors give the same values in a third of the space
-CONVERSIONS = {
-    "real": ("DSD_REG_ECO@DF_GDP", "GDP._T.Q.USD_PPP_PS"),
-    "ppp": ("DSD_REG_ECO@DF_GDP", "GDP._T.V.USD_PPP_PS"),
-}
-# Large numbers are stored in thousands or millions; the app multiplies them again ("scale")
-STORED_IN = {"oe_population": 1e3, "oe_gdp": 1e6}
-DIGITS = {"oe_ghg": 3, "oe_density": 3, "oe_patents": 3}  # significant digits; four for the others
-LATEST_FROM = 2010  # series that end earlier are too old to compare with the others
-# Smallest number of regions with data; fewer means that something changed at the source
-MIN_REGIONS = 350
-
-# (indicator, code of a region, or "ABC*" for a country and all its regions, first year, last year, reason)
-KNOWN_ERRORS = [
-    ("oe_population", "IN30", 2014, 9999, "Andhra Pradesh: includes Telangana again after their split"),
-    ("oe_density", "IN30", 2014, 9999, "same"),
-    ("oe_population", "IN11", 2016, 9999, "West Bengal: falls from 93 to 34 million, the figure of another state"),
-    ("oe_density", "IN11", 2016, 9999, "same"),
-    ("oe_population", "ID24", 0, 2014, "East Kalimantan: still includes North Kalimantan"),
-    ("oe_density", "ID24", 0, 2014, "same"),
-    ("oe_income", "NZ15", 0, 9999, "Gisborne: over three times the national income"),
-    ("oe_turnout", "COL*", 2021, 2021, "Colombia: youth council vote, not a general election"),
-    ("oe_degree", "COL*", 0, 2006, "Colombia: new survey in 2007, with figures almost twice as high"),
-    ("oe_elderly", "CRI*", 2015, 2020, "Costa Rica: seems to count people over 60 in these years"),
-    ("oe_elderly", "CRI*", 2023, 2024, "same"),
-    ("oe_elderly", "TN1", 2016, 2016, "Grand Tunis: jumps to 12% for one year"),
+CONVERSIONS = [
+    {"key": "real", "table": "DSD_REG_ECO@DF_GDP", "select": "GDP._T.Q.USD_PPP_PS"},
+    {"key": "ppp", "table": "DSD_REG_ECO@DF_GDP", "select": "GDP._T.V.USD_PPP_PS"}
 ]
-for gdp in ("oe_gdp", "oe_gdppc"):
-    KNOWN_ERRORS += [
-        (gdp, "CHN", 0, 2003, "national GDP twice the sum of the provinces"),
-        (gdp, "IDN*", 0, 2009, "GDP jumps by half in 2010, when the base year changed"),
-        (gdp, "ID18", 2023, 9999, "Papua: only a part of the former province"),
-        (gdp, "ID19", 2023, 9999, "West Papua: only a part of the former province"),
-    ]
+MIN_REGIONS = 300   # fewer means that something changed at the source
+# The OECD's marks for single figures, in Eurostat's letters
+MARKS = {"B": "b", "D": "d", "U": "u", "E": "e", "I": "e", "P": "p", "F": FORECAST}
 
 EXTRA = {"CY00": ("Cyprus", "CYP"), "MK00": ("North Macedonia", "MKD")}  # single regions without population data
 LEFT_OUT = {"NO0B"}  # Svalbard and Jan Mayen: no statistics besides population
 
 
-def download(spec: tuple, scaled: bool = False) -> tuple[dict, dict]:
-    """{place: {year: value}} and {region code: (name, country)} from one OECD table."""
-    table, selection = spec[:2]
-    text = fetch(API.format(table=table, selection=selection) + QUERY, lambda body: b"OBS_VALUE" in body[:3000]).decode("utf-8-sig")
-    values, places = defaultdict(dict), {}
-    for row in csv.DictReader(io.StringIO(text)):
-        code, year = row["REF_AREA"], int(row["TIME_PERIOD"])
-        is_region = row["TERRITORIAL_LEVEL"] == "TL2"
-        if is_region:
+def selections_of(entry: dict) -> list:
+    """Everything an indicator needs from its table: what is added up, and what it is divided by."""
+    own = [entry["select"]] if isinstance(entry["select"], str) else entry["select"]
+    return own + ([entry["per"]["select"]] if isinstance(entry.get("per"), dict) else [])
+
+
+def download_table(table: str, selections: list, start: int) -> tuple[dict, dict]:
+    """{selection: ({place: {year: value}}, {place: {year: flags}})} and {region code: (name, country)}.
+
+    One request for all indicators of a table, because the OECD allows few of them.
+    """
+    parts = [selection.split(".") for selection in selections]
+    together = ".".join("" if "" in names else "+".join(sorted(set(names))) for names in zip(*parts))
+    request = lambda name: fetch(API.format(table=name, selection=together) + QUERY.format(start=start), lambda body: b"OBS_VALUE" in body[:3000], attempts=2)
+    name, _, older = table.partition(",")
+    try:
+        text = request(name)
+    except DownloadError:
+        if not older:
+            raise
+        text = request(table)
+    rows = csv.reader(io.StringIO(text.decode("utf-8-sig")))
+    header = next(rows)
+    column = {title: i for i, title in enumerate(header)}
+    dimensions = [i for i in range(column["TERRITORIAL_TYPE"] + 2, column["TIME_PERIOD"], 2)]
+    if any(len(names) != len(dimensions) for names in parts):
+        raise ValueError(f"{table}: {len(dimensions)} dimensions, {[header[i] for i in dimensions]}")
+
+    found = {selection: (defaultdict(dict), defaultdict(dict)) for selection in selections}
+    places = {}
+    for row in rows:
+        code, year, value, mark = row[column["REF_AREA"]], int(row[column["TIME_PERIOD"]]), row[column["OBS_VALUE"]], MARKS.get(row[column["OBS_STATUS"]], "")
+        if row[column["TERRITORIAL_LEVEL"]] == "TL2":
             if code.endswith("ZZ") or code in LEFT_OUT:
                 continue
-            places[code] = (row["Reference area"], row["COUNTRY"])
-        if row["OBS_VALUE"] in ("", "NaN") or not START <= year <= YEAR_MAX:
+            places[code] = (row[column["Reference area"]], row[column["COUNTRY"]])
+        if value in ("", "NaN") or not start <= year <= YEAR_MAX or mark == FORECAST:
             continue
-        if year in values[code]:
-            raise ValueError(f"{table} {selection}: two values for {code} in {year}; the selection is not specific enough")
-        multiplier = 10 ** int(row["UNIT_MULT"]) if scaled else 1  # rates carry one too, already applied
-        values[code][year] = float(row["OBS_VALUE"]) * multiplier
-    return values, places
+        for selection, names in zip(selections, parts):
+            if any(name and row[i] != name for name, i in zip(names, dimensions)):
+                continue
+            values, flags = found[selection]
+            if year in values[code]:
+                raise ValueError(f"{table} {selection}: two values for {code} in {year}; the selection is not specific enough")
+            # Rates carry a multiplier too, already applied
+            is_count = row[column["UNIT_MEASURE"]] in COUNTED
+            values[code][year] = float(value) * (10 ** int(row[column["UNIT_MULT"]] or 0) if is_count else 1)
+            if mark:
+                flags[code][year] = mark
+    return found, places
 
 
-def is_known_error(key: str, code: str, country: str, year: int) -> bool:
-    return any(k == key and first <= year <= last and c in (code, f"{country}*") for k, c, first, last, _ in KNOWN_ERRORS)
+COUNTED = {"PS", "USD", "GWH", "T", "T_CO2E", "NGHT", "XDC"}  # units whose figures can be in thousands or millions
 
 
-def drop_odd_totals(key: str, values: dict, countries: dict, population: dict, tolerance: float) -> None:
-    """Remove national figures that contradict the average of their own regions."""
+def read_indicator(entry: dict, found: dict, population: dict) -> tuple[dict, dict]:
+    *own, last = [found[selection] for selection in selections_of(entry)]
+    per = population if entry.get("per") == "population" else last[0] if "per" in entry else None
+    if per is None or entry.get("per") == "population":
+        own.append(last)
+        used = own
+    else:
+        used = [*own, last]
+    values = {}
+    for place, series in own[0][0].items():
+        for year in series:
+            parts = [part[0].get(place, {}).get(year) for part in own]
+            divisor = 1 if per is None else per.get(place, {}).get(year)
+            if None not in parts and divisor:
+                values.setdefault(place, {})[year] = sum(parts) / divisor * entry.get("times", 1)
+    flags = defaultdict(lambda: defaultdict(str))
+    for _, marks in used:
+        for place, years in marks.items():
+            for year, mark in years.items():
+                flags[place][year] += mark
+    return values, flags
+
+
+def without_odd_totals(entry: dict, values: dict, country_of: dict, population: dict) -> dict:
+    """National figures that contradict the average of their own regions: {country: years}."""
     members = defaultdict(list)
     for code in values:
-        if code in countries:
-            members[countries[code]].append(code)
+        if code in country_of:
+            members[country_of[code]].append(code)
+    removed = {}
     for country, codes in members.items():
         if country not in values or len(codes) < 2:
             continue
@@ -122,26 +137,25 @@ def drop_odd_totals(key: str, values: dict, countries: dict, population: dict, t
             people = sum(population[c][year] for c in known)
             average = sum(values[c][year] * population[c][year] for c in known) / people
             compared += 1
-            if abs(average / total - 1) > tolerance:
+            if abs(average / total - 1) > entry["national"]:
                 odd.append(year)
         if odd:
-            doubtful = list(values[country]) if len(odd) > compared / 2 else odd
-            print(f"  {key}: national figure of {country} left out for {len(doubtful)} years, e.g. {odd[:4]}")
-            for year in doubtful:
-                del values[country][year]
+            removed[country] = list(values[country]) if len(odd) > compared / 2 else odd
+    return removed
 
 
-def report_jumps(key: str, values: dict, countries: dict) -> None:
-    """List sudden changes, to be checked by hand and added to KNOWN_ERRORS when wrong."""
-    limit = {"oe_population": 0.2, "oe_life": 0.06, "oe_elderly": 0.2, "oe_ghg": 0.8}.get(key, 0.6)
-    found = []
-    for code in set(values) & set(countries):
-        years = sorted(values[code])
-        found += [(abs(values[code][b] / values[code][a] - 1), code, b, values[code][a], values[code][b])
-                  for a, b in zip(years, years[1:]) if values[code][a] and b - a <= 2
-                  and abs(values[code][b] / values[code][a] - 1) > limit]
-    for change, code, year, before, after in sorted(found, reverse=True)[:6]:
-        print(f"    {code} {year}: {before:.4g} -> {after:.4g} ({change:+.0%})")
+def shares_to_percent(values: dict, country_of: dict) -> dict:
+    """National figures that are shares of one, while those of the regions are percentages."""
+    ratios = []
+    for country in set(country_of.values()) & set(values):
+        for year, total in values[country].items():
+            regions = [values[code][year] for code, c in country_of.items() if c == country and year in values.get(code, {})]
+            if total and regions:
+                ratios.append(sum(regions) / len(regions) / total)
+    if not 30 < statistics.median(ratios) < 300:
+        print("    national figures are percentages now: remove national_in_shares")
+        return values
+    return {place: series if place in country_of else {year: value * 100 for year, value in series.items()} for place, series in values.items()}
 
 
 def conversion_factors(nominal: dict, converted: dict, countries: dict) -> dict:
@@ -159,34 +173,15 @@ def conversion_factors(nominal: dict, converted: dict, countries: dict) -> dict:
     return factors
 
 
-def rounded_to(value: float, digits: int) -> float:
-    """Significant digits; whole numbers above that size."""
-    rounded = float(f"{value:.{digits}g}")
-    return int(rounded) if rounded == int(rounded) else rounded
-
-
-def main() -> None:
+def name_regions(places: dict) -> dict:
+    """{code: {"name", "country", "alias"}}, with the same names as in the European list."""
     names = json.loads((DATA / "world_region_names.json").read_text(encoding="utf-8"))
     europe = json.loads((DATA / "regions.json").read_text(encoding="utf-8"))["regions"]
-    tables, places = {}, {}
-    for key in INDICATORS:
-        tables[key], found = download(INDICATORS[key], scaled=key in STORED_IN)
-        if key == "oe_population":  # the other tables add outdated regions and parts of regions
-            places = found
-        time.sleep(3)  # the OECD limits the number of requests per hour
-
-    converted = {}
-    for name, spec in CONVERSIONS.items():
-        converted[name], _ = download(spec)
-        time.sleep(3)
-
-    regions = {}
-    for code, (label, country) in sorted(places.items()):
-        regions[code] = {"name": label, "country": country}
+    regions = {code: {"name": label, "country": country} for code, (label, country) in sorted(places.items())}
     regions.update({code: {"name": name, "country": country} for code, (name, country) in EXTRA.items()})
     for code, region in regions.items():
         known = europe.get(code)
-        if known and known["country"] == region["country"]:  # the same region as in the European list, so the same name
+        if known and known["country"] == region["country"]:
             words = {known["name"], known.get("alias", ""), region["name"]} - {known["name"], ""}
             region.update(name=known["name"], alias=" ".join(sorted(words)))
         region.update(names.get(code, {}))
@@ -195,61 +190,104 @@ def main() -> None:
     unknown = set(names) - set(regions)
     if unknown:
         raise ValueError(f"world_region_names.json has unknown codes: {sorted(unknown)}")
-    countries = {code: r["country"] for code, r in regions.items()}
-    per_country = Counter(countries.values())
-    # A country that is a single region needs no separate national total
-    kept = set(regions) | {c for c, n in per_country.items() if n > 1}
+    return regions
 
-    conversions = {name: conversion_factors(tables["oe_gdppc"], values, countries) for name, values in converted.items()}
 
-    for key, values in tables.items():
-        low, high = INDICATORS[key][2]
-        dropped = Counter()
-        for code in list(values):
-            country = countries.get(code, code)
-            for year, value in list(values[code].items()):
-                if not low <= value <= high:
-                    dropped["implausible"] += 1
-                elif is_known_error(key, code, country, year):
-                    dropped["known errors"] += 1
-                else:
-                    continue
-                del values[code][year]
-            if code not in kept or not values[code]:
-                del values[code]
-            elif max(values[code]) < LATEST_FROM:
-                dropped["outdated series"] += 1
-                del values[code]
-        print(f"{key}: {len(set(values) & set(regions))} regions{''.join(f', {n} {why} left out' for why, n in dropped.items())}")
-        if dropped["implausible"] > 0.01 * sum(map(len, values.values())):
-            raise ValueError(f"{key}: too many implausible values")
-        report_jumps(key, values, countries)
+def prepare(entry: dict, values: dict, flags: dict, country_of: dict, kept: set, population: dict) -> dict:
+    """The content of the indicator's file."""
+    key = entry["key"]
+    outdated = {place: years_text(series) for place, series in values.items() if place in kept and series and max(series) < LATEST_FROM}
+    values = {place: {year: value for year, value in series.items() if year >= entry.get("start", START)}
+              for place, series in values.items() if place in kept and place not in outdated}
+    if entry.get("national_in_shares"):
+        values = shares_to_percent(values, country_of)
+    values, corrected = with_corrections(entry.get("correct", []), values, country_of)
+    values, removed = without_errors(entry, values, country_of)
+    if "regions_only" in entry:
+        for country in set(country_of.values()) & set(values):
+            removed[entry["regions_only"]][country] = years_text(values.pop(country))
+    if "national" in entry:
+        for country, years in without_odd_totals(entry, values, country_of, population).items():
+            print(f"    {key}: national figure of {country} left out for {len(years)} years")
+            values[country] = {year: value for year, value in values[country].items() if year not in years}
+            removed["The national figure does not match the average of the country’s regions"][country] = years_text(years)
+    is_region = lambda place: place in country_of
+    values = {place: series for place, series in values.items() if series}
+    covered = sum(map(is_region, values))
+    if covered < entry.get("min_regions", MIN_REGIONS):
+        raise ValueError(f"{key}: only {covered} regions have data")
+    last = max(max(series) for series in values.values())
+    print(f"{key}: {covered} regions, {min(min(series) for series in values.values())}–{last}{f', {len(outdated)} outdated series left out' if outdated else ''}")
+    report_jumps(key, {p: s for p, s in values.items() if is_region(p)}, entry.get("jump", 0.6))
+    scale = entry.get("stored_in", 1)
+    return {
+        "series": {place: pack({year: rounded_to(value / scale, entry.get("digits", 4), entry.get("decimals")) for year, value in series.items()}) for place, series in sorted(values.items())},
+        "flags": flag_list(flags, values, country_of),
+        "removed": removed_list(removed, values, country_of),
+        "not_shown": removed_list({ENDS_EARLY: outdated}, values, country_of),
+        **({"corrected": corrected} if corrected else {})
+    }
 
-    population = tables["oe_population"]
-    for key, values in tables.items():
-        if INDICATORS[key][3]:
-            drop_odd_totals(key, values, countries, population, INDICATORS[key][3])
-    # Emissions per person: the OECD publishes them for fewer regions, so they are worked out here
-    tables["oe_ghg"] = {code: {y: v / population[code][y] for y, v in series.items() if y in population.get(code, {})}
-                        for code, series in tables["oe_ghg"].items()}
 
-    metrics = {}
-    for key, values in tables.items():
-        metrics[key] = {code: pack({y: rounded_to(v / STORED_IN.get(key, 1), DIGITS.get(key, 4)) for y, v in series.items()}) for code, series in sorted(values.items()) if series}
-        covered = len(set(metrics[key]) & set(regions))
-        if covered < MIN_REGIONS:
-            raise ValueError(f"{key}: only {covered} regions have data")
-    today = date.today().isoformat()
-    sources = {key: f"OECD ({today[:4]}), Regions, Cities and Local Areas database, table {spec[0]} (downloaded {today})"
-               for key, spec in INDICATORS.items()}
-    sources["oe_ghg"] += "; total emissions estimated from EDGAR (JRC), divided by population"
-    factors = {name: {country: pack({y: rounded_to(v, 6) for y, v in years.items()}) for country, years in sorted(table.items())
-                      if country in per_country}
-               for name, table in conversions.items()}
-    out = {"meta": {"built": today, "sources": sources}, "regions": regions, "conversions": factors, "metrics": metrics}
+def main() -> None:
+    wanted = set(sys.argv[1:])
+    indicators = load_list(OECD)
     path = DATA / "world_regions.json"
-    path.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-    print(f"Wrote {path.name} ({path.stat().st_size / 1e6:.2f} MB): {len(regions)} regions in {len(per_country)} countries")
+    entries = [entry for entry in indicators if not wanted or entry["key"] in wanted]
+    tables, starts = defaultdict(list), {}
+    for entry in entries + ([] if wanted else CONVERSIONS):
+        table = entry["table"]
+        tables[table] += [s for s in selections_of(entry) if s not in tables[table]]
+        starts[table] = min(starts.get(table, 9999), entry.get("start", START))
+
+    found, places = {}, {}
+    for table, selections in tables.items():
+        try:
+            found[table], here = download_table(table, selections, starts[table])
+        except DownloadError as err:
+            print(f"{table}: {err}")
+            continue
+        if "DF_DENSITY" in table:  # the other tables add outdated regions and parts of regions
+            places = here
+        time.sleep(PAUSE)
+    if wanted:
+        regions = json.loads(path.read_text(encoding="utf-8"))["regions"]
+        population = {place: {year: value * 1e3 for year, value in unpack(series).items()} for place, series in load_series(OECD, "oe_population").items()}
+    else:
+        regions = name_regions(places)
+    country_of = {code: region["country"] for code, region in regions.items()}
+    per_country = Counter(country_of.values())
+    # A country that is a single region needs no separate national total
+    kept = set(regions) | {country for country, n in per_country.items() if n > 1}
+
+    if not wanted:
+        entry = next(entry for entry in entries if entry["key"] == "oe_population")
+        population, _ = without_errors(entry, read_indicator(entry, found[entry["table"]], {})[0], country_of)
+        gdp = next(entry for entry in entries if entry["key"] == "oe_gdppc")
+        nominal = found[gdp["table"]][gdp["select"]][0]
+        factors = {}
+        for conversion in CONVERSIONS:
+            converted = found[conversion["table"]][conversion["select"]][0]
+            table = conversion_factors(nominal, converted, country_of)
+            table, corrected = with_corrections(gdp.get("correct_conversions", []), table, {})
+            factors[conversion["key"]] = {country: pack({year: rounded_to(value, 6) for year, value in years.items()})
+                                          for country, years in sorted(table.items()) if country in per_country}
+    today, attempts = date.today().isoformat(), Attempts()
+
+    def refresh(entry: dict) -> None:
+        if entry["table"] not in found:
+            raise ValueError("its table could not be downloaded")
+        values, flags = read_indicator(entry, found[entry["table"]], population)
+        write_indicator(OECD, entry["key"], {"updated": today, **prepare(entry, values, flags, country_of, kept, population)})
+
+    for entry in entries:
+        attempts.run(entry["key"], lambda: refresh(entry))
+    attempts.finish()
+    remove_unlisted(OECD)
+    if not wanted:
+        out = {"built": today, "regions": regions, "conversions": factors, "corrected": corrected}
+        path.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+        print(f"{len(regions)} regions in {len(per_country)} countries")
 
 
 if __name__ == "__main__":
