@@ -131,15 +131,17 @@ function standaloneSvg(svgEl) {
   return clone;
 }
 
-// An SVG as an image for a canvas; throws if the browser cannot do it
-async function imageOfSvg(svgEl) {
+// A standalone SVG as an image for a canvas; throws if the browser cannot do it
+async function imageOfStandalone(svgEl) {
   const img = new Image();
-  img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(new XMLSerializer().serializeToString(standaloneSvg(svgEl)))}`;
+  img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(new XMLSerializer().serializeToString(svgEl))}`;
   await img.decode();
   return img;
 }
+const imageOfSvg = svgEl => imageOfStandalone(standaloneSvg(svgEl));
 
-// The chart of a window as a picture of its own, with title, legend and credits: { svg, name, width, height }
+// The chart of a window as a picture of its own, with title, legend and credits: { svg, name, width, height }.
+// The svg is a standalone one, as in mapPicture (20_map_svg.js).
 function chartPicture(st) {
   const chart = st.chartBox.querySelector("svg");
   if (!chart) {
@@ -191,19 +193,20 @@ function chartPicture(st) {
   // Footer: the full credit on the left, the app name on the right
   write("Orbis Terrarum", width - pad, height - 12, 10, "#1c2026", 700).attr("text-anchor", "end");
   creditLines.forEach((line, i) => write(line, pad, height - 12 - 12 * (creditLines.length - 1 - i), 9.5, "#5b636e"));
-  return { svg: svg.node(), name: slug(title), width, height };
+  return { svg: standaloneSvg(svg.node()), name: slug(title), width, height };
 }
 
-function exportSvg(st) {
-  const picture = chartPicture(st);
+const exportSvg = st => savePictureAsSvg(chartPicture(st));
+const exportPng = st => savePictureAsPng(chartPicture(st));
+
+function savePictureAsSvg(picture) {
   if (!picture) return;
-  const text = `<?xml version="1.0" encoding="UTF-8"?>\n${new XMLSerializer().serializeToString(standaloneSvg(picture.svg))}\n`;
+  const text = `<?xml version="1.0" encoding="UTF-8"?>\n${new XMLSerializer().serializeToString(picture.svg)}\n`;
   downloadBlob(new Blob([text], { type: "image/svg+xml;charset=utf-8" }), `${picture.name}.svg`);
   showToast(`Downloaded ${picture.name}.svg`);
 }
 
-async function exportPng(st) {
-  const picture = chartPicture(st);
+async function savePictureAsPng(picture) {
   if (!picture) return;
   const scale = 2;
   const canvas = document.createElement("canvas");
@@ -211,7 +214,7 @@ async function exportPng(st) {
   canvas.height = picture.height * scale;
   let blob = null;
   try {
-    canvas.getContext("2d").drawImage(await imageOfSvg(picture.svg), 0, 0, canvas.width, canvas.height);
+    canvas.getContext("2d").drawImage(await imageOfStandalone(picture.svg), 0, 0, canvas.width, canvas.height);
     blob = await new Promise(done => canvas.toBlob(done, "image/png"));
   } catch (_) { /* no blob: said below */ }
   if (!blob) {
@@ -220,97 +223,6 @@ async function exportPng(st) {
   }
   downloadBlob(blob, `${picture.name}.png`);
   showToast(`Downloaded ${picture.name}.png`);
-}
-
-// Export the current globe or flat map view as a framed PNG card with legend & credit
-async function exportMapPng() {
-  const m = activeMetric;
-  const srcCanvas = (typeof isGlShown !== "undefined" && isGlShown) ? glCanvas : globeCanvas;
-  if (!srcCanvas || !srcCanvas.width || !srcCanvas.height) {
-    showToast("Map is not ready yet");
-    return;
-  }
-  const pad = 20;
-  const W = 960;
-  const headH = 54;
-  const mapH = 480;
-  const credit = wrapText(creditText([m]), Math.floor((W - pad * 2 - 120) / 5.75)); // 5.75 px per letter
-  const footH = 60 + 13 * credit.length;
-  const H = headH + mapH + footH;
-  const scale = 2;
-  const canvas = document.createElement("canvas");
-  canvas.width = W * scale;
-  canvas.height = H * scale;
-  const ctx = canvas.getContext("2d");
-  ctx.scale(scale, scale);
-
-  const bg = themeColor("--win-bg");
-  const ink = themeColor("--text");
-  const muted = themeColor("--muted");
-  ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, W, H);
-  ctx.strokeStyle = themeColor("--border");
-  ctx.lineWidth = 2;
-  ctx.strokeRect(1, 1, W - 2, H - 2);
-
-  ctx.fillStyle = ink;
-  ctx.font = `bold 16px ${EXPORT_FONT}`;
-  ctx.fillText(fitText(ctx, `${m.label} (${viewYear === null ? "Latest" : viewYear})`, W - pad * 2), pad, 28);
-  ctx.fillStyle = muted;
-  ctx.font = `11px ${EXPORT_FONT}`;
-  ctx.fillText(fitText(ctx, `${m.unit}${m.variants ? ` · ${gdpMeasure}` : ""}`, W - pad * 2), pad, 44);
-
-  // The part of the screen with the map, as large as the frame allows
-  const { w, h, cx, cy, k } = currentView();
-  const [[left, top], [right, bottom]] = mapMode === "flat"
-    ? d3.geoPath(flatProjection).bounds({ type: "Sphere" }) : [[cx - k, cy - k], [cx + k, cy + k]];
-  const [x0, y0, x1, y1] = [Math.max(0, left - 3), Math.max(0, top - 3), Math.min(w, right + 3), Math.min(h, bottom + 3)];
-  const density = srcCanvas.width / w;
-  const ratio = Math.min((W - pad * 2) / (x1 - x0), mapH / (y1 - y0));
-  const [dw, dh] = [(x1 - x0) * ratio, (y1 - y0) * ratio];
-  ctx.drawImage(srcCanvas, x0 * density, y0 * density, (x1 - x0) * density, (y1 - y0) * density, (W - dw) / 2, headH + (mapH - dh) / 2, dw, dh);
-
-  // Legend colour bar
-  const barW = 280;
-  const barH = 10;
-  const bx = pad;
-  const by = headH + mapH + 10;
-  const grad = ctx.createLinearGradient(bx, 0, bx + barW, 0);
-  const cs = colorScales.get(m.dataKey);
-  const [d0, d1] = [m.color.domain[0], m.color.domain[m.color.domain.length - 1]];
-  for (let i = 0; i <= 10; i++) {
-    const t = i / 10;
-    const v = m.color.type === "log" ? d0 * Math.pow(d1 / d0, t) : d0 + (d1 - d0) * t;
-    grad.addColorStop(t, cs(v));
-  }
-  ctx.fillStyle = grad;
-  ctx.fillRect(bx, by, barW, barH);
-  ctx.strokeStyle = themeColor("--border");
-  ctx.lineWidth = 1;
-  ctx.strokeRect(bx, by, barW, barH);
-
-  ctx.fillStyle = muted;
-  ctx.font = `9.5px ${EXPORT_FONT}`;
-  m.legendTicks.forEach(v => {
-    const p = legendPos(m, v);
-    ctx.textAlign = p < 0.06 ? "left" : p > 0.94 ? "right" : "center";
-    ctx.fillText(m.fmtAxis(v), bx + p * barW, by + barH + 12);
-  });
-  ctx.textAlign = "left";
-  credit.forEach((line, i) => ctx.fillText(line, pad, H - 14 - 13 * (credit.length - 1 - i)));
-  ctx.fillStyle = ink;
-  ctx.font = `bold 10px ${EXPORT_FONT}`;
-  ctx.textAlign = "right";
-  ctx.fillText("Orbis Terrarum", W - pad, H - 14);
-
-  const blob = await new Promise(done => canvas.toBlob(done, "image/png"));
-  if (!blob) {
-    showToast("Map PNG export failed in this browser");
-    return;
-  }
-  const name = `map-${slug(m.label)}-${viewYear === null ? "latest" : viewYear}.png`;
-  downloadBlob(blob, name);
-  showToast(`Downloaded ${name}`);
 }
 
 // Small transient notice at the bottom of the screen

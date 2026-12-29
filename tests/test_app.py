@@ -1017,6 +1017,27 @@ def test_charts_as_svg(open_app, view, window, texts):
     assert not re.search(r"var\(--|transparent|display: *none|cursor|paint-order|NaN", content)
 
 
+@pytest.mark.parametrize("view, is_flat", [("#m=gdppc", False), ("#m=gdppc", True), ("#m=oe_gdppc&r=97,-39,2.8", False)])
+def test_map_as_svg(open_app, view, is_flat):
+    """The map itself has to be vectors, and the canvas on screen stays in use afterwards."""
+    page = open_app(view, charts=False)
+    if is_flat:
+        page.keyboard.press("m")
+    wait_for_globe(page)
+    page.click("#btn-view")
+    with page.expect_download() as download:
+        page.click("[data-action='mapSvg']")
+    assert re.fullmatch(r"map-gdp-per-capita-.+\.svg", download.value.suggested_filename)
+    content = Path(download.value.path()).read_text(encoding="utf-8")
+    root = ElementTree.fromstring(content.encode())
+    assert len(root.findall(f".//{SVG}g/{SVG}path")) > 150 and not root.findall(f".//{SVG}image")
+    texts = ["".join(node.itertext()) for node in root.iter(f"{SVG}text")]
+    assert "Orbis Terrarum" in texts and any(text.startswith("Source") for text in texts)
+    assert not re.search(r"var\(--|rgba?\(|NaN|undefined|null", content)
+    ids = [node.get("id") for node in root.iter() if node.get("id")]
+    assert len(ids) == len(set(ids)) and set(re.findall(r"url\(#([^)]+)\)", content)) <= set(ids)
+
+
 def test_names_beside_bubbles_never_overlap(open_app):
     page = open_app("#m=gdppc&w=ITA,KOR,CHN,USA,IND&b=lifeexp,gdppc,1,0,1")
     measure = """svg => {

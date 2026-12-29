@@ -135,6 +135,7 @@ byId("ph-menu").addEventListener("click", () => openPhonePanel("menu", "top righ
     panelRow(mapMode === "flat" ? "3D globe" : "Flat map (Equal Earth)", "Switch map projection", () => setMapMode(mapMode === "flat" ? "globe" : "flat")),
     panelRow(isDark() ? "Light theme" : "Dark theme", "Switch colour theme", () => setDarkTheme(!isDark())),
     panelRow("Save map as PNG", "Map image with legend and source", exportMapPng),
+    panelRow("Save map as SVG", "Sharp at any size, editable", exportMapSvg),
     panelRow(arcsEnabled ? "Hide arcs" : "Show arcs", "Lines from the places to their chart", () => setArcs(!arcsEnabled)),
     panelRow("Reset the globe", "", resetCamera)
   );

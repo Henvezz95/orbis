@@ -72,6 +72,7 @@ const ACTIONS = {
   rank: () => openRankings(),
   dist: () => openDistribution(),
   mapPng: () => exportMapPng(),
+  mapSvg: () => exportMapSvg(),
   embed: () => copyEmbedCode(),
   link: () => copyViewLink(),
   help: () => openHelp(),

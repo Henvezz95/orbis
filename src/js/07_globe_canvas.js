@@ -11,7 +11,8 @@
 //     the same points: with fewer of them here, borders would jump whenever the globe stops.
 //     Skipped: shapes behind the globe or outside the screen.
 // =========================================================================
-const globeCtx = globeCanvas.getContext("2d");
+const screenCtx = globeCanvas.getContext("2d");
+let globeCtx = screenCtx; // where the map is drawn: also a file (20_map_svg.js)
 let worldMap = null; // the countries, once loaded (29_main.js)
 const currentMap = () => (level.isRegions ? level.map : worldMap);
 
@@ -266,8 +267,12 @@ function paintFlatMap(view, resolution) {
   }
   globeCtx.setTransform(resolution, 0, 0, resolution, 0, 0);
   globeCtx.clearRect(0, 0, view.w, view.h);
-  globeCtx.lineJoin = "round";
+  drawFlatMap(view);
+  Object.assign(globeCanvas.dataset, { map: level.id, mode: "flat", x: Math.round(view.cx), y: Math.round(view.cy), radius: Math.round(flatProjection.scale()) });
+}
 
+function drawFlatMap(view) {
+  globeCtx.lineJoin = "round";
   const path = d3.geoPath(flatProjection, globeCtx);
   const sphere = { type: "Sphere" };
   globeCtx.beginPath();
@@ -359,7 +364,6 @@ function paintFlatMap(view, resolution) {
   globeCtx.strokeStyle = themeColor("--border");
   globeCtx.lineWidth = 1.8;
   globeCtx.stroke();
-  Object.assign(globeCanvas.dataset, { map: level.id, mode: "flat", x: Math.round(view.cx), y: Math.round(view.cy), radius: Math.round(flatProjection.scale()) });
 }
 
 // While the globe turns, the graphics chip draws it at the same resolution as at rest. The
@@ -405,6 +409,10 @@ function paintGlobe(isMoving) {
   }
   globeCtx.setTransform(resolution, 0, 0, resolution, 0, 0);
   globeCtx.clearRect(0, 0, view.w, view.h);
+  drawGlobe(view, isMoving);
+}
+
+function drawGlobe(view, isMoving) {
   globeCtx.lineJoin = "round";
   drawOcean(view);
 
