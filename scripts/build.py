@@ -83,6 +83,31 @@ def join_sources(folder: Path, pattern: str, indent: int = 0) -> str:
     return joined
 
 
+def declared_names(line: str) -> list:
+    """Names that a line declares for all files: only what is not indented is shared."""
+    found = re.match(r"(?:const|let|var|class|(?:async )?function\*?)\s+(?:([\w$]+)|[\[{](.*?)[\]}]\s*=)", line)
+    if not found:
+        return []
+    single, several = found.groups()
+    if single:
+        return [single]
+    # [a, b] and { a, b: c, d = 1 }: the names are a, b (or c) and d
+    parts = [part.split("=")[0].split(":")[-1].strip(" .") for part in several.split(",")]
+    return [part for part in parts if part]
+
+
+def check_names(folder: Path) -> None:
+    """All files share one scope: a name declared twice stops the whole app, or silently replaces a function."""
+    places = {}
+    for path in sorted(folder.glob("*.js")):
+        for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
+            for name in declared_names(line):
+                places.setdefault(name, []).append(f"{path.name}:{number}")
+    twice = [f"  {name}: {', '.join(where)}" for name, where in places.items() if len(where) > 1]
+    if twice:
+        raise ValueError("Names declared more than once in src/js:\n" + "\n".join(twice))
+
+
 def load_json(name: str) -> dict:
     return json.loads((DATA / name).read_text(encoding="utf-8"))
 
@@ -317,6 +342,7 @@ def render_page() -> str:
 
 
 def build() -> Path:
+    check_names(SRC / "js")
     DIST.mkdir(exist_ok=True)
     # Remove stale generated sub-folders so old files don't linger
     for sub in ("regions", "world-regions", "metrics", "imf", "un"):
@@ -330,7 +356,7 @@ def build() -> Path:
     write_groups()
     out.write_text(render_page(), encoding="utf-8")
     shutil.copytree(SITE, DIST, dirs_exist_ok=True)
-    print(f"Built {out.relative_to(ROOT)} ({out.stat().st_size / 1e6:.2f} MB)")
+    print(f"Built {DIST.name}/{out.name} ({out.stat().st_size / 1e6:.2f} MB)")
     return out
 
 
@@ -364,7 +390,10 @@ def main() -> None:
     parser.add_argument("--serve", action="store_true", help="serve locally and rebuild on change")
     parser.add_argument("--port", type=int, default=8000)
     args = parser.parse_args()
-    build()
+    try:
+        build()
+    except ValueError as err:
+        raise SystemExit(f"Build failed: {err}") from None
     if args.serve:
         serve(args.port)
 

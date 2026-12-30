@@ -95,7 +95,7 @@ The result is `dist/index.html`, a single page with the code, embedded country s
 | `site/lib/` | Copies of the libraries (d3, topojson-client, earcut, mp4-muxer, gifenc), for when jsDelivr does not answer. For a new version, change its number in the code and replace the copy |
 | `site/`, `docs/media/` | Service worker, PWA icons, Open Graph image (`site/og-image.png`) and README previews (`docs/media/`) |
 
-The JS files share one scope, so there are no imports. To add a built-in indicator, add its
+The JS files share one scope, so there are no imports; the build stops if two of them declare the same name. To add a built-in indicator, add its
 source in `scripts/fetch_data.py` and `scripts/prepare_data.py`, then an entry with its theme in
 `src/js/03_metrics.js`. Regional indicators need no code (see [Regional indicators](#regional-indicators)). New data should become a line in one of the two lists
 (`src/js/32_places_and_indicators.js`), not a new button.
@@ -142,7 +142,7 @@ What a chart says about the borders of a place is in `data/notes.json`, under `b
 ```sh
 pip install -r requirements-dev.txt
 playwright install chromium
-pytest
+pytest        # or, faster: pytest -n 4 (four at a time)
 ```
 
 ### README media & Open Graph image

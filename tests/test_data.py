@@ -21,7 +21,7 @@ from prepare_imf import join, last_recorded_year, missing_levels, missing_years,
 from prepare_owid import Unusable, read_columns, without_errors  # noqa: E402
 from prepare_world_regions import conversion_factors  # noqa: E402
 from un_projections import COMPARED_YEARS, LAST_ESTIMATE, EditionChanged, find_limits, recorded_only  # noqa: E402
-from build import DIST, EUROPE_INCLUDED, WORLD_REGIONS_INCLUDED, build, data_files, region_places  # noqa: E402
+from build import DIST, EUROPE_INCLUDED, WORLD_REGIONS_INCLUDED, build, check_names, data_files, region_places  # noqa: E402
 
 EVENT_TYPES = {"war", "famine", "disaster", "economic", "political", "epidemic", "demographic"}
 
@@ -617,3 +617,15 @@ def test_border_notes_are_about_existing_places():
     places = [place for note in notes["borders"] for place in note["places"].split()]
     assert len(places) == len(set(places)) and set(places) <= known
     assert all(set(note["sources"].split()) <= set(notes["sources"]) and note["text"].endswith(".") for note in notes["borders"])
+
+
+def test_names_declared_twice_stop_the_build(tmp_path):
+    first, second = tmp_path / "01_first.js", tmp_path / "02_second.js"
+    first.write_text("const SIZE = 1;\nconst [left, right] = [1, 2];\nfunction draw() {\n  const local = 1;\n}\n", encoding="utf-8")
+    second.write_text("let other = SIZE;\nfunction show() {\n  const local = 2;\n}\n", encoding="utf-8")
+    check_names(tmp_path)
+    second.write_text("const { width: right, SIZE = 2 } = {};\nasync function draw() {}\n", encoding="utf-8")
+    with pytest.raises(ValueError) as error:
+        check_names(tmp_path)
+    assert str(error.value).splitlines()[1:] == [
+        "  SIZE: 01_first.js:1, 02_second.js:1", "  right: 01_first.js:2, 02_second.js:1", "  draw: 01_first.js:3, 02_second.js:2"]
