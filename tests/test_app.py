@@ -806,17 +806,22 @@ def test_the_globe_is_always_drawn(open_app, has_chip):
     block = lambda page: page.route(re.compile("earcut"), lambda route: route.abort())
     page = open_app("#m=gdppc&w=ITA", before=None if has_chip else block)
     x, y = globe_centre(page)
-    moving = page.locator("#globe-moving")
+    # Noted by the page: on a busy computer the globe is at rest again before a question from here arrives
+    page.evaluate("""() => {
+        const moving = document.getElementById("globe-moving");
+        window.chipSeen = false;
+        new MutationObserver(() => { window.chipSeen ||= moving.style.visibility === "visible"; }).observe(moving, { attributeFilter: ["style"] });
+    }""")
+    colours = f"""globe => document.getElementById("globe-moving").style.visibility === "visible" ? null : ({COUNT_COLOURS})(globe)"""
     page.mouse.move(x, y)
     page.mouse.down()
-    seen = False
     for i in range(60):
         page.mouse.move(x + 3 * i, y)
         page.wait_for_timeout(50)
-        seen = seen or moving.is_visible()
-        if not moving.is_visible():
-            assert page.locator("#globe").evaluate(COUNT_COLOURS) > 5
+        drawn = page.locator("#globe").evaluate(colours)  # null: the chip has it
+        assert drawn is None or drawn > 5
     page.mouse.up()
+    seen = page.evaluate("window.chipSeen")
     if not page.evaluate("!!document.createElement('canvas').getContext('webgl2')"):
         has_chip = False
     assert seen == has_chip
