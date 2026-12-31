@@ -142,7 +142,7 @@ What a chart says about the borders of a place is in `data/notes.json`, under `b
 ```sh
 pip install -r requirements-dev.txt
 playwright install chromium
-pytest        # or, faster: pytest -n 4 (four at a time)
+pytest
 ```
 
 ### README media & Open Graph image

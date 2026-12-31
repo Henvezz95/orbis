@@ -30,7 +30,7 @@ jobs:
         run: python scripts/prepare_world_regions.py || echo "::warning::The OECD regions could not be refreshed"
       - run: python scripts/check_refresh.py "$RUNNER_TEMP/previous"
       - run: python scripts/prepare_owid.py
-      - run: pytest -n 4
+      - run: pytest
       - name: Commit and deploy
         env:
           GH_TOKEN: ${{ github.token }}
